@@ -131,22 +131,10 @@ the same network, address, owners and threshold in the Safe interface before con
 
 ### 3. Simulate without deploying
 
-Read the deployer's nonce and calculate the token address its next transaction will create:
-
-```sh
-cast nonce "<SEPOLIA DEPLOYER ADDRESS>" --block latest \
-  --rpc-url "https://ethereum-sepolia-rpc.publicnode.com"
-
-cast nonce "<SEPOLIA DEPLOYER ADDRESS>" --block pending \
-  --rpc-url "https://ethereum-sepolia-rpc.publicnode.com"
-
-cast compute-address "<SEPOLIA DEPLOYER ADDRESS>" --nonce <NONCE DISPLAYED ABOVE>
-```
-
-The two nonces must be equal; a difference means a deployer transaction is still pending, so stop
-and resolve it first. Record the chain ID, deployer, nonce and computed address together as
-`<EXPECTED TOKEN ADDRESS>`. Send no other transaction from the deployer until the deployment is
-mined, because doing so changes the address.
+Before simulation, follow the [address-approval checks](DEPLOYMENT.md#5-simulate-without-broadcasting)
+using the Sepolia RPC, chain ID `11155111` and Sepolia deployer below. Record matching latest and
+pending nonces and precompute `<EXPECTED TOKEN ADDRESS>` with `cast compute-address` before
+broadcasting. Reserve the deployer for this transaction until it is mined.
 
 This runs the complete deployment locally against Sepolia without publishing a transaction:
 
@@ -195,9 +183,8 @@ Foundry should open its browser signer. Connect MetaMask, verify Sepolia, the de
 value and the fee, then approve with the hardware wallet. Save the transaction hash and deployed
 contract address.
 
-If an attempt fails or its outcome is uncertain, do not retry until its transaction status and the
-deployer's pending nonce have been inspected. Any new attempt restarts at Step 3 with a recomputed
-address. Keep every failed or superseded attempt in the deployment record.
+After a failed or uncertain attempt, follow the [recovery procedure](DEPLOYMENT.md#6-broadcast-once)
+before retrying: inspect status and pending nonce, recompute the address, and retain every attempt.
 
 ### 5. Verify the Sepolia source and bytecode
 
@@ -209,15 +196,9 @@ Two different addresses are used in this step:
 
 Never put the Foundation Safe address in the deployed-token-address field.
 
-Two operators must each inspect the mined receipt through a different RPC provider:
-
-```sh
-cast receipt "<DEPLOYMENT TRANSACTION HASH>" --rpc-url "<OPERATOR'S OWN SEPOLIA RPC URL>"
-```
-
-In both results `from` must be the deployer, `status` must be `1 (success)` and `contractAddress`
-must equal `<EXPECTED TOKEN ADDRESS>`. Stop on any difference: a token at any other address is not
-the Foundation's deployment, even if its source, bytecode and state all verify.
+Apply the [receipt checks](DEPLOYMENT.md#7-verify-source-and-deployed-state) using this network:
+two operators, separate RPC providers, approved `from`, successful `status`, and `contractAddress`
+equal to `<EXPECTED TOKEN ADDRESS>`. Stop on any difference, even if code and state verify.
 
 Encode the Foundation Safe constructor argument:
 
@@ -814,27 +795,9 @@ setting differs.
 
 ### 3. Simulate the deployment
 
-Read the deployer's nonce and calculate the token address its next transaction will create:
-
-```sh
-cast nonce "<HARDWARE-WALLET DEPLOYER ADDRESS>" --block latest \
-  --rpc-url "<ETHEREUM MAINNET RPC URL>"
-
-cast nonce "<HARDWARE-WALLET DEPLOYER ADDRESS>" --block pending \
-  --rpc-url "<ETHEREUM MAINNET RPC URL>"
-
-cast compute-address "<HARDWARE-WALLET DEPLOYER ADDRESS>" --nonce <NONCE DISPLAYED ABOVE>
-```
-
-The two nonces must be equal; a difference means a deployer transaction is still pending, so stop
-and resolve it first. Record the chain ID, deployer, nonce and computed address together as
-`<EXPECTED TOKEN ADDRESS>`. Send no other transaction from the deployer until the deployment is
-mined, because doing so changes the address.
-
-This performs a complete rehearsal without publishing a transaction. The first three lines give
-the script the only acceptable network (`1` means Ethereum mainnet), the approved Safe address and
-the only acceptable token address. They apply only to this one command. The script reverts before
-anything is broadcast if the deployment would create any other address.
+Follow the [address-approval checks](DEPLOYMENT.md#5-simulate-without-broadcasting) to record the
+chain, deployer, matching latest/pending nonce and `<EXPECTED TOKEN ADDRESS>` before simulation.
+The script rejects a different chain or token address and checks the Safe, supply and locked state.
 
 ```sh
 EXPECTED_CHAIN_ID=1 \
@@ -925,9 +888,8 @@ the checks above pass. Foundry should then display a successful transaction hash
 contract address. Stop if Foundry reports a failure. Save the deployed address and transaction hash.
 The post-deployment checks prove which code and constructor state were actually deployed.
 
-If an attempt fails or its outcome is uncertain, do not retry until its transaction status and the
-deployer's pending nonce have been inspected. Any new attempt restarts at Step 3 with a recomputed
-address. Keep every failed or superseded attempt in the deployment record.
+After a failed or uncertain attempt, follow the [recovery procedure](DEPLOYMENT.md#6-broadcast-once)
+before retrying: inspect status and pending nonce, recompute the address, and retain every attempt.
 
 ### 5. Verify the published source
 
@@ -939,15 +901,9 @@ Two different addresses are used in this step:
 
 Never put the Foundation Safe address in the deployed-token-address field.
 
-Two operators must each inspect the mined receipt through a different RPC provider:
-
-```sh
-cast receipt "<DEPLOYMENT TRANSACTION HASH>" --rpc-url "<OPERATOR'S OWN MAINNET RPC URL>"
-```
-
-In both results `from` must be the deployer, `status` must be `1 (success)` and `contractAddress`
-must equal `<EXPECTED TOKEN ADDRESS>`. Stop on any difference: a token at any other address is not
-the Foundation's deployment, even if its source, bytecode and state all verify.
+Apply the [receipt checks](DEPLOYMENT.md#7-verify-source-and-deployed-state) using this network:
+two operators, separate RPC providers, approved `from`, successful `status`, and `contractAddress`
+equal to `<EXPECTED TOKEN ADDRESS>`. Stop on any difference, even if code and state verify.
 
 First encode the Foundation Safe address:
 
