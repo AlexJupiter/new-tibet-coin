@@ -38,6 +38,7 @@ estimate="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONC
 minimum=$(( (estimate * 115 + 99) / 100 ))
 printf 'Network gas estimate: %s\nMinimum gas limit (15%%): %s\nForge gas limit to sign: %s\nApproved nonce: %s\n' \
     "$estimate" "$minimum" "$gas_limit" "$EXPECTED_NONCE"
+printf 'Creation input hash: %s\n' "$(cast keccak "$initcode")"
 (( gas_limit >= minimum )) || stop 'Forge gas limit has less than 15% network headroom'
 latest="$(cast nonce "$DEPLOYER" --block latest "${rpc[@]}")"
 pending="$(cast nonce "$DEPLOYER" --block pending "${rpc[@]}")"
