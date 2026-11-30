@@ -16,10 +16,28 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install Foundry
+      - name: Install audited Foundry version
         uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.5.1
+
+      - name: Record token bytecode with audited toolchain
+        run: |
+          forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode > "$RUNNER_TEMP/ntc-creation.txt"
+          forge inspect src/NewTibetCoin.sol:NewTibetCoin deployedBytecode > "$RUNNER_TEMP/ntc-runtime.txt"
+
+      - name: Install browser-capable Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.8.4
+
+      - name: Verify unchanged token bytecode
+        run: |
+          forge clean
+          forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode > "$RUNNER_TEMP/ntc-creation-new.txt"
+          forge inspect src/NewTibetCoin.sol:NewTibetCoin deployedBytecode > "$RUNNER_TEMP/ntc-runtime-new.txt"
+          diff -u "$RUNNER_TEMP/ntc-creation.txt" "$RUNNER_TEMP/ntc-creation-new.txt"
+          diff -u "$RUNNER_TEMP/ntc-runtime.txt" "$RUNNER_TEMP/ntc-runtime-new.txt"
 
       - name: Check formatting
         run: forge fmt --check
@@ -29,6 +47,9 @@ jobs:
 
       - name: Run tests
         run: forge test -vvv
+
+      - name: Exercise deployment preflight against Anvil
+        run: bash test/deploy-preflight.sh
 
       - name: Measure production contract coverage
         run: forge coverage --report summary --no-match-coverage "(script|test)/"
@@ -44,7 +65,7 @@ jobs:
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.5.1
+          version: v1.8.4
 
       - name: Set up Python
         uses: actions/setup-python@v5

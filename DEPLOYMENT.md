@@ -93,11 +93,13 @@ The expected direct dependency results are OpenZeppelin commit
 `56a3de2cea907c9a500d32e70c275f68393b7ba6` at `v5.6.0` and forge-std commit
 `8e40513d678f392f398620b3ef2b418648b33e89` at `v1.11.0`.
 
+Install the pinned toolchain with `foundryup --install v1.8.4` and ensure `jq` is installed.
+
 Run the following checks one at a time and save their complete output with the deployment manifest:
 
 | Command | Reason | Required result |
 | --- | --- | --- |
-| `forge --version` | Confirms the reviewed build-tool version. | First line is `forge Version: 1.5.1-stable`. |
+| `forge --version` | Confirms the reviewed build-tool version. | First line is `forge Version: 1.8.4`. |
 | `forge fmt --check` | Detects accidental Solidity formatting changes. | No output and no proposed change. |
 | `forge build --sizes` | Compiles with Solidity 0.8.37 and checks Ethereum code-size limits. | Successful build; `NewTibetCoin` shows runtime size `7,929` and creation-code size `10,953` bytes. |
 | `forge test -vvv` | Runs unit, fuzz and invariant tests. | 16 token tests and 4 invariant tests pass; none fail or are skipped. |
@@ -210,21 +212,31 @@ FOUNDATION_SAFE_ADDRESS="$NTC_FOUNDATION_SAFE" \
 RPC_URL="$NTC_MAINNET_RPC_URL" \
 DEPLOYER="<HARDWARE-WALLET DEPLOYER ADDRESS>" \
 EXPECTED_NONCE="<RECORDED DEPLOYER NONCE>" \
-scripts/deploy.sh --browser -vvvv
+scripts/deploy.sh
 ```
 
-The wrapper rehearses with Forge, then estimates the exact creation data on the target network.
-It adds 15%, rounds up, and stops if the result exceeds 16,777,216 gas. It rechecks both nonces
-and uses Foundry 1.5.1's `cast send --browser` to request the same creation data with the
-explicit chain, sender, nonce and calculated gas limit. Record the estimate, limit and active
-fork (where `eth_config` is supported). Reject a wallet request with a different limit or nonce.
-After mining, use `cast tx <HASH> --rpc-url <RPC>` to confirm the transaction's gas limit
-and nonce against the record. The receipt's gas used is a separate figure.
+The preflight reads Forge's single simulated creation transaction, including its exact creation
+input and gas limit, and obtains a fresh `eth_estimateGas` through the target RPC. It stops unless
+Forge's proposed limit is at least 15% above that estimate (rounded up) and no more than
+16,777,216. It rechecks the latest and pending nonces against `EXPECTED_NONCE` immediately before
+starting the ordinary `forge script --browser --broadcast --slow` command. Forge retains the
+existing `--gas-estimate-multiplier 800`; neither `cast send`, `--skip-simulation` nor `--resume`
+is used. The same sender, explicit nonce, script and multiplier are used for both Forge runs.
 
-Two things to expect when it runs. The rehearsal ends with Foundry's own local gas estimate and a
-hint to add `--broadcast`: ignore both, because the wrapper sends the transaction itself and the
-figures to record are the two it prints next, `Network gas estimate` and `Gas limit to sign`.
-Foundry 1.5.1's signer page lists a built-in Porto wallet beside MetaMask: choose MetaMask.
+Record `Network gas estimate`, `Minimum gas limit (15%)`, `Forge gas limit to sign` and the approved
+nonce. Also record the active network fork with `cast rpc eth_config --rpc-url <RPC>` where the
+provider supports it; if unsupported, record that fact. Reject the MetaMask request unless its
+chain, deployer, zero ETH value, nonce and gas limit match the approved record. The preflight
+checks the rehearsal's proposal; a new Forge simulation or the wallet can change the final request,
+so this signing check is mandatory. Stop and rerun the preflight after any input, source, tool or
+network change, or after a delay that could span a network upgrade.
+
+Foundry v1.8.4 is pinned because v1.5.1 cannot use `forge script --browser`. CI compares creation
+and runtime bytecode between those versions with the unchanged compiler and dependency pins.
+`scripts/deploy.sh --check-only` performs the same preflight without opening a wallet or broadcasting.
+After mining, use `cast tx <HASH> --rpc-url <RPC>` to compare the gas limit, nonce, creation input,
+sender, chain and zero value with the record. Stop before recognising or distributing the token if
+any field differs; the receipt's gas used is a separate figure.
 
 The `--browser` option opens Foundry's local browser signer. Connect MetaMask when prompted;
 MetaMask will pass the signing request to its connected hardware wallet. Confirm that MetaMask is

@@ -79,6 +79,7 @@ value is not exactly `TIBET`.
 Run all build and security checks:
 
 ```sh
+foundryup --install v1.8.4
 forge --version
 forge fmt --check
 forge build --sizes
@@ -160,25 +161,34 @@ FOUNDATION_SAFE_ADDRESS="0x407A99ABbd7Ada3456944200d697aF7b0cf5443e" \
 RPC_URL="https://ethereum-sepolia-rpc.publicnode.com" \
 DEPLOYER="<SEPOLIA DEPLOYER ADDRESS>" \
 EXPECTED_NONCE="<RECORDED DEPLOYER NONCE>" \
-scripts/deploy.sh --browser -vvvv
+scripts/deploy.sh
 ```
 
-The wrapper rehearses with Forge, then estimates the exact creation data on the target network.
-It adds 15%, rounds up, and stops if the result exceeds 16,777,216 gas. It rechecks both nonces
-and uses Foundry 1.5.1's `cast send --browser` to request the same creation data with the
-explicit chain, sender, nonce and calculated gas limit. Record the estimate, limit and active
-fork (where `eth_config` is supported). Reject a wallet request with a different limit or nonce.
-After mining, use `cast tx <HASH> --rpc-url <RPC>` to confirm the transaction's gas limit
-and nonce against the record. The receipt's gas used is a separate figure.
+The helper requires `jq`. The preflight reads Forge's single simulated creation transaction, including its exact creation
+input and gas limit, and obtains a fresh `eth_estimateGas` through the target RPC. It stops unless
+Forge's proposed limit is at least 15% above that estimate (rounded up) and no more than
+16,777,216. It rechecks the latest and pending nonces against `EXPECTED_NONCE` immediately before
+starting the ordinary `forge script --browser --broadcast --slow` command. Forge retains the
+existing `--gas-estimate-multiplier 800`; neither `cast send`, `--skip-simulation` nor `--resume`
+is used. The same sender, explicit nonce, script and multiplier are used for both Forge runs.
 
-Two things to expect when it runs. The rehearsal ends with Foundry's own local gas estimate and a
-hint to add `--broadcast`: ignore both, because the wrapper sends the transaction itself and the
-figures to record are the two it prints next, `Network gas estimate` and `Gas limit to sign`.
-Foundry 1.5.1's signer page lists a built-in Porto wallet beside MetaMask: choose MetaMask.
+Record `Network gas estimate`, `Minimum gas limit (15%)`, `Forge gas limit to sign` and the approved
+nonce. Also record the active network fork with `cast rpc eth_config --rpc-url <RPC>` where the
+provider supports it; if unsupported, record that fact. Reject the MetaMask request unless its
+chain, deployer, zero ETH value, nonce and gas limit match the approved record. The preflight
+checks the rehearsal's proposal; a new Forge simulation or the wallet can change the final request,
+so this signing check is mandatory. Stop and rerun the preflight after any input, source, tool or
+network change, or after a delay that could span a network upgrade.
+
+Foundry v1.8.4 is pinned because v1.5.1 cannot use `forge script --browser`. CI compares creation
+and runtime bytecode between those versions with the unchanged compiler and dependency pins.
+`scripts/deploy.sh --check-only` performs the same preflight without opening a wallet or broadcasting.
+After mining, use `cast tx <HASH> --rpc-url <RPC>` to compare the gas limit, nonce, creation input,
+sender, chain and zero value with the record. Stop before recognising or distributing the token if
+any field differs; the receipt's gas used is a separate figure.
 
 Expect a far larger estimate on Sepolia than the local Cancun simulation suggests, because its
-state-creation costs are higher: the successful rehearsal used 13,190,149 gas, which would put the
-limit near 15.2 million.
+state-creation costs are higher: the successful rehearsal used 13,190,149 gas, against which Forge's retained limit must still provide at least 15% headroom.
 
 Foundry should open its browser signer. Connect MetaMask, verify Sepolia, the deployer, zero ETH
 value and the fee, then approve with the hardware wallet. Save the transaction hash and deployed
@@ -661,7 +671,7 @@ This proves that the deployment uses the Foundry version fixed in the audit conf
 first output line must be:
 
 ```text
-forge Version: 1.5.1-stable
+forge Version: 1.8.4
 ```
 
 Stop if the version is different.
@@ -840,30 +850,40 @@ FOUNDATION_SAFE_ADDRESS="<FOUNDATION SAFE ADDRESS>" \
 RPC_URL="<ETHEREUM MAINNET RPC URL>" \
 DEPLOYER="<HARDWARE-WALLET DEPLOYER ADDRESS>" \
 EXPECTED_NONCE="<RECORDED DEPLOYER NONCE>" \
-scripts/deploy.sh --browser -vvvv
+scripts/deploy.sh
 ```
 
-The wrapper rehearses with Forge, then estimates the exact creation data on the target network.
-It adds 15%, rounds up, and stops if the result exceeds 16,777,216 gas. It rechecks both nonces
-and uses Foundry 1.5.1's `cast send --browser` to request the same creation data with the
-explicit chain, sender, nonce and calculated gas limit. Record the estimate, limit and active
-fork (where `eth_config` is supported). Reject a wallet request with a different limit or nonce.
-After mining, use `cast tx <HASH> --rpc-url <RPC>` to confirm the transaction's gas limit
-and nonce against the record. The receipt's gas used is a separate figure.
+The helper requires `jq`. The preflight reads Forge's single simulated creation transaction, including its exact creation
+input and gas limit, and obtains a fresh `eth_estimateGas` through the target RPC. It stops unless
+Forge's proposed limit is at least 15% above that estimate (rounded up) and no more than
+16,777,216. It rechecks the latest and pending nonces against `EXPECTED_NONCE` immediately before
+starting the ordinary `forge script --browser --broadcast --slow` command. Forge retains the
+existing `--gas-estimate-multiplier 800`; neither `cast send`, `--skip-simulation` nor `--resume`
+is used. The same sender, explicit nonce, script and multiplier are used for both Forge runs.
 
-Two things to expect when it runs. The rehearsal ends with Foundry's own local gas estimate and a
-hint to add `--broadcast`: ignore both, because the wrapper sends the transaction itself and the
-figures to record are the two it prints next, `Network gas estimate` and `Gas limit to sign`.
-Foundry 1.5.1's signer page lists a built-in Porto wallet beside MetaMask: choose MetaMask.
+Record `Network gas estimate`, `Minimum gas limit (15%)`, `Forge gas limit to sign` and the approved
+nonce. Also record the active network fork with `cast rpc eth_config --rpc-url <RPC>` where the
+provider supports it; if unsupported, record that fact. Reject the MetaMask request unless its
+chain, deployer, zero ETH value, nonce and gas limit match the approved record. The preflight
+checks the rehearsal's proposal; a new Forge simulation or the wallet can change the final request,
+so this signing check is mandatory. Stop and rerun the preflight after any input, source, tool or
+network change, or after a delay that could span a network upgrade.
+
+Foundry v1.8.4 is pinned because v1.5.1 cannot use `forge script --browser`. CI compares creation
+and runtime bytecode between those versions with the unchanged compiler and dependency pins.
+`scripts/deploy.sh --check-only` performs the same preflight without opening a wallet or broadcasting.
+After mining, use `cast tx <HASH> --rpc-url <RPC>` to compare the gas limit, nonce, creation input,
+sender, chain and zero value with the record. Stop before recognising or distributing the token if
+any field differs; the receipt's gas used is a separate figure.
 
 The important options mean:
 
 | Option | Meaning |
 | --- | --- |
-| `--browser` | Opens Foundry's local browser signer so the connected MetaMask account can sign. MetaMask must already be connected to the approved hardware wallet. |
+| Browser signing | The helper passes `--browser` to Forge. Connect MetaMask to the approved hardware wallet. |
 | `DEPLOYER` | Identifies the public deployer address. It does not reveal a private key. |
 | `EXPECTED_NONCE` | The deployer's recorded nonce. The script stops unless the latest and pending nonces both equal it, and requests the transaction with that nonce. |
-| `-vvvv` | Displays detailed logs for the deployment record and troubleshooting. |
+| Forge options | The helper retains `--gas-estimate-multiplier 800 --broadcast --slow -vvvv`; its preflight must pass first. |
 
 Foundry should open a local browser page. Connect MetaMask, confirm that its selected account is the
 recorded deployer and approve the request in MetaMask. MetaMask should describe the request as a

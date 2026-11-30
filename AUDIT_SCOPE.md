@@ -1,5 +1,16 @@
 # Audit scope
 
+## Remediation review (NTF-01-001 and NTF-01-002)
+
+The original assessment pins commit `85f1f5a56c5907a76e54cfb810743439e0f3bb82`.
+Review the complete combined remediation commit supplied to Cure53 against that baseline,
+including `scripts/deploy.sh`, `script/DeployNewTibetCoin.s.sol`, both runbooks and CI.
+The helper checks Forge's proposed creation gas against the target network and retains Forge
+broadcasting. Foundry changes from v1.5.1 to v1.8.4 for Forge browser signing; CI must confirm
+identical token creation and runtime bytecode. Solidity, EVM target and dependency pins stay fixed.
+The older Sepolia results below do not validate this revised procedure. A new rehearsal with
+MetaMask and the intended hardware wallet must record the final signed transaction fields.
+
 ## Frozen version
 
 The frozen code and build baseline is the annotated Git tag `audit-candidate-v10`,
