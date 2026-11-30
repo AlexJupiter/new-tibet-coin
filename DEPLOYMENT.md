@@ -27,8 +27,9 @@ The deployment manifest must record these final values:
 | Network | Ethereum mainnet |
 | Chain ID | `1` |
 | Release tag and commit | To be approved after audit fix review |
-| Foundation Safe | To be approved and recorded before deployment |
+| Foundation Safe | `0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1` |
 | Safe threshold and owners | To be approved and independently checked |
+| Deployer, nonce and expected token address | To be recorded together in Step 5 |
 | Solidity | `0.8.37` |
 | EVM version | `cancun` |
 | Optimizer | Enabled, 200 runs |
@@ -101,7 +102,7 @@ Run the following checks one at a time and save their complete output with the d
 | --- | --- | --- |
 | `forge --version` | Confirms the reviewed build-tool version. | First line is `forge Version: 1.8.4`. |
 | `forge fmt --check` | Detects accidental Solidity formatting changes. | No output and no proposed change. |
-| `forge build --sizes` | Compiles with Solidity 0.8.37 and checks Ethereum code-size limits. | Successful build; `NewTibetCoin` shows runtime size `7,929` and creation-code size `10,953` bytes. |
+| `forge build --sizes` | Compiles with Solidity 0.8.37 and checks Ethereum code-size limits. | Successful build; `NewTibetCoin` shows runtime size `7,929` and creation-code size `10,946` bytes. |
 | `forge test -vvv` | Runs unit, fuzz and invariant tests. | 16 token tests and 4 invariant tests pass; none fail or are skipped. |
 | `slither . --config-file slither.config.json` | Scans for common Solidity vulnerabilities. | Final message ends with `0 result(s) found`. |
 
@@ -137,7 +138,7 @@ must never be accepted for production.
 Confirm that contract code exists at the approved Safe address:
 
 ```sh
-cast code "<APPROVED FOUNDATION SAFE ADDRESS>" \
+cast code "0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1" \
   --rpc-url "<TRUSTED ETHEREUM MAINNET RPC URL>"
 ```
 
@@ -147,10 +148,10 @@ contract exists but does not prove that it is the intended Safe.
 Read the Safe owners and threshold directly:
 
 ```sh
-cast call "<APPROVED FOUNDATION SAFE ADDRESS>" 'getOwners()(address[])' \
+cast call "0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1" 'getOwners()(address[])' \
   --rpc-url "<TRUSTED ETHEREUM MAINNET RPC URL>"
 
-cast call "<APPROVED FOUNDATION SAFE ADDRESS>" 'getThreshold()(uint256)' \
+cast call "0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1" 'getThreshold()(uint256)' \
   --rpc-url "<TRUSTED ETHEREUM MAINNET RPC URL>"
 ```
 
@@ -165,7 +166,7 @@ runbook:
 
 ```sh
 export NTC_MAINNET_RPC_URL="<TRUSTED ETHEREUM MAINNET RPC URL>"
-export NTC_FOUNDATION_SAFE="<APPROVED FOUNDATION SAFE ADDRESS>"
+export NTC_FOUNDATION_SAFE="0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1"
 ```
 
 These variables are shorthand used repeatedly below. They last only for the current terminal
@@ -173,13 +174,31 @@ session and do not deploy or change anything.
 
 ## 5. Simulate without broadcasting
 
-The deployment script requires the expected chain ID and performs post-deployment assertions for
-the immutable Safe, supply, Safe balance and locked transfer state.
+Read the approved deployer's nonce and calculate the token address its next transaction will create:
+
+```sh
+export NTC_DEPLOYER="<HARDWARE-WALLET DEPLOYER ADDRESS>"
+cast nonce "$NTC_DEPLOYER" --block latest --rpc-url "$NTC_MAINNET_RPC_URL"
+cast nonce "$NTC_DEPLOYER" --block pending --rpc-url "$NTC_MAINNET_RPC_URL"
+cast compute-address "$NTC_DEPLOYER" --nonce "<NONCE DISPLAYED ABOVE>"
+export NTC_EXPECTED_TOKEN="<COMPUTED ADDRESS DISPLAYED ABOVE>"
+```
+
+The two nonces must be equal; a difference means a deployer transaction is still pending, so stop
+and resolve it first. Record the chain ID, deployer, nonce and expected token address together in
+the deployment manifest. Send no other transaction from the deployer until the deployment is
+mined, because doing so changes the address.
+
+The deployment script requires the expected chain ID and token address, and performs
+post-deployment assertions for the immutable Safe, supply, Safe balance and locked transfer state.
+It reverts before anything is broadcast if the deployment would create any other address.
 
 ```sh
 EXPECTED_CHAIN_ID=1 \
 FOUNDATION_SAFE_ADDRESS="$NTC_FOUNDATION_SAFE" \
+EXPECTED_TOKEN_ADDRESS="$NTC_EXPECTED_TOKEN" \
 forge script script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin \
+  --sender "$NTC_DEPLOYER" \
   --rpc-url "$NTC_MAINNET_RPC_URL" \
   -vvvv
 ```
@@ -204,9 +223,11 @@ network. Never import or type the hardware wallet's recovery phrase or private k
 Keep the device connected and unlocked, and close other wallet applications that could compete for
 the device connection.
 
-When all checks above are complete, broadcast the deployment once:
+Immediately before broadcasting, rerun both `cast nonce` commands from Step 5 and confirm that
+they still return the recorded nonce. Then broadcast the deployment once:
 
 ```sh
+EXPECTED_TOKEN_ADDRESS="$NTC_EXPECTED_TOKEN" \
 EXPECTED_CHAIN_ID=1 \
 FOUNDATION_SAFE_ADDRESS="$NTC_FOUNDATION_SAFE" \
 RPC_URL="$NTC_MAINNET_RPC_URL" \
@@ -243,25 +264,39 @@ The device may display many screens of raw contract-creation bytecode. It is not
 validate that bytecode visually on the hardware wallet. The device's role is to protect the private
 key and authorize the exact transaction bytes; it does not replace source review. Before approval,
 the two operators must instead rely on the clean audited release, reproducible build and security
-checks, the reviewed no-broadcast simulation, and the verified chain, Safe, deployer, zero ETH value
-and maximum fee.
+checks, the reviewed no-broadcast simulation, and the verified chain, Safe, deployer, recorded
+nonce and expected token address, zero ETH value and maximum fee.
 
 After approval, record the deployment transaction hash and contract address immediately. Do not
 recognise the deployment or distribute tokens until the source, bytecode and state checks in the
 next section all pass.
+
+If an attempt fails or its outcome is uncertain, do not retry until its transaction status and the
+deployer's pending nonce have been inspected. Any new attempt restarts at Step 5 with a recomputed
+address. Keep every failed or superseded attempt in the deployment record.
 
 ## 7. Verify source and deployed state
 
 Two different addresses are used below:
 
 - `NTC_FOUNDATION_SAFE` is the approved Safe encoded as the constructor argument.
-- `NTC_TOKEN_ADDRESS` is the new token address printed by the successful deployment. It may
-  change on every deployment.
+- `NTC_TOKEN_ADDRESS` is the address approved in Step 5. Use it after both operators confirm
+  it matches the mined receipt.
 
 Never set `NTC_TOKEN_ADDRESS` to the Foundation Safe address.
 
+Two operators must each inspect the mined receipt through a different RPC provider:
+
 ```sh
-export NTC_TOKEN_ADDRESS="<DEPLOYED TOKEN CONTRACT ADDRESS>"
+cast receipt "<DEPLOYMENT TRANSACTION HASH>" --rpc-url "<OPERATOR'S OWN MAINNET RPC URL>"
+```
+
+In both results `from` must be the approved deployer, `status` must be `1 (success)` and
+`contractAddress` must equal `NTC_EXPECTED_TOKEN`. Stop on any difference: a token at any other
+address is not the Foundation's deployment, even if its source, bytecode and state all verify.
+
+```sh
+export NTC_TOKEN_ADDRESS="${NTC_EXPECTED_TOKEN:?set the token address approved in Step 5}"
 export NTC_CONSTRUCTOR_ARGS="$(cast abi-encode 'constructor(address)' "$NTC_FOUNDATION_SAFE")"
 ```
 
@@ -335,6 +370,9 @@ Expected results include:
 
 Do not distribute tokens if any check differs. Since the token is immutable, abandon an incorrect
 deployment and investigate before deploying a replacement.
+
+Before any distribution or announcement, record the verified token address in the deployment
+record and the Safe address book. Every later token transaction must target that address.
 
 ## 8. Distribution and irreversible release
 
