@@ -7,8 +7,8 @@ stop() { printf 'Stop: %s\n' "$*" >&2; exit 1; }
 : "${EXPECTED_NONCE:?set the approved deployer nonce}"
 [[ "$EXPECTED_CHAIN_ID" =~ ^(1|11155111)$ ]] || stop 'only Ethereum mainnet and Sepolia are supported'
 [[ "$EXPECTED_NONCE" =~ ^(0|[1-9][0-9]*)$ ]] || stop 'invalid approved nonce'
-[[ "$(forge --version | head -n 1)" == 'forge Version: 1.8.4'* ]] || stop 'use Foundry v1.8.4'
-[[ "$(cast --version | head -n 1)" == 'cast Version: 1.8.4'* ]] || stop 'use Foundry v1.8.4'
+[[ "$(forge --version | head -n 1)" == 'forge Version: 1.8.4' ]] || stop 'use Foundry v1.8.4'
+[[ "$(cast --version | head -n 1)" == 'cast Version: 1.8.4' ]] || stop 'use Foundry v1.8.4'
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 check_dir="$(mktemp -d)"
 trap 'rm -rf -- "$check_dir"' EXIT
@@ -38,7 +38,9 @@ estimate="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONC
 minimum=$(( (estimate * 115 + 99) / 100 ))
 printf 'Network gas estimate: %s\nMinimum gas limit (15%%): %s\nForge gas limit to sign: %s\nApproved nonce: %s\n' \
     "$estimate" "$minimum" "$gas_limit" "$EXPECTED_NONCE"
-printf 'Creation input hash: %s\n' "$(cast keccak "$initcode")"
+input_hash="$(cast keccak "$initcode")" || stop 'could not hash creation input'
+[[ "$input_hash" =~ ^0x[[:xdigit:]]{64}$ ]] || stop 'invalid creation input hash'
+printf 'Creation input hash: %s\n' "$input_hash"
 (( gas_limit >= minimum )) || stop 'Forge gas limit has less than 15% network headroom'
 latest="$(cast nonce "$DEPLOYER" --block latest "${rpc[@]}")"
 pending="$(cast nonce "$DEPLOYER" --block pending "${rpc[@]}")"

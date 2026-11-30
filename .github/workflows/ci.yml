@@ -30,6 +30,9 @@ jobs:
       - name: Run tests
         run: forge test -vvv
 
+      - name: Check the deployment preflight on Anvil
+        run: bash test/deploy-preflight.sh
+
       - name: Measure production contract coverage
         run: forge coverage --report summary --no-match-coverage "(script|test)/"
 
