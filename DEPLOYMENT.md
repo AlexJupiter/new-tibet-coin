@@ -264,8 +264,8 @@ address. Keep every failed or superseded attempt in the deployment record.
 Two different addresses are used below:
 
 - `NTC_FOUNDATION_SAFE` is the approved Safe encoded as the constructor argument.
-- `NTC_TOKEN_ADDRESS` is the new token address printed by the successful deployment. It must
-  equal `NTC_EXPECTED_TOKEN` from Step 5.
+- `NTC_TOKEN_ADDRESS` is the address approved in Step 5. Use it after both operators confirm
+  it matches the mined receipt.
 
 Never set `NTC_TOKEN_ADDRESS` to the Foundation Safe address.
 
@@ -280,7 +280,7 @@ In both results `from` must be the approved deployer, `status` must be `1 (succe
 address is not the Foundation's deployment, even if its source, bytecode and state all verify.
 
 ```sh
-export NTC_TOKEN_ADDRESS="<DEPLOYED TOKEN CONTRACT ADDRESS>"
+export NTC_TOKEN_ADDRESS="${NTC_EXPECTED_TOKEN:?set the token address approved in Step 5}"
 export NTC_CONSTRUCTOR_ARGS="$(cast abi-encode 'constructor(address)' "$NTC_FOUNDATION_SAFE")"
 ```
 

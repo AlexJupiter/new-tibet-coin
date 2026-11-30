@@ -191,8 +191,8 @@ before retrying: inspect status and pending nonce, recompute the address, and re
 Two different addresses are used in this step:
 
 - The Foundation Safe address is encoded as the constructor argument.
-- `<DEPLOYED TOKEN CONTRACT ADDRESS>` is the new token address printed by the successful
-  deployment. It must equal `<EXPECTED TOKEN ADDRESS>` from Step 3.
+- For `<DEPLOYED TOKEN CONTRACT ADDRESS>`, use the address approved in Step 3 after verifying
+  that both independent receipts report it.
 
 Never put the Foundation Safe address in the deployed-token-address field.
 
@@ -896,8 +896,8 @@ before retrying: inspect status and pending nonce, recompute the address, and re
 Two different addresses are used in this step:
 
 - `<FOUNDATION SAFE ADDRESS>` is encoded as the constructor argument.
-- `<DEPLOYED TOKEN CONTRACT ADDRESS>` is the new token address printed by the successful
-  deployment. It must equal `<EXPECTED TOKEN ADDRESS>` from Step 3.
+- For `<DEPLOYED TOKEN CONTRACT ADDRESS>`, use the address approved in Step 3 after verifying
+  that both independent receipts report it.
 
 Never put the Foundation Safe address in the deployed-token-address field.
 
