@@ -215,30 +215,24 @@ EXPECTED_NONCE="<RECORDED DEPLOYER NONCE>" \
 scripts/deploy.sh
 ```
 
-The preflight reads Forge's single simulated creation transaction, including its exact creation
-input and gas limit, and obtains a fresh `eth_estimateGas` through the target RPC. It stops unless
-Forge's proposed limit is at least 15% above that estimate (rounded up) and no more than
-16,777,216. It rechecks the latest and pending nonces against `EXPECTED_NONCE` immediately before
-starting the ordinary `forge script --browser --broadcast --slow` command. Forge retains the
-existing `--gas-estimate-multiplier 800`; neither `cast send`, `--skip-simulation` nor `--resume`
-is used. The same sender, explicit nonce, script and multiplier are used for both Forge runs.
+The helper runs the existing Forge script and simulation with the original 800% gas multiplier.
+It reads the single creation transaction from a fresh rehearsal record and obtains a target-network
+estimate for that exact input. It stops unless Forge's proposed limit is at least 15% above the
+estimate (rounded up), is no more than 16,777,216, and both nonces equal `EXPECTED_NONCE`.
+It then invokes Forge with the same script, sender, explicit nonce and multiplier, adding
+`--browser --broadcast --slow`. No `cast send`, `--skip-simulation` or `--resume` is used.
 
-Record `Network gas estimate`, `Minimum gas limit (15%)`, `Forge gas limit to sign`, `Creation input
-hash` and the approved nonce. Also record the active network fork with `cast rpc eth_config --rpc-url <RPC>` where the
-provider supports it; if unsupported, record that fact. Reject the MetaMask request unless its
-chain, deployer, zero ETH value, nonce and gas limit match the approved record. The preflight
-checks the rehearsal's proposal; a new Forge simulation or the wallet can change the final request,
-so this signing check is mandatory. Stop and rerun the preflight after any input, source, tool or
-network change, or after a delay that could span a network upgrade.
+Record the printed network estimate, minimum limit, Forge limit, nonce and creation-input hash.
+Record the active fork using `cast rpc eth_config --rpc-url <RPC>` where supported, or record
+that it is unsupported. Two operators must reject the MetaMask request unless its chain, sender,
+zero value, nonce and gas limit match the approved record: another simulation or the wallet can
+change the request. Rerun the preflight after input, source, tool or network changes, or a delay
+spanning a network upgrade. `scripts/deploy.sh --check-only` stops before opening a wallet.
 
-Foundry v1.8.4 is pinned because v1.5.1 cannot use `forge script --browser`. CI compares creation
-and runtime bytecode between those versions with the unchanged compiler and dependency pins.
-`scripts/deploy.sh --check-only` performs the same preflight without opening a wallet or broadcasting.
-After mining, use `cast tx <HASH> --rpc-url <RPC>` to compare the gas limit, nonce, sender, chain
-and zero value with the record. Hash the transaction input using
-`cast keccak "$(cast tx <HASH> --rpc-url <RPC> --json | jq -r .input)"` and compare it with the recorded
-`Creation input hash`. Stop before recognising or distributing the token if
-any field differs; the receipt's gas used is a separate figure.
+After mining, compare `cast tx <HASH> --rpc-url <RPC>` with the record, and compare the input hash
+using `cast keccak "$(cast tx <HASH> --rpc-url <RPC> --json | jq -r .input)"`. Stop before recognising
+or distributing the token if any field differs. The receipt's gas used is a separate figure.
+Foundry v1.8.4 provides Forge browser signing; bytecode-compatibility evidence is linked in PR #24.
 
 The `--browser` option opens Foundry's local browser signer. Connect MetaMask when prompted;
 MetaMask will pass the signing request to its connected hardware wallet. Confirm that MetaMask is

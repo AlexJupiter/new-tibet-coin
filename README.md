@@ -164,30 +164,12 @@ EXPECTED_NONCE="<RECORDED DEPLOYER NONCE>" \
 scripts/deploy.sh
 ```
 
-The helper requires `jq`. The preflight reads Forge's single simulated creation transaction, including its exact creation
-input and gas limit, and obtains a fresh `eth_estimateGas` through the target RPC. It stops unless
-Forge's proposed limit is at least 15% above that estimate (rounded up) and no more than
-16,777,216. It rechecks the latest and pending nonces against `EXPECTED_NONCE` immediately before
-starting the ordinary `forge script --browser --broadcast --slow` command. Forge retains the
-existing `--gas-estimate-multiplier 800`; neither `cast send`, `--skip-simulation` nor `--resume`
-is used. The same sender, explicit nonce, script and multiplier are used for both Forge runs.
-
-Record `Network gas estimate`, `Minimum gas limit (15%)`, `Forge gas limit to sign`, `Creation input
-hash` and the approved nonce. Also record the active network fork with `cast rpc eth_config --rpc-url <RPC>` where the
-provider supports it; if unsupported, record that fact. Reject the MetaMask request unless its
-chain, deployer, zero ETH value, nonce and gas limit match the approved record. The preflight
-checks the rehearsal's proposal; a new Forge simulation or the wallet can change the final request,
-so this signing check is mandatory. Stop and rerun the preflight after any input, source, tool or
-network change, or after a delay that could span a network upgrade.
-
-Foundry v1.8.4 is pinned because v1.5.1 cannot use `forge script --browser`. CI compares creation
-and runtime bytecode between those versions with the unchanged compiler and dependency pins.
-`scripts/deploy.sh --check-only` performs the same preflight without opening a wallet or broadcasting.
-After mining, use `cast tx <HASH> --rpc-url <RPC>` to compare the gas limit, nonce, sender, chain
-and zero value with the record. Hash the transaction input using
-`cast keccak "$(cast tx <HASH> --rpc-url <RPC> --json | jq -r .input)"` and compare it with the recorded
-`Creation input hash`. Stop before recognising or distributing the token if
-any field differs; the receipt's gas used is a separate figure.
+The helper checks Forge's proposed gas limit against a fresh estimate of the exact creation
+input on the target network, requiring at least 15% headroom and enforcing the 16,777,216 cap.
+Forge retains the original 800% multiplier and broadcasts through MetaMask. Follow the
+[runbook's gas, nonce and wallet checks](DEPLOYMENT.md#6-broadcast-once), which
+apply to Sepolia too. `jq` and Foundry v1.8.4 are required; `scripts/deploy.sh --check-only`
+performs the preflight without opening a wallet or sending a transaction.
 
 Expect a far larger estimate on Sepolia than the local Cancun simulation suggests, because its
 state-creation costs are higher: the successful rehearsal used 13,190,149 gas, against which Forge's retained limit must still provide at least 15% headroom.
@@ -855,30 +837,12 @@ EXPECTED_NONCE="<RECORDED DEPLOYER NONCE>" \
 scripts/deploy.sh
 ```
 
-The helper requires `jq`. The preflight reads Forge's single simulated creation transaction, including its exact creation
-input and gas limit, and obtains a fresh `eth_estimateGas` through the target RPC. It stops unless
-Forge's proposed limit is at least 15% above that estimate (rounded up) and no more than
-16,777,216. It rechecks the latest and pending nonces against `EXPECTED_NONCE` immediately before
-starting the ordinary `forge script --browser --broadcast --slow` command. Forge retains the
-existing `--gas-estimate-multiplier 800`; neither `cast send`, `--skip-simulation` nor `--resume`
-is used. The same sender, explicit nonce, script and multiplier are used for both Forge runs.
-
-Record `Network gas estimate`, `Minimum gas limit (15%)`, `Forge gas limit to sign`, `Creation input
-hash` and the approved nonce. Also record the active network fork with `cast rpc eth_config --rpc-url <RPC>` where the
-provider supports it; if unsupported, record that fact. Reject the MetaMask request unless its
-chain, deployer, zero ETH value, nonce and gas limit match the approved record. The preflight
-checks the rehearsal's proposal; a new Forge simulation or the wallet can change the final request,
-so this signing check is mandatory. Stop and rerun the preflight after any input, source, tool or
-network change, or after a delay that could span a network upgrade.
-
-Foundry v1.8.4 is pinned because v1.5.1 cannot use `forge script --browser`. CI compares creation
-and runtime bytecode between those versions with the unchanged compiler and dependency pins.
-`scripts/deploy.sh --check-only` performs the same preflight without opening a wallet or broadcasting.
-After mining, use `cast tx <HASH> --rpc-url <RPC>` to compare the gas limit, nonce, sender, chain
-and zero value with the record. Hash the transaction input using
-`cast keccak "$(cast tx <HASH> --rpc-url <RPC> --json | jq -r .input)"` and compare it with the recorded
-`Creation input hash`. Stop before recognising or distributing the token if
-any field differs; the receipt's gas used is a separate figure.
+The helper checks Forge's proposed gas limit against a fresh estimate of the exact creation
+input on the target network, requiring at least 15% headroom and enforcing the 16,777,216 cap.
+Forge retains the original 800% multiplier and broadcasts through MetaMask. Follow the
+[runbook's gas, nonce and wallet checks](DEPLOYMENT.md#6-broadcast-once), which
+apply to Sepolia too. `jq` and Foundry v1.8.4 are required; `scripts/deploy.sh --check-only`
+performs the preflight without opening a wallet or sending a transaction.
 
 The important options mean:
 
