@@ -39,12 +39,12 @@ Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3
 
 ### Before you begin
 
-**Set up the deployment computer.** Open Terminal in an empty working directory and type `bash`. Keep this session open through step 6. You’ll use Git for the checkout, `curl` for installation, `jq` for JSON, **Foundry v1.8.4** for building and deployment, and **Slither 0.11.6** for static analysis. The install commands use Python 3.12, matching CI.
+**Set up your Mac.** Open Terminal in an empty working directory and type `bash`. Keep this session open through step 6. You’ll use Git for the checkout, `curl` for installation, `jq` for JSON, **Foundry v1.8.4** for building and deployment, and **Slither 0.11.6** for static analysis. The install commands use Python 3.12, matching CI.
 
-On a fresh machine, run the base-package commands for your OS, then the shared Foundry and Slither commands. On a prepared machine, go straight to the version check.
+If you already have the tools installed, start with the version check. Otherwise, install the Homebrew packages first, then Foundry and Slither.
 
 <details>
-<summary>Install base packages on macOS</summary>
+<summary>Install Git, jq and Python with Homebrew</summary>
 
 macOS includes Bash and curl. If `brew` is missing, install [Homebrew](https://brew.sh/) and complete its printed shell setup first.
 
@@ -55,17 +55,7 @@ brew install git jq python@3.12
 </details>
 
 <details>
-<summary>Install base packages on Ubuntu 24.04 LTS</summary>
-
-```bash
-sudo apt-get update
-sudo apt-get install ca-certificates curl git jq python3.12 python3.12-venv
-```
-
-</details>
-
-<details>
-<summary>Install Foundry and Slither on either OS</summary>
+<summary>Install Foundry and Slither</summary>
 
 [Foundryup](https://github.com/foundry-rs/foundry/blob/master/foundryup/README.md#installing) installs Forge (build and deployment), Cast (chain queries and verification) and Anvil (the local preflight test). Run the following in the deployment shell.
 
