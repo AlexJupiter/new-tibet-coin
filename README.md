@@ -49,7 +49,7 @@ Keep a [deployment record](DEPLOYMENT.md#deployment-record) for the chosen netwo
 
 **1a. Pin the checkout**
 
-Open a rehearsal record. Copy the full 40-character SHA of the chosen `main` commit from its [passing CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml?query=branch%3Amain). The original `audit-candidate-v10` tag predates the fixes.
+Open a rehearsal record for `audit-candidate-v11`, the candidate for Cure53’s fix review. Copy the full 40-character commit SHA from its [passing CI run on `main`](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml?query=branch%3Amain).
 
 </td>
 <td width="50%" valign="top">
@@ -69,7 +69,7 @@ Complete the [Foundation approvals](DEPLOYMENT.md#before-mainnet). Use the appro
 <div>
 <div><code>git clone --no-checkout   <samp>https://github.com/AlexJupiter/new-tibet-coin.git</samp>   tibet-sepolia</code></div>
 <div><code>cd tibet-sepolia</code></div>
-<div><code>git checkout --detach   "&lt;FULL MAIN COMMIT SHA&gt;"</code></div>
+<div><code>git checkout --detach   refs/tags/audit-candidate-v11</code></div>
 <div><code>git submodule update --init --recursive</code></div>
 <div><code>git rev-parse HEAD</code></div>
 <div><code>git status --short</code></div>
@@ -1093,9 +1093,10 @@ coverage for `src/NewTibetCoin.sol`.
 
 ## Security warning
 
-Never commit private keys, keystores, RPC credentials or API keys. Cure53 audited the original
-candidate. Mainnet deployment requires Cure53's review of the fixes and Foundation approval of
-the final release.
+Never commit private keys, keystores, RPC credentials or API keys. Cure53 audited
+[`audit-candidate-v10`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v10).
+[`audit-candidate-v11`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v11) is the candidate for fix review and the Sepolia rehearsal. [Compare the two candidates](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v10...audit-candidate-v11).
+Mainnet deployment requires Cure53’s review of the fixes and Foundation approval of the final release.
 
 ## License
 
