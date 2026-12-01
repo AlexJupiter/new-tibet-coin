@@ -27,7 +27,7 @@ The deployment manifest must record these final values:
 | Network | Ethereum mainnet |
 | Chain ID | `1` |
 | Release tag and commit | To be approved after audit fix review |
-| Foundation Safe | To be approved and recorded before deployment |
+| Foundation Safe | `0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1` |
 | Safe threshold and owners | To be approved and independently checked |
 | Deployer, nonce and expected token address | To be recorded together in Step 5 |
 | Solidity | `0.8.37` |
@@ -102,7 +102,7 @@ Run the following checks one at a time and save their complete output with the d
 | --- | --- | --- |
 | `forge --version` | Confirms the reviewed build-tool version. | First line is `forge Version: 1.8.4`. |
 | `forge fmt --check` | Detects accidental Solidity formatting changes. | No output and no proposed change. |
-| `forge build --sizes` | Compiles with Solidity 0.8.37 and checks Ethereum code-size limits. | Successful build; `NewTibetCoin` shows runtime size `7,929` and creation-code size `10,953` bytes. |
+| `forge build --sizes` | Compiles with Solidity 0.8.37 and checks Ethereum code-size limits. | Successful build; `NewTibetCoin` shows runtime size `7,929` and creation-code size `10,946` bytes. |
 | `forge test -vvv` | Runs unit, fuzz and invariant tests. | 16 token tests and 4 invariant tests pass; none fail or are skipped. |
 | `slither . --config-file slither.config.json` | Scans for common Solidity vulnerabilities. | Final message ends with `0 result(s) found`. |
 
@@ -138,7 +138,7 @@ must never be accepted for production.
 Confirm that contract code exists at the approved Safe address:
 
 ```sh
-cast code "<APPROVED FOUNDATION SAFE ADDRESS>" \
+cast code "0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1" \
   --rpc-url "<TRUSTED ETHEREUM MAINNET RPC URL>"
 ```
 
@@ -148,10 +148,10 @@ contract exists but does not prove that it is the intended Safe.
 Read the Safe owners and threshold directly:
 
 ```sh
-cast call "<APPROVED FOUNDATION SAFE ADDRESS>" 'getOwners()(address[])' \
+cast call "0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1" 'getOwners()(address[])' \
   --rpc-url "<TRUSTED ETHEREUM MAINNET RPC URL>"
 
-cast call "<APPROVED FOUNDATION SAFE ADDRESS>" 'getThreshold()(uint256)' \
+cast call "0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1" 'getThreshold()(uint256)' \
   --rpc-url "<TRUSTED ETHEREUM MAINNET RPC URL>"
 ```
 
@@ -166,7 +166,7 @@ runbook:
 
 ```sh
 export NTC_MAINNET_RPC_URL="<TRUSTED ETHEREUM MAINNET RPC URL>"
-export NTC_FOUNDATION_SAFE="<APPROVED FOUNDATION SAFE ADDRESS>"
+export NTC_FOUNDATION_SAFE="0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1"
 ```
 
 These variables are shorthand used repeatedly below. They last only for the current terminal
