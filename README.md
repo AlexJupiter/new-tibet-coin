@@ -61,9 +61,21 @@ brew install git jq python@3.12
 
 ```bash
 export PATH="$HOME/.foundry/bin:$PATH"
-if ! command -v foundryup >/dev/null; then
-  curl -fsSL https://foundry.paradigm.xyz | bash
-fi
+```
+
+```bash
+command -v foundryup
+```
+
+If the last command printed no path, install Foundryup.
+
+```bash
+curl -fsSL https://foundry.paradigm.xyz | bash
+```
+
+Install the pinned Foundry version.
+
+```bash
 foundryup --install v1.8.4
 ```
 
@@ -71,7 +83,13 @@ Install [Slither 0.11.6](https://pypi.org/project/slither-analyzer/0.11.6/) in a
 
 ```bash
 python3.12 -m venv "$HOME/.venvs/new-tibet"
+```
+
+```bash
 source "$HOME/.venvs/new-tibet/bin/activate"
+```
+
+```bash
 python -m pip install 'slither-analyzer==0.11.6'
 ```
 
@@ -107,7 +125,7 @@ Compare the first line of each tool’s output with its row. Git fetches OpenZep
 
 ### Deployment steps
 
-Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Run the blocks in order and stop if a check fails.
+Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Copy one command at a time into the same Bash session and press Return. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
 
 <a id="1-check-out-the-recorded-revision-and-test-it"></a>
 
@@ -119,14 +137,14 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 **1a. Download the version to rehearse**
 
-Run the block below. At **Tag**, paste `audit-candidate-v11`. At **Commit SHA**, paste `d014b4cdf7f1eb517adf4b896d4b67ccd818c61c`. Record both values for the rehearsal. [Passing CI run for this commit](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/46658167138).
+Run the commands below one at a time. At **Tag**, paste `audit-candidate-v11`. At **Commit SHA**, paste `d014b4cdf7f1eb517adf4b896d4b67ccd818c61c`. Record both values for the rehearsal. [Passing CI run for this commit](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/46658167138).
 
 </td>
 <td width="50%" valign="top">
 
 **1a. Download the version to deploy**
 
-Run the same block below. At **Tag**, paste the Foundation-approved release tag. At **Commit SHA**, paste the full 40-character SHA from the successful Sepolia rehearsal. Obtain the [mainnet approvals](DEPLOYMENT.md#before-mainnet) first.
+Run the same commands one at a time. At **Tag**, paste the Foundation-approved release tag. At **Commit SHA**, paste the full 40-character SHA from the successful Sepolia rehearsal. Obtain the [mainnet approvals](DEPLOYMENT.md#before-mainnet) first.
 
 </td>
 </tr>
@@ -134,22 +152,58 @@ Run the same block below. At **Tag**, paste the Foundation-approved release tag.
 <td colspan="2">
 
 <details>
-<summary>Run once in Terminal · paste the tag and commit SHA when asked</summary>
+<summary>Download and check the tagged commit · one command at a time</summary>
+
+Start in the empty directory you prepared. The first command makes a failed check exit this Bash session.
 
 ```bash
-{
-  set -euo pipefail
-  read -r -p 'Tag: ' tag
-  read -r -p 'Commit SHA: ' approved_sha
-  git clone --no-checkout https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin
-  cd new-tibet-coin
-  git checkout --detach "refs/tags/$tag^{tag}"
-  [[ "$(git rev-parse HEAD)" == "$approved_sha" ]] || { echo 'Commit SHA mismatch'; exit 1; }
-  git submodule update --init --recursive
-  git rev-parse HEAD
-  git status --short
-  git submodule status --recursive
-}
+set -euo pipefail
+```
+
+```bash
+git clone --no-checkout https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin
+```
+
+```bash
+cd new-tibet-coin
+```
+
+Enter the tag from your column when prompted, then check it out.
+
+```bash
+read -r -p 'Tag: ' tag
+```
+
+```bash
+git checkout --detach "refs/tags/$tag^{tag}"
+```
+
+Enter the expected commit SHA from your column. The comparison prints **Commit verified** on a match and stops the session on a mismatch.
+
+```bash
+read -r -p 'Commit SHA: ' approved_sha
+```
+
+```bash
+git rev-parse HEAD
+```
+
+```bash
+test "$(git rev-parse HEAD)" = "$approved_sha" && echo "Commit verified" || { echo "Commit SHA mismatch"; exit 1; }
+```
+
+Fetch and check the pinned dependencies.
+
+```bash
+git submodule update --init --recursive
+```
+
+```bash
+git status --short
+```
+
+```bash
+git submodule status --recursive
 ```
 
 </details>
@@ -263,13 +317,22 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <details open>
 <summary>Enter the chain ID, RPC URL and deployer address</summary>
 
+Run one prompt at a time. Use the values in your network’s column above.
+
 ```bash
-{
-  read -r -p 'Chain ID: ' EXPECTED_CHAIN_ID
-  read -rs -p 'RPC URL (hidden; press Return for public Sepolia): ' RPC_URL
-  printf '\n'
-  read -r -p 'Deployer address: ' DEPLOYER
-}
+read -r -p 'Chain ID: ' EXPECTED_CHAIN_ID
+```
+
+```bash
+read -rs -p 'RPC URL (hidden; press Return for public Sepolia): ' RPC_URL
+```
+
+```bash
+printf '\n'
+```
+
+```bash
+read -r -p 'Deployer address: ' DEPLOYER
 ```
 
 </details>
@@ -277,19 +340,17 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <details>
 <summary>Check the connection before continuing</summary>
 
-```bash
-stop() { printf 'Stop: %s\n' "$*" >&2; exit 1; }
-[[ "$EXPECTED_CHAIN_ID" == 11155111 || "$EXPECTED_CHAIN_ID" == 1 ]] || stop 'Unsupported chain ID'
-if [[ "$EXPECTED_CHAIN_ID" == 11155111 ]]; then
-  RPC_URL="${RPC_URL:-https://ethereum-sepolia-rpc.publicnode.com}"
-fi
-[[ -n "$RPC_URL" ]] || stop 'Missing RPC URL'
-[[ "$DEPLOYER" =~ ^0x[[:xdigit:]]{40}$ ]] || stop 'Invalid deployer address'
-actual_chain="$(cast chain-id --rpc-url "$RPC_URL")"
-[[ "$actual_chain" == "$EXPECTED_CHAIN_ID" ]] || stop 'RPC returned a different chain ID'
-printf 'Connected to chain %s\n' "$actual_chain"
-readonly EXPECTED_CHAIN_ID RPC_URL DEPLOYER
-```
+<div>
+<div><code>stop() { printf 'Stop: %s\n' "$*" &gt;&amp;2; exit 1; }</code></div>
+<div><code>[[ "$EXPECTED_CHAIN_ID" == 11155111 || "$EXPECTED_CHAIN_ID" == 1 ]] || stop 'Unsupported chain ID'</code></div>
+<div><code>[[ -n "$RPC_URL" || "$EXPECTED_CHAIN_ID" == 11155111 ]] || stop 'Missing mainnet RPC URL'</code></div>
+<div><code>RPC_URL="${RPC_URL:-https://ethereum-sepolia-rpc.publicnode.com}"</code></div>
+<div><code>[[ "$DEPLOYER" =~ ^0x[[:xdigit:]]{40}$ ]] || stop 'Invalid deployer address'</code></div>
+<div><code>actual_chain="$(cast chain-id --rpc-url "$RPC_URL")"</code></div>
+<div><code>[[ "$actual_chain" == "$EXPECTED_CHAIN_ID" ]] || stop 'RPC returned a different chain ID'</code></div>
+<div><code>printf 'Connected to chain %s\n' "$actual_chain"</code></div>
+<div><code>readonly EXPECTED_CHAIN_ID RPC_URL DEPLOYER</code></div>
+</div>
 
 </details>
 
@@ -323,51 +384,47 @@ The RPC must return `1`.
 <td colspan="2">
 
 <details>
-<summary>Set up the Safe check · use the owners from the approved record</summary>
+<summary>Select the receiving Safe and enter the approved owners</summary>
+
+Run each line. The first two store the Safe address, owner count and threshold for each network. The third selects the settings for the chain ID you entered.
+
+<div>
+<div><code>safe_settings[11155111]="0x407A99ABbd7Ada3456944200d697aF7b0cf5443e 3 2"</code></div>
+<div><code>safe_settings[1]="0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1 5 3"</code></div>
+<div><code>read -r FOUNDATION_SAFE_ADDRESS owner_count threshold &lt;&lt;&lt; "${safe_settings[$EXPECTED_CHAIN_ID]}"</code></div>
+<div><code>readonly FOUNDATION_SAFE_ADDRESS owner_count threshold</code></div>
+<div><code>rpc=(--rpc-url "$RPC_URL")</code></div>
+</div>
+
+At the owner prompt, paste the addresses from the approved record, separated by spaces.
 
 ```bash
-case "$EXPECTED_CHAIN_ID" in
-  11155111) FOUNDATION_SAFE_ADDRESS=0x407A99ABbd7Ada3456944200d697aF7b0cf5443e
-            owner_count=3; threshold=2 ;;
-  1)        FOUNDATION_SAFE_ADDRESS=0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1
-            owner_count=5; threshold=3 ;;
-  *)        stop 'Unsupported chain ID' ;;
-esac
-readonly FOUNDATION_SAFE_ADDRESS owner_count threshold
-check_safe() {
-  local safe="$FOUNDATION_SAFE_ADDRESS" code raw live live_threshold
-  local rpc=(--rpc-url "$RPC_URL")
-  [[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_CHAIN_ID" ]] ||
-    stop 'Wrong RPC chain'
-  code="$(cast code "$safe" "${rpc[@]}")"
-  [[ "$code" =~ ^0x([[:xdigit:]]{2})+$ ]] || stop 'No code at the Safe address'
-  raw="$(cast call "$safe" 'getOwners()' "${rpc[@]}")"
-  live="$(cast abi-decode --json 'getOwners()(address[])' "$raw" |
-    jq -ce '.data[0] | arrays | map(ascii_downcase) | sort')"
-  [[ "$live" == "$approved_owners" ]] || stop 'Unexpected Safe owners'
-  live_threshold="$(cast call "$safe" 'getThreshold()(uint256)' "${rpc[@]}")"
-  [[ "$live_threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'
-  printf 'Safe %s, threshold %s, owners %s\n' "$safe" "$live_threshold" "$live"
-}
-
-{
-  read -r -a owners -p 'Approved owner addresses (space-separated): '
-  approved_owners="$(printf '%s\n' "${owners[@]}" |
-    jq -eRsc --argjson n "$owner_count" '
-      split("\n")[:-1] | map(ascii_downcase) | sort
-      | select(length == $n and (unique | length) == $n)
-      | select(all(.[]; test("^0x[0-9a-f]{40}$")))
-    ')" || stop 'Check the owner list against the approved record'
-}
+read -r -a owners -p 'Approved owner addresses (space-separated): '
 ```
+
+<div>
+<div><code>[[ ${#owners[@]} -eq "$owner_count" ]] || stop 'Wrong number of approved owners'</code></div>
+<div><code>approved_owners="$(jq -cn --args '$ARGS.positional | map(ascii_downcase) | sort' "${owners[@]}")"</code></div>
+<div><code>jq -e 'unique == . and all(.[]; test("^0x[0-9a-f]{40}$"))' &lt;&lt;&lt; "$approved_owners" &gt;/dev/null || stop 'Invalid or duplicate approved owner'</code></div>
+<div><code>readonly approved_owners</code></div>
+</div>
 
 </details>
 
-<details open>
-<summary>Run on either network</summary>
+<details>
+<summary>Check the live Safe on the selected network</summary>
 
 <div>
-<div><code>check_safe</code></div>
+<div><code>[[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_CHAIN_ID" ]] || stop 'Wrong RPC chain'</code></div>
+<div><code>safe_code="$(cast code "$FOUNDATION_SAFE_ADDRESS" "${rpc[@]}")"</code></div>
+<div><code>[[ "$safe_code" =~ ^0x([[:xdigit:]]{2})+$ ]] || stop 'No code at the Safe address'</code></div>
+<div><code>raw_owners="$(cast call "$FOUNDATION_SAFE_ADDRESS" 'getOwners()' "${rpc[@]}")"</code></div>
+<div><code>decoded_owners="$(cast abi-decode --json 'getOwners()(address[])' "$raw_owners")"</code></div>
+<div><code>live_owners="$(jq -ce '.data[0] | arrays | map(ascii_downcase) | sort' &lt;&lt;&lt; "$decoded_owners")"</code></div>
+<div><code>[[ "$live_owners" == "$approved_owners" ]] || stop 'Unexpected Safe owners'</code></div>
+<div><code>live_threshold="$(cast call "$FOUNDATION_SAFE_ADDRESS" 'getThreshold()(uint256)' "${rpc[@]}")"</code></div>
+<div><code>[[ "$live_threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'</code></div>
+<div><code>printf 'Safe %s, threshold %s, owners %s\n' "$FOUNDATION_SAFE_ADDRESS" "$live_threshold" "$live_owners"</code></div>
 </div>
 
 </details>
@@ -475,7 +532,7 @@ Enter the token address approved in step 3a. The `export` line passes the six ex
 <div>
 <div><code>EXPECTED_TOKEN_ADDRESS="&lt;APPROVED COMPUTED TOKEN ADDRESS&gt;"</code></div>
 <div><code>export EXPECTED_CHAIN_ID RPC_URL DEPLOYER FOUNDATION_SAFE_ADDRESS EXPECTED_NONCE EXPECTED_TOKEN_ADDRESS</code></div>
-<div><code>forge script   <samp>script/DeployNewTibetCoin.s.sol:</samp>&#92;</code><br><code>DeployNewTibetCoin   --sender "$DEPLOYER"   --sender-nonce "$EXPECTED_NONCE"   --rpc-url "$RPC_URL" -vvvv</code></div>
+<div><code>forge script   <samp>script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin</samp>   --sender "$DEPLOYER"   --sender-nonce "$EXPECTED_NONCE"   --rpc-url "$RPC_URL" -vvvv</code></div>
 </div>
 
 </details>
@@ -568,27 +625,46 @@ The helper estimates the exact creation input on the target RPC. It retains Forg
 
 **4b. Sign and broadcast once**
 
-When both operators are ready, run this **once**. The helper repeats its preflight immediately before opening the wallet.
+When both operators are ready, repeat the Safe checks below one line at a time. Then run the broadcast command **once**. The helper repeats its preflight before opening the wallet.
 
 </td>
 <td width="50%" valign="top">
 
 **4b. Sign and broadcast once**
 
-When both operators are ready, run this **once**. The helper repeats its preflight immediately before opening the wallet.
+When both operators are ready, repeat the Safe checks below one line at a time. Then run the broadcast command **once**. The helper repeats its preflight before opening the wallet.
 
 </td>
 </tr>
 <tr>
 <td colspan="2">
 
-<details open>
-<summary>Run on either network</summary>
+<details>
+<summary>Recheck the live Safe immediately before signing</summary>
 
 <div>
-<div><code>check_safe</code></div>
-<div><code>scripts/deploy.sh</code></div>
+<div><code>[[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_CHAIN_ID" ]] || stop 'Wrong RPC chain'</code></div>
+<div><code>safe_code="$(cast code "$FOUNDATION_SAFE_ADDRESS" "${rpc[@]}")"</code></div>
+<div><code>[[ "$safe_code" =~ ^0x([[:xdigit:]]{2})+$ ]] || stop 'No code at the Safe address'</code></div>
+<div><code>raw_owners="$(cast call "$FOUNDATION_SAFE_ADDRESS" 'getOwners()' "${rpc[@]}")"</code></div>
+<div><code>decoded_owners="$(cast abi-decode --json 'getOwners()(address[])' "$raw_owners")"</code></div>
+<div><code>live_owners="$(jq -ce '.data[0] | arrays | map(ascii_downcase) | sort' &lt;&lt;&lt; "$decoded_owners")"</code></div>
+<div><code>[[ "$live_owners" == "$approved_owners" ]] || stop 'Unexpected Safe owners'</code></div>
+<div><code>live_threshold="$(cast call "$FOUNDATION_SAFE_ADDRESS" 'getThreshold()(uint256)' "${rpc[@]}")"</code></div>
+<div><code>[[ "$live_threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'</code></div>
+<div><code>printf 'Safe %s, threshold %s, owners %s\n' "$FOUNDATION_SAFE_ADDRESS" "$live_threshold" "$live_owners"</code></div>
 </div>
+
+</details>
+
+<details open>
+<summary>Sign and broadcast once</summary>
+
+After the Safe checks above pass, run this single command.
+
+```bash
+scripts/deploy.sh
+```
 
 </details>
 
@@ -687,7 +763,7 @@ Return to the original deployment session. Use the token address approved in ste
 <summary>Run on either network</summary>
 
 <div>
-<div><code>TOKEN_ADDRESS=&#92;</code><br><code>"${EXPECTED_TOKEN_ADDRESS:?}"</code></div>
+<div><code>TOKEN_ADDRESS="${EXPECTED_TOKEN_ADDRESS:?}"</code></div>
 <div><code>CONSTRUCTOR_ARGS="$(cast abi-encode   'constructor(address)'   "$FOUNDATION_SAFE_ADDRESS")"</code></div>
 <div><code>read -rs -p "Etherscan API key: " ETHERSCAN_API_KEY</code></div>
 <div><code>printf '\n'</code></div>
