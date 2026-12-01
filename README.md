@@ -35,9 +35,79 @@ See [`TRANSFER_RESTRICTIONS.md`](TRANSFER_RESTRICTIONS.md) for the operating seq
 
 ## Deploy on Sepolia or Ethereum mainnet
 
-Two operators follow **one column from top to bottom**. Open the commands for your network at each step. “Run on either network” means the commands are identical. Use a fresh Bash session (`bash`) in an empty parent directory. Replace angle-bracketed placeholders before running each command separately, and stop on any error or unexpected result. Keep the original deployment session open through step 6.
+Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 
-Keep a [deployment record](DEPLOYMENT.md#deployment-record) for the chosen network. Keep RPC credentials, explorer keys and wallet secrets out of the record, repository and shell history.
+### Before you begin
+
+**Set up your Mac.** Open Terminal in an empty working directory and type `bash`. Keep this session open through step 6. You’ll use Git for the checkout, `curl` for installation, `jq` for JSON, **Foundry v1.8.4** for building and deployment, and **Slither 0.11.6** for static analysis. The install commands use Python 3.12, matching CI.
+
+If you already have the tools installed, start with the version check. Otherwise, install the Homebrew packages first, then Foundry and Slither.
+
+<details>
+<summary>Install Git, jq and Python with Homebrew</summary>
+
+macOS includes Bash and curl. If `brew` is missing, install [Homebrew](https://brew.sh/) and complete its printed shell setup first.
+
+<table>
+<thead><tr><th align="left">Terminal command</th><th align="left">What it does</th></tr></thead>
+<tbody>
+<tr><td valign="top"><code>brew install git jq python@3.12</code></td><td valign="top">Installs Git, jq and Python 3.12 using Homebrew.</td></tr>
+</tbody>
+</table>
+
+</details>
+
+<details>
+<summary>Install Foundry and Slither</summary>
+
+[Foundryup](https://github.com/foundry-rs/foundry/blob/master/foundryup/README.md#installing) installs Forge, Cast and Anvil. The last three commands install [Slither](https://pypi.org/project/slither-analyzer/0.11.6/) in a dedicated Python environment.
+
+<table>
+<thead><tr><th align="left">Terminal command</th><th align="left">What it does</th></tr></thead>
+<tbody>
+<tr><td valign="top"><code>export PATH="$HOME/.<wbr>foundry/bin:<wbr>$PATH"</code></td><td valign="top">Makes the Foundry binaries available in this Terminal session.</td></tr>
+<tr><td valign="top"><code>command -v foundryup</code></td><td valign="top">Checks for Foundryup. If a path is printed, skip the installer in the next row.</td></tr>
+<tr><td valign="top"><code>curl -fsSL https://<wbr>foundry.<wbr>paradigm.xyz | bash</code></td><td valign="top">Run this only if the previous command printed no path. Downloads and runs the official Foundryup installer.</td></tr>
+<tr><td valign="top"><code>foundryup --install v1.8.4</code></td><td valign="top">Installs the pinned versions of Forge, Cast and Anvil.</td></tr>
+<tr><td valign="top"><code>python3.12 -m venv "$HOME/.venvs/<wbr>new-tibet"</code></td><td valign="top">Creates an isolated Python environment for Slither.</td></tr>
+<tr><td valign="top"><code>source "$HOME/.venvs/<wbr>new-tibet/bin/<wbr>activate"</code></td><td valign="top">Activates the environment in the current shell.</td></tr>
+<tr><td valign="top"><code>python -m pip install 'slither-<wbr>analyzer==0.<wbr>11.6'</code></td><td valign="top">Installs the project’s pinned Slither version into that environment.</td></tr>
+</tbody>
+</table>
+
+In a later Terminal session, run the `export PATH` and `source` lines again to use these installations.
+
+</details>
+
+<details>
+<summary>Check the installed versions</summary>
+
+| Tool and command | Expected result |
+| --- | --- |
+| **Forge**<br>`forge --version` | `forge Version: 1.8.4` |
+| **Cast**<br>`cast --version` | `cast Version: 1.8.4` |
+| **Anvil**<br>`anvil --version` | `anvil Version: 1.8.4` |
+| **Slither**<br>`slither --version` | `0.11.6` |
+| **Python for the Slither install**<br>`python3.12 --version` | `Python 3.12.x` (any patch release) |
+| **Bash**<br>`bash --version` | Version is printed. The project does not pin one. |
+| **Git**<br>`git --version` | Version is printed. The project does not pin one. |
+| **curl**<br>`curl --version` | Version is printed. The project does not pin one. |
+| **jq**<br>`jq --version` | Version is printed. The project does not pin one. |
+| **Solidity compiler**<br>`forge build --sizes` in step 1b | `0.8.37` (Forge installs it on first build if needed) |
+
+Compare the first line of each tool’s output with its row. Git fetches OpenZeppelin and forge-std in step 1a.
+
+</details>
+
+**Have these ready for the deployment.**
+
+- **Signing wallet and Safe.** Connect the approved Trezor or Ledger deployer account to [MetaMask](https://metamask.io/download/). Fund that account with ETH on the selected network for gas. Have the approved Foundation Safe address and complete owner list available to both operators.
+- **Network access.** The walkthrough supplies a public Sepolia RPC. For mainnet, obtain the Foundation’s authenticated RPC URL. For either network, have two independent RPC providers for the receipt checks and an Etherscan API key for source verification.
+- **Release evidence.** For Sepolia, have the candidate tag and its full commit SHA from passing CI. For mainnet, have the approved release tag and the full SHA from the successful Sepolia rehearsal. Open a [deployment record](DEPLOYMENT.md#deployment-record) for this attempt and complete the [mainnet approvals](DEPLOYMENT.md#before-mainnet) before a production run. Keep RPC credentials, API keys and wallet secrets out of the record, repository and shell history.
+
+### Deployment steps
+
+Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Copy the command in monospace from each bullet into the same Bash session and press Return. A command may wrap on screen and still copies as one line. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
 
 <a id="1-check-out-the-recorded-revision-and-test-it"></a>
 
@@ -47,16 +117,16 @@ Keep a [deployment record](DEPLOYMENT.md#deployment-record) for the chosen netwo
 <tr>
 <td width="50%" valign="top">
 
-**1a. Pin the checkout**
+**1a. Download the version to rehearse**
 
-Open a rehearsal record for `audit-candidate-v11`, the candidate for Cure53’s fix review. Copy the full 40-character commit SHA from its [passing CI run on `main`](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml?query=branch%3Amain).
+Run the commands below one at a time. At **Tag**, paste <code>audit-<wbr>candidate-<wbr>v11</code>. At **Commit SHA**, paste <code>d014b4cdf7<wbr>f1eb517adf<wbr>4b896d4b67<wbr>ccd818c61c</code>. Record both values for the rehearsal. [Passing CI run for this commit](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/46658167138).
 
 </td>
 <td width="50%" valign="top">
 
-**1a. Pin the checkout**
+**1a. Download the version to deploy**
 
-Complete the [Foundation approvals](DEPLOYMENT.md#before-mainnet). Use the approved release tag after Cure53’s fix review.
+Run the same commands one at a time. At **Tag**, paste the Foundation-approved release tag. At **Commit SHA**, paste the full 40-character SHA from the successful Sepolia rehearsal. Obtain the [mainnet approvals](DEPLOYMENT.md#before-mainnet) first.
 
 </td>
 </tr>
@@ -64,32 +134,21 @@ Complete the [Foundation approvals](DEPLOYMENT.md#before-mainnet). Use the appro
 <td colspan="2">
 
 <details>
-<summary>Sepolia commands</summary>
+<summary>Download and check the tagged commit · one command at a time</summary>
 
-<div>
-<div><code>git clone --no-checkout   <samp>https://github.com/AlexJupiter/new-tibet-coin.git</samp>   tibet-sepolia</code></div>
-<div><code>cd tibet-sepolia</code></div>
-<div><code>git checkout --detach   refs/tags/audit-candidate-v11</code></div>
-<div><code>git submodule update --init --recursive</code></div>
-<div><code>git rev-parse HEAD</code></div>
-<div><code>git status --short</code></div>
-<div><code>git submodule status --recursive</code></div>
-</div>
-
-</details>
-
-<details>
-<summary>Production commands</summary>
-
-<div>
-<div><code>git clone --no-checkout   <samp>https://github.com/AlexJupiter/new-tibet-coin.git</samp>   tibet-mainnet</code></div>
-<div><code>cd tibet-mainnet</code></div>
-<div><code>git checkout --detach   "refs/tags/&lt;APPROVED RELEASE TAG&gt;"</code></div>
-<div><code>git submodule update --init --recursive</code></div>
-<div><code>git rev-parse HEAD</code></div>
-<div><code>git status --short</code></div>
-<div><code>git submodule status --recursive</code></div>
-</div>
+<ul>
+<li><p><code>set -euo pipefail</code> — <code>-e</code> exits this Bash session if a command such as <code>git clone</code> fails without an error handler. <code>-u</code> flags a variable you try to use before setting it. <code>-o pipefail</code> makes a pipeline report failure if any command in it fails.</p></li>
+<li><p><code>git clone --no-checkout https://<wbr>github.com/<wbr>AlexJupiter/<wbr>new-tibet-<wbr>coin.git new-tibet-coin</code> — Downloads the repository into a folder named <code>new-tibet-coin</code>. The working files appear after you choose a tag.</p></li>
+<li><p><code>cd new-tibet-coin</code> — Moves Terminal into the downloaded repository. Run the remaining checkout commands there.</p></li>
+<li><p><code>read -r -p 'Tag: ' tag</code> — Waits for the tag from your network’s column. Paste it and press Return.</p></li>
+<li><p><code>git checkout --detach "refs/tags/<wbr>$tag^{tag}"</code> — Opens the commit behind that annotated tag. Detached HEAD is expected when checking out a tag.</p></li>
+<li><p><code>read -r -p 'Commit SHA: ' approved_sha</code> — Waits for the full, approved 40-character commit SHA. Paste it and press Return.</p></li>
+<li><p><code>git rev-parse HEAD</code> — Prints the full SHA of the code you checked out.</p></li>
+<li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; exit 1; }</code> — Compares that SHA with your approved value. Continue when you see <code>Commit verified</code>. A mismatch exits this Bash session.</p></li>
+<li><p><code>git submodule update --init --recursive</code> — Downloads the dependency revisions recorded by the commit, including nested dependencies.</p></li>
+<li><p><code>git status --short</code> — Lists local changes. A clean checkout prints nothing.</p></li>
+<li><p><code>git submodule status --recursive</code> — Lists the dependency SHAs. Compare all five with the list below.</p></li>
+</ul>
 
 </details>
 
@@ -115,11 +174,11 @@ The printed SHA must match **both** the approved record and the successful Sepol
 
 Every line of `git submodule status --recursive` must start with a space. Ignore Git’s descriptive text in parentheses.
 
-<div><samp>lib/forge-std</samp><br><code><samp>8e40513d678f392f398620b3ef2b418648b33e89</samp></code></div>
-<div><samp>lib/openzeppelin-contracts</samp><br><code><samp>56a3de2cea907c9a500d32e70c275f68393b7ba6</samp></code></div>
-<div><samp>lib/openzeppelin-contracts/lib/erc4626-tests</samp><br><code><samp>232ff9ba8194e406967f52ecc5cb52ed764209e9</samp></code></div>
-<div><samp>lib/openzeppelin-contracts/lib/forge-std</samp><br><code><samp>3b20d60d14b343ee4f908cb8079495c07f5e8981</samp></code></div>
-<div><samp>lib/openzeppelin-contracts/lib/halmos-cheatcodes</samp><br><code><samp>7328abe100445fc53885c21d0e713b95293cf14c</samp></code></div>
+<div><samp>lib/forge-std</samp><br><code><samp>8e40513d<wbr>678f392f<wbr>398620b3<wbr>ef2b4186<wbr>48b33e89</samp></code></div>
+<div><samp>lib/openzepp<wbr>elin-contracts</samp><br><code><samp>56a3de2c<wbr>ea907c9a<wbr>500d32e7<wbr>0c275f68<wbr>393b7ba6</samp></code></div>
+<div><samp>lib/openzepp<wbr>elin-<wbr>contracts/lib/<wbr>erc4626-tests</samp><br><code><samp>232ff9ba<wbr>8194e406<wbr>967f52ec<wbr>c5cb52ed<wbr>764209e9</samp></code></div>
+<div><samp>lib/openzepp<wbr>elin-<wbr>contracts/lib/<wbr>forge-std</samp><br><code><samp>3b20d60d<wbr>14b343ee<wbr>4f908cb8<wbr>079495c0<wbr>7f5e8981</samp></code></div>
+<div><samp>lib/openzepp<wbr>elin-<wbr>contracts/lib/<wbr>halmos-<wbr>cheatcodes</samp><br><code><samp>7328abe1<wbr>00445fc5<wbr>3885c21d<wbr>0e713b95<wbr>293cf14c</samp></code></div>
 
 </details>
 
@@ -130,14 +189,14 @@ Every line of `git submodule status --recursive` must start with a space. Ignore
 
 **1b. Build and test**
 
-Install `jq` and Slither `0.11.6` if needed. Run each check and save its output.
+Run each build and test check below and save its output.
 
 </td>
 <td width="50%" valign="top">
 
 **1b. Build and test**
 
-Install `jq` and Slither `0.11.6` if needed. Run each check and save its output.
+Run each build and test check below and save its output.
 
 </td>
 </tr>
@@ -147,19 +206,18 @@ Install `jq` and Slither `0.11.6` if needed. Run each check and save its output.
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>git -C lib/openzeppelin-contracts   tag --points-at HEAD</code></div>
-<div><code>git -C lib/forge-std tag --points-at HEAD</code></div>
-<div><code>grep -n '"TIBET"'   src/NewTibetCoin.sol test/NewTibetCoin.t.sol</code></div>
-<div><code>foundryup --install v1.8.4</code></div>
-<div><code>forge --version</code></div>
-<div><code>cast --version</code></div>
-<div><code>forge fmt --check</code></div>
-<div><code>forge build --sizes</code></div>
-<div><code>forge test -vvv</code></div>
-<div><code>bash test/deploy-preflight.sh</code></div>
-<div><code>slither . --config-file slither.config.json</code></div>
-</div>
+<ul>
+<li><p><code>git -C lib/openzepp<wbr>elin-contracts   tag --points-at HEAD</code> — Shows the tag on the checked-out OpenZeppelin dependency. Expect <code>v5.6.0</code>.</p></li>
+<li><p><code>git -C lib/forge-std tag --points-at HEAD</code> — Shows the tag on the checked-out Foundry test library. Expect <code>v1.11.0</code>.</p></li>
+<li><p><code>grep -n '"TIBET"'   src/NewTibet<wbr>Coin.sol test/NewTibet<wbr>Coin.t.sol</code> — Finds the token symbol in the contract and its test. Expect two matching lines.</p></li>
+<li><p><code>forge --version</code> — Records the Forge version used for this build. Expect <code>1.8.4</code>.</p></li>
+<li><p><code>cast --version</code> — Records the Cast version used for the chain checks. Expect <code>1.8.4</code>.</p></li>
+<li><p><code>forge fmt --check</code> — Checks Solidity formatting. A passing check leaves the files untouched.</p></li>
+<li><p><code>forge build --sizes</code> — Compiles the contracts and prints their sizes. Compare the token’s sizes with the figures below.</p></li>
+<li><p><code>forge test -vvv</code> — Runs the unit, fuzz and invariant tests. Save the output and check the totals below.</p></li>
+<li><p><code>bash test/deploy-<wbr>preflight.sh</code> — Exercises the deployment preflight on a local Anvil chain. Expect it to finish without sending a transaction.</p></li>
+<li><p><code>slither . --config-file slither.<wbr>config.json</code> — Runs the project’s configured Slither analysis. Expect zero findings.</p></li>
+</ul>
 
 </details>
 
@@ -184,47 +242,48 @@ Expect 17 tests passed, zero failed or skipped. Each fuzz test runs 1,000 times.
 <tr>
 <td width="50%" valign="top">
 
-**2a. Select the network and deployer**
+**2a. Confirm the network and deployer**
 
-Use the approved hardware-wallet test account in MetaMask, funded with Sepolia ETH for the fee.
+At **Chain ID**, type **`11155111`**. At **RPC URL**, press Return to use the public Sepolia endpoint, or paste your own. At **Deployer address**, paste the approved hardware-wallet test account from MetaMask, funded with Sepolia ETH.
 
 </td>
 <td width="50%" valign="top">
 
-**2a. Select the network and deployer**
+**2a. Confirm the network and deployer**
 
-Use the approved production hardware-wallet account in MetaMask, funded with mainnet ETH for the fee. Enter the Foundation’s authenticated mainnet endpoint at the hidden prompt.
+At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenticated mainnet endpoint. At **Deployer address**, paste the approved production hardware-wallet account from MetaMask, funded with mainnet ETH.
 
 </td>
 </tr>
 <tr>
 <td colspan="2">
 
-<details>
-<summary>Sepolia commands</summary>
+<details open>
+<summary>Enter the chain ID, RPC URL and deployer address</summary>
 
-<div>
-<div><code>export EXPECTED_CHAIN_ID=11155111</code></div>
-<div><code>export FOUNDATION_SAFE_ADDRESS=&#92;</code><br><samp><samp>0x407A99ABbd7Ada3456944200d697aF7b0cf5443e</samp></samp></div>
-<div><code>export DEPLOYER="&lt;SEPOLIA DEPLOYER ADDRESS&gt;"</code></div>
-<div><code>export RPC_URL=&#92;</code><br><code><samp>https://ethereum-sepolia-rpc.publicnode.com</samp></code></div>
-<div><code>cast chain-id --rpc-url "$RPC_URL"</code></div>
-</div>
+<ul>
+<li><p><code>read -r -p 'Chain ID: ' EXPECTED_<wbr>CHAIN_ID</code> — Type <code>11155111</code> for Sepolia or <code>1</code> for Ethereum mainnet, then press Return.</p></li>
+<li><p><code>read -rs -p 'RPC URL (hidden; press Return for public Sepolia): ' RPC_URL</code> — Paste the RPC URL at the hidden prompt. On Sepolia, pressing Return selects the public endpoint.</p></li>
+<li><p><code>printf '\n'</code> — Starts a new line after the hidden prompt so the next prompt is legible.</p></li>
+<li><p><code>read -r -p 'Deployer address: ' DEPLOYER</code> — Paste the approved hardware-wallet deployer address from the selected account in MetaMask.</p></li>
+</ul>
 
 </details>
 
 <details>
-<summary>Production commands</summary>
+<summary>Check the connection before continuing</summary>
 
-<div>
-<div><code>export EXPECTED_CHAIN_ID=1</code></div>
-<div><code>export FOUNDATION_SAFE_ADDRESS=&#92;</code><br><samp><samp>0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1</samp></samp></div>
-<div><code>export DEPLOYER="&lt;MAINNET DEPLOYER ADDRESS&gt;"</code></div>
-<div><code>read -rs -p "Private mainnet RPC URL: " RPC_URL</code></div>
-<div><code>printf '\n'</code></div>
-<div><code>export RPC_URL</code></div>
-<div><code>cast chain-id --rpc-url "$RPC_URL"</code></div>
-</div>
+<ul>
+<li><p><code>stop() { printf 'Stop: %s\n' "$*" &gt;&amp;2; exit 1; }</code> — Defines the error handler used below. A failed check prints its reason and closes this deployment shell.</p></li>
+<li><p><code>[[ "$EXPECTED_<wbr>CHAIN_ID" == 11155111 || "$EXPECTED_<wbr>CHAIN_ID" == 1 ]] || stop 'Unsupported chain ID'</code> — Accepts only the two chain IDs in the walkthrough.</p></li>
+<li><p><code>[[ -n "$RPC_URL" || "$EXPECTED_<wbr>CHAIN_ID" == 11155111 ]] || stop 'Missing mainnet RPC URL'</code> — Requires the Foundation’s RPC URL on mainnet. Sepolia may use the default.</p></li>
+<li><p><code>RPC_URL=<wbr>"${RPC_URL:-<wbr>https://<wbr>ethereum-<wbr>sepolia-rpc.<wbr>publicnode.<wbr>com}"</code> — Fills in the public Sepolia endpoint if you left its prompt blank.</p></li>
+<li><p><code>[[ "$DEPLOYER" =~ ^0x[[:xdigit:<wbr>]]{40}$ ]] || stop 'Invalid deployer address'</code> — Checks that the deployer address has <code>0x</code> followed by 40 hexadecimal characters.</p></li>
+<li><p><code>actual_chain=<wbr>"$(cast chain-id --rpc-url "$RPC_URL")"</code> — Asks the RPC provider which chain it serves.</p></li>
+<li><p><code>[[ "$actual_<wbr>chain" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'RPC returned a different chain ID'</code> — Stops if the RPC reports a different chain from the one you selected.</p></li>
+<li><p><code>printf 'Connected to chain %s\n' "$actual_<wbr>chain"</code> — Prints the verified chain ID for the deployment record.</p></li>
+<li><p><code>readonly EXPECTED_<wbr>CHAIN_ID RPC_URL DEPLOYER</code> — Locks the chain, RPC URL and deployer values for this shell session.</p></li>
+</ul>
 
 </details>
 
@@ -257,14 +316,39 @@ The RPC must return `1`.
 <tr>
 <td colspan="2">
 
-<details open>
-<summary>Run on either network</summary>
+<details>
+<summary>Select the receiving Safe and enter the approved owners</summary>
 
-<div>
-<div><code>cast code "$FOUNDATION_SAFE_ADDRESS"   --rpc-url "$RPC_URL"</code></div>
-<div><code>cast call "$FOUNDATION_SAFE_ADDRESS"   'getOwners()(address[])' --rpc-url "$RPC_URL"</code></div>
-<div><code>cast call "$FOUNDATION_SAFE_ADDRESS"   'getThreshold()(uint256)' --rpc-url "$RPC_URL"</code></div>
-</div>
+<ul>
+<li><p><code>safe_<wbr>settings[111<wbr>55111]=<wbr>"0x407A99ABb<wbr>d7Ada345<wbr>6944200d697a<wbr>F7b0cf5443e 3 2"</code> — Records the approved Sepolia Safe address and its 2-of-3 signing threshold.</p></li>
+<li><p><code>safe_<wbr>settings[1]=<wbr>"0xf8F7A81C9<wbr>F2FE238432f<wbr>A63a1B46<wbr>031F185F11b1 5 3"</code> — Records the approved mainnet Safe address and its 3-of-5 signing threshold.</p></li>
+<li><p><code>read -r FOUNDATION_<wbr>SAFE_ADDRESS owner_count threshold &lt;&lt;&lt; "${safe_<wbr>settings[$EX<wbr>PECTED_CHAIN_<wbr>ID]}"</code> — Selects the Safe address, owner count and threshold for the chain you entered in step 2a.</p></li>
+<li><p><code>readonly FOUNDATION_<wbr>SAFE_ADDRESS owner_count threshold</code> — Prevents the selected Safe settings from being overwritten in this session.</p></li>
+<li><p><code>rpc=(--rpc-url "$RPC_URL")</code> — Saves the RPC option for the following Cast commands.</p></li>
+<li><p><code>read -r -a owners -p 'Approved owner addresses (space-<wbr>separated): '</code> — Paste the owner addresses from the approved record, separated by spaces. Press Return after the last address.</p></li>
+<li><p><code>[[ ${#owners[@]} -eq "$owner_count" ]] || stop 'Wrong number of approved owners'</code> — Stops if the number of addresses you entered differs from the expected count.</p></li>
+<li><p><code>approved_<wbr>owners="$(jq -cn --args '$ARGS.<wbr>positional | map(ascii_<wbr>downcase) | sort' "${owners[@]<wbr>}")"</code> — Lowercases and sorts the approved addresses so their order and letter case do not affect the comparison.</p></li>
+<li><p><code>jq -e 'unique == . and all(.[]; test("^0x[0-<wbr>9a-f]{40}$"))' &lt;&lt;&lt; "$approved_<wbr>owners" &gt;/dev/null || stop 'Invalid or duplicate approved owner'</code> — Rejects duplicate addresses and entries that are not 20-byte hexadecimal addresses.</p></li>
+<li><p><code>readonly approved_<wbr>owners</code> — Locks the approved owner list for the checks before simulation and signing.</p></li>
+</ul>
+
+</details>
+
+<details>
+<summary>Check the live Safe on the selected network</summary>
+
+<ul>
+<li><p><code>[[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'Wrong RPC chain'</code> — Confirms the RPC still serves the selected chain.</p></li>
+<li><p><code>safe_code=<wbr>"$(cast code "$FOUNDATION_<wbr>SAFE_ADDRESS" "${rpc[@]}")"</code> — Reads the deployed bytecode at the expected Safe address.</p></li>
+<li><p><code>[[ "$safe_code" =~ ^0x([[:xdigit:<wbr>]]{2})+$ ]] || stop 'No code at the Safe address'</code> — Stops if the address has no contract code.</p></li>
+<li><p><code>raw_owners=<wbr>"$(cast call "$FOUNDATION_<wbr>SAFE_ADDRESS" 'getOwners()' "${rpc[@]}")"</code> — Asks the Safe for its current owners and captures the encoded reply.</p></li>
+<li><p><code>decoded_<wbr>owners="$(cast abi-decode --json 'getOwners()<wbr>(address[])' "$raw_<wbr>owners")"</code> — Decodes the reply into an address list.</p></li>
+<li><p><code>live_owners=<wbr>"$(jq -ce '.data[0] | arrays | map(ascii_<wbr>downcase) | sort' &lt;&lt;&lt; "$decoded_<wbr>owners")"</code> — Lowercases and sorts the live addresses in the same way as the approved list.</p></li>
+<li><p><code>[[ "$live_owners" == "$approved_<wbr>owners" ]] || stop 'Unexpected Safe owners'</code> — Stops if any owner is missing, extra or different.</p></li>
+<li><p><code>live_<wbr>threshold=<wbr>"$(cast call "$FOUNDATION_<wbr>SAFE_ADDRESS" 'getThreshol<wbr>d()(uint256)' "${rpc[@]}")"</code> — Asks the Safe how many signatures it currently requires.</p></li>
+<li><p><code>[[ "$live_<wbr>threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'</code> — Stops if the live threshold differs from the approved threshold for this chain.</p></li>
+<li><p><code>printf 'Safe %s, threshold %s, owners %s\n' "$FOUNDATION_<wbr>SAFE_ADDRESS" "$live_<wbr>threshold" "$live_owners"</code> — Prints the verified Safe, threshold and owner list for both operators to record.</p></li>
+</ul>
 
 </details>
 
@@ -300,10 +384,10 @@ Require nonempty code, all **five production owners** and threshold **3**. Both 
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>cast nonce "$DEPLOYER" --block latest   --rpc-url "$RPC_URL"</code></div>
-<div><code>cast nonce "$DEPLOYER" --block pending   --rpc-url "$RPC_URL"</code></div>
-</div>
+<ul>
+<li><p><code>cast nonce "$DEPLOYER" --block latest   --rpc-url "$RPC_URL"</code> — Reads the deployer’s latest confirmed nonce.</p></li>
+<li><p><code>cast nonce "$DEPLOYER" --block pending   --rpc-url "$RPC_URL"</code> — Reads the pending nonce, including transactions the provider can see waiting to be mined. Compare it with the confirmed value.</p></li>
+</ul>
 
 </details>
 
@@ -327,10 +411,10 @@ Resolve any pending transaction if the readings differ. Use the matching decimal
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>export EXPECTED_NONCE="&lt;MATCHING DECIMAL NONCE&gt;"</code></div>
-<div><code>cast compute-address "$DEPLOYER"   --nonce "$EXPECTED_NONCE"</code></div>
-</div>
+<ul>
+<li><p><code>EXPECTED_<wbr>NONCE=<wbr>"&lt;MATCHING DECIMAL NONCE&gt;"</code> — Replace the placeholder with the matching decimal nonce you approved in the previous check.</p></li>
+<li><p><code>cast compute-<wbr>address "$DEPLOYER"   --nonce "$EXPECTED_<wbr>NONCE"</code> — Predicts the token contract address from the deployer and nonce. Both operators record and approve it.</p></li>
+</ul>
 
 </details>
 
@@ -366,10 +450,11 @@ Both operators record and approve the chain, deployer, nonce and computed token 
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>export <samp>EXPECTED_TOKEN_ADDRESS="&lt;APPROVED</samp> COMPUTED TOKEN ADDRESS&gt;"</code></div>
-<div><code>forge script   <samp>script/DeployNewTibetCoin.s.sol:</samp>&#92;</code><br><code>DeployNewTibetCoin   --sender "$DEPLOYER"   --sender-nonce "$EXPECTED_NONCE"   --rpc-url "$RPC_URL" -vvvv</code></div>
-</div>
+<ul>
+<li><p><code>EXPECTED_<wbr>TOKEN_ADDRESS=<wbr>"&lt;APPROVED COMPUTED TOKEN ADDRESS&gt;"</code> — Replace the placeholder with the predicted token address both operators approved.</p></li>
+<li><p><code>export EXPECTED_<wbr>CHAIN_ID RPC_URL DEPLOYER FOUNDATION_<wbr>SAFE_ADDRESS EXPECTED_NONCE EXPECTED_<wbr>TOKEN_ADDRESS</code> — Passes the six existing values to Forge and the deployment helper.</p></li>
+<li><p><code>forge script   script/Deploy<wbr>NewTibetCoin.<wbr>s.sol:Deploy<wbr>NewTibetCoin   --sender "$DEPLOYER"   --sender-nonce "$EXPECTED_<wbr>NONCE"   --rpc-url "$RPC_URL" -vvvv</code> — Simulates the deployment with the approved sender and nonce. Review the trace before proceeding.</p></li>
+</ul>
 
 </details>
 
@@ -392,14 +477,14 @@ Review the trace together. Expect one token creation, the approved Safe construc
 
 **4a. Check the network gas estimate**
 
-Connect the approved Trezor or Ledger account through MetaMask and select **Sepolia**. Close other apps using the device. Never enter the recovery phrase or private key into MetaMask. Both nonce reads must still match `EXPECTED_NONCE`.
+Connect the approved Trezor or Ledger account through MetaMask and select **Sepolia**. Close other apps using the device. Never enter the recovery phrase or private key into MetaMask. Both nonce reads must still match <code>EXPECTED_<wbr>NONCE</code>.
 
 </td>
 <td width="50%" valign="top">
 
 **4a. Check the network gas estimate**
 
-Connect the approved Trezor or Ledger account through MetaMask and select **Ethereum mainnet**. Close other apps using the device. Never enter the recovery phrase or private key into MetaMask. Both nonce reads must still match `EXPECTED_NONCE`.
+Connect the approved Trezor or Ledger account through MetaMask and select **Ethereum mainnet**. Close other apps using the device. Never enter the recovery phrase or private key into MetaMask. Both nonce reads must still match <code>EXPECTED_<wbr>NONCE</code>.
 
 </td>
 </tr>
@@ -409,10 +494,10 @@ Connect the approved Trezor or Ledger account through MetaMask and select **Ethe
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>cast nonce "$DEPLOYER" --block latest   --rpc-url "$RPC_URL"</code></div>
-<div><code>cast nonce "$DEPLOYER" --block pending   --rpc-url "$RPC_URL"</code></div>
-</div>
+<ul>
+<li><p><code>cast nonce "$DEPLOYER" --block latest   --rpc-url "$RPC_URL"</code> — Checks that the confirmed nonce still matches the approved nonce.</p></li>
+<li><p><code>cast nonce "$DEPLOYER" --block pending   --rpc-url "$RPC_URL"</code> — Checks that the pending nonce also matches. Resolve any difference before opening the wallet.</p></li>
+</ul>
 
 </details>
 
@@ -421,12 +506,12 @@ Connect the approved Trezor or Ledger account through MetaMask and select **Ethe
 <tr>
 <td width="50%" valign="top">
 
-Record the active fork using `cast rpc eth_config --rpc-url "$RPC_URL"` if supported, or record the method as unavailable. To run the helper without opening the wallet:
+Record the active fork using <code>cast rpc e<wbr>th_<wbr>config -<wbr>-<wbr>rpc-<wbr>url "$RPC_<wbr>URL"</code> if supported, or record the method as unavailable. To run the helper without opening the wallet:
 
 </td>
 <td width="50%" valign="top">
 
-Record the active fork using `cast rpc eth_config --rpc-url "$RPC_URL"` if supported, or record the method as unavailable. To run the helper without opening the wallet:
+Record the active fork using <code>cast rpc e<wbr>th_<wbr>config -<wbr>-<wbr>rpc-<wbr>url "$RPC_<wbr>URL"</code> if supported, or record the method as unavailable. To run the helper without opening the wallet:
 
 </td>
 </tr>
@@ -436,9 +521,9 @@ Record the active fork using `cast rpc eth_config --rpc-url "$RPC_URL"` if suppo
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>scripts/deploy.sh --check-only</code></div>
-</div>
+<ul>
+<li><p><code>scripts/<wbr>deploy.sh --check-only</code> — Runs the read-only preflight against the selected network and prints the gas estimate, required headroom, nonce and creation-input hash.</p></li>
+</ul>
 
 </details>
 
@@ -461,26 +546,44 @@ The helper estimates the exact creation input on the target RPC. It retains Forg
 
 **4b. Sign and broadcast once**
 
-When both operators are ready, run this **once**. The helper repeats its preflight immediately before opening the wallet.
+When both operators are ready, repeat the Safe checks below one line at a time. Then run the broadcast command **once**. The helper repeats its preflight before opening the wallet.
 
 </td>
 <td width="50%" valign="top">
 
 **4b. Sign and broadcast once**
 
-When both operators are ready, run this **once**. The helper repeats its preflight immediately before opening the wallet.
+When both operators are ready, repeat the Safe checks below one line at a time. Then run the broadcast command **once**. The helper repeats its preflight before opening the wallet.
 
 </td>
 </tr>
 <tr>
 <td colspan="2">
 
-<details open>
-<summary>Run on either network</summary>
+<details>
+<summary>Recheck the live Safe immediately before signing</summary>
 
-<div>
-<div><code>scripts/deploy.sh</code></div>
-</div>
+<ul>
+<li><p><code>[[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'Wrong RPC chain'</code> — Confirms the RPC still serves the selected chain.</p></li>
+<li><p><code>safe_code=<wbr>"$(cast code "$FOUNDATION_<wbr>SAFE_ADDRESS" "${rpc[@]}")"</code> — Reads the deployed bytecode at the expected Safe address.</p></li>
+<li><p><code>[[ "$safe_code" =~ ^0x([[:xdigit:<wbr>]]{2})+$ ]] || stop 'No code at the Safe address'</code> — Stops if the address has no contract code.</p></li>
+<li><p><code>raw_owners=<wbr>"$(cast call "$FOUNDATION_<wbr>SAFE_ADDRESS" 'getOwners()' "${rpc[@]}")"</code> — Asks the Safe for its current owners and captures the encoded reply.</p></li>
+<li><p><code>decoded_<wbr>owners="$(cast abi-decode --json 'getOwners()<wbr>(address[])' "$raw_<wbr>owners")"</code> — Decodes the reply into an address list.</p></li>
+<li><p><code>live_owners=<wbr>"$(jq -ce '.data[0] | arrays | map(ascii_<wbr>downcase) | sort' &lt;&lt;&lt; "$decoded_<wbr>owners")"</code> — Lowercases and sorts the live addresses in the same way as the approved list.</p></li>
+<li><p><code>[[ "$live_owners" == "$approved_<wbr>owners" ]] || stop 'Unexpected Safe owners'</code> — Stops if any owner is missing, extra or different.</p></li>
+<li><p><code>live_<wbr>threshold=<wbr>"$(cast call "$FOUNDATION_<wbr>SAFE_ADDRESS" 'getThreshol<wbr>d()(uint256)' "${rpc[@]}")"</code> — Asks the Safe how many signatures it currently requires.</p></li>
+<li><p><code>[[ "$live_<wbr>threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'</code> — Stops if the live threshold differs from the approved threshold for this chain.</p></li>
+<li><p><code>printf 'Safe %s, threshold %s, owners %s\n' "$FOUNDATION_<wbr>SAFE_ADDRESS" "$live_<wbr>threshold" "$live_owners"</code> — Prints the verified Safe, threshold and owner list for both operators to record.</p></li>
+</ul>
+
+</details>
+
+<details open>
+<summary>Sign and broadcast once</summary>
+
+<ul>
+<li><p><code>scripts/<wbr>deploy.sh</code> — <strong>Run once.</strong> Repeats the preflight and opens the hardware-wallet signing flow for the deployment transaction. Review the wallet fields below before approving.</p></li>
+</ul>
 
 </details>
 
@@ -489,7 +592,7 @@ When both operators are ready, run this **once**. The helper repeats its preflig
 <tr>
 <td width="50%" valign="top">
 
-Record the fresh estimate, minimum gas limit, proposed Forge limit, approved nonce and creation-input hash. Forge constructs the final request in a second invocation using `--browser --broadcast --slow`.
+Record the fresh estimate, minimum gas limit, proposed Forge limit, approved nonce and creation-input hash. Forge constructs the final request in a second invocation using <code>-<wbr>-<wbr>browser -<wbr>-<wbr>broadcast <wbr>-<wbr>-<wbr>slow</code>.
 
 Both operators must see **Sepolia**, the approved sender, contract creation with zero ETH value and an acceptable maximum fee. **Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.** Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.
 
@@ -498,7 +601,7 @@ Rerun the preflight after changes to inputs, tools, source or network conditions
 </td>
 <td width="50%" valign="top">
 
-Record the fresh estimate, minimum gas limit, proposed Forge limit, approved nonce and creation-input hash. Forge constructs the final request in a second invocation using `--browser --broadcast --slow`.
+Record the fresh estimate, minimum gas limit, proposed Forge limit, approved nonce and creation-input hash. Forge constructs the final request in a second invocation using <code>-<wbr>-<wbr>browser -<wbr>-<wbr>broadcast <wbr>-<wbr>-<wbr>slow</code>.
 
 Both operators must see **Ethereum mainnet**, the approved sender, contract creation with zero ETH value and an acceptable maximum fee. **Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.** Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.
 
@@ -528,17 +631,17 @@ Each operator uses their own Bash session and a **different RPC provider** for m
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>TX_HASH="&lt;DEPLOYMENT TRANSACTION HASH&gt;"</code></div>
-<div><code>read -rs -p "Verification RPC URL: " CHECK_RPC_URL</code></div>
-<div><code>printf '\n'</code></div>
-<div><code>cast chain-id --rpc-url "$CHECK_RPC_URL"</code></div>
-<div><code>cast receipt "$TX_HASH" --rpc-url "$CHECK_RPC_URL"</code></div>
-<div><code>MINED_TX="$(cast tx "$TX_HASH" --json   --rpc-url "$CHECK_RPC_URL")"</code></div>
-<div><code>jq '{chainId, from, to, nonce, value, gas}'   &lt;&lt;&lt; "$MINED_TX"</code></div>
-<div><code>MINED_INPUT="$(jq -er '.input' &lt;&lt;&lt; "$MINED_TX")"</code></div>
-<div><code>cast keccak "$MINED_INPUT"</code></div>
-</div>
+<ul>
+<li><p><code>TX_HASH=<wbr>"&lt;DEPLOYMENT TRANSACTION HASH&gt;"</code> — Replace the placeholder with the deployment transaction hash saved in step 4b.</p></li>
+<li><p><code>read -rs -p "Verification RPC URL: " CHECK_RPC_URL</code> — Enter this operator’s independent verification RPC URL at the hidden prompt.</p></li>
+<li><p><code>printf '\n'</code> — Starts a new line after the hidden prompt.</p></li>
+<li><p><code>cast chain-id --rpc-url "$CHECK_RPC_<wbr>URL"</code> — Prints the verification provider’s chain ID. Compare it with the selected network.</p></li>
+<li><p><code>cast receipt "$TX_HASH" --rpc-url "$CHECK_RPC_<wbr>URL"</code> — Reads the mined receipt. Check for success and the preapproved contract address.</p></li>
+<li><p><code>MINED_TX=<wbr>"$(cast tx "$TX_HASH" --json   --rpc-url "$CHECK_RPC_<wbr>URL")"</code> — Loads the mined transaction from this provider for comparison with the signing record.</p></li>
+<li><p><code>jq '{chainId, from, to, nonce, value, gas}'   &lt;&lt;&lt; "$MINED_TX"</code> — Prints the chain ID, sender, destination, nonce, value and transaction gas limit.</p></li>
+<li><p><code>MINED_INPUT=<wbr>"$(jq -er '.input' &lt;&lt;&lt; "$MINED_TX")"</code> — Extracts the creation input from the mined transaction.</p></li>
+<li><p><code>cast keccak "$MINED_INPUT"</code> — Hashes the mined input. Compare it with the creation-input hash recorded before signing.</p></li>
+</ul>
 
 </details>
 
@@ -547,12 +650,12 @@ Each operator uses their own Bash session and a **different RPC provider** for m
 <tr>
 <td width="50%" valign="top">
 
-Require chain ID `11155111`, receipt status `1`, the approved sender and <samp>contractAddress</samp> equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
+Require chain ID `11155111`, receipt status `1`, the approved sender and <samp>contract<wbr>Address</samp> equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
 
 </td>
 <td width="50%" valign="top">
 
-Require chain ID `1`, receipt status `1`, the approved sender and <samp>contractAddress</samp> equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
+Require chain ID `1`, receipt status `1`, the approved sender and <samp>contract<wbr>Address</samp> equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
 
 </td>
 </tr>
@@ -578,13 +681,13 @@ Return to the original deployment session. Use the token address approved in ste
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>TOKEN_ADDRESS=&#92;</code><br><code>"${EXPECTED_TOKEN_ADDRESS:?}"</code></div>
-<div><code>CONSTRUCTOR_ARGS="$(cast abi-encode   'constructor(address)'   "$FOUNDATION_SAFE_ADDRESS")"</code></div>
-<div><code>read -rs -p "Etherscan API key: " ETHERSCAN_API_KEY</code></div>
-<div><code>printf '\n'</code></div>
-<div><code>export ETHERSCAN_API_KEY</code></div>
-</div>
+<ul>
+<li><p><code>TOKEN_ADDRESS=<wbr>"${EXPECTED_<wbr>TOKEN_ADDRESS:<wbr>?}"</code> — Uses the token address approved in step 3a and confirmed on both independent receipts.</p></li>
+<li><p><code>CONSTRUCTOR_<wbr>ARGS="$(cast abi-encode   'constructor<wbr>(address)'   "$FOUNDATION_<wbr>SAFE_<wbr>ADDRESS")"</code> — Encodes the receiving Safe address as the token constructor argument.</p></li>
+<li><p><code>read -rs -p "Etherscan API key: " ETHERSCAN_API_<wbr>KEY</code> — Enter the Etherscan API key at the hidden prompt.</p></li>
+<li><p><code>printf '\n'</code> — Starts a new line after the hidden prompt.</p></li>
+<li><p><code>export ETHERSCAN_API_<wbr>KEY</code> — Makes the key available to Forge’s Etherscan verification command.</p></li>
+</ul>
 
 </details>
 
@@ -594,20 +697,11 @@ Return to the original deployment session. Use the token address approved in ste
 <td colspan="2">
 
 <details>
-<summary>Sepolia commands</summary>
+<summary>Run on either network</summary>
 
-<div>
-<div><code>forge verify-contract --verifier etherscan   --chain 11155111 --watch   --constructor-args "$CONSTRUCTOR_ARGS"   "$TOKEN_ADDRESS"   <samp>src/NewTibetCoin.sol:NewTibetCoin</samp></code></div>
-</div>
-
-</details>
-
-<details>
-<summary>Production commands</summary>
-
-<div>
-<div><code>forge verify-contract --verifier etherscan   --chain 1 --watch   --constructor-args "$CONSTRUCTOR_ARGS"   "$TOKEN_ADDRESS"   <samp>src/NewTibetCoin.sol:NewTibetCoin</samp></code></div>
-</div>
+<ul>
+<li><p><code>forge verify-<wbr>contract --verifier etherscan   --chain "$EXPECTED_<wbr>CHAIN_ID" --watch   --constructor-<wbr>args "$CONSTRUCTOR_<wbr>ARGS"   "$TOKEN_<wbr>ADDRESS"   src/NewTibet<wbr>Coin.sol:New<wbr>TibetCoin</code> — Submits the pinned source and constructor arguments to Etherscan for this address and chain. Wait for verification to finish.</p></li>
+</ul>
 
 </details>
 
@@ -629,20 +723,11 @@ Continue only after Etherscan verifies this exact address on the chosen chain. I
 <td colspan="2">
 
 <details>
-<summary>Sepolia commands</summary>
+<summary>Run on either network</summary>
 
-<div>
-<div><code>forge verify-contract --verifier sourcify   --chain 11155111 --watch   --constructor-args "$CONSTRUCTOR_ARGS"   "$TOKEN_ADDRESS"   <samp>src/NewTibetCoin.sol:NewTibetCoin</samp></code></div>
-</div>
-
-</details>
-
-<details>
-<summary>Production commands</summary>
-
-<div>
-<div><code>forge verify-contract --verifier sourcify   --chain 1 --watch   --constructor-args "$CONSTRUCTOR_ARGS"   "$TOKEN_ADDRESS"   <samp>src/NewTibetCoin.sol:NewTibetCoin</samp></code></div>
-</div>
+<ul>
+<li><p><code>forge verify-<wbr>contract --verifier sourcify   --chain "$EXPECTED_<wbr>CHAIN_ID" --watch   --constructor-<wbr>args "$CONSTRUCTOR_<wbr>ARGS"   "$TOKEN_<wbr>ADDRESS"   src/NewTibet<wbr>Coin.sol:New<wbr>TibetCoin</code> — Submits the same source and constructor arguments to Sourcify. Require <code>exact_match</code>.</p></li>
+</ul>
 
 </details>
 
@@ -651,12 +736,12 @@ Continue only after Etherscan verifies this exact address on the chosen chain. I
 <tr>
 <td width="50%" valign="top">
 
-Require Sourcify `exact_match`.
+Require Sourcify <code>exact_<wbr>match</code>.
 
 </td>
 <td width="50%" valign="top">
 
-Require Sourcify `exact_match`.
+Require Sourcify <code>exact_<wbr>match</code>.
 
 </td>
 </tr>
@@ -664,20 +749,11 @@ Require Sourcify `exact_match`.
 <td colspan="2">
 
 <details>
-<summary>Sepolia commands</summary>
+<summary>Run on either network</summary>
 
-<div>
-<div><code>forge verify-bytecode --verifier etherscan   --chain 11155111 --rpc-url "$RPC_URL"   --encoded-constructor-args "$CONSTRUCTOR_ARGS"   "$TOKEN_ADDRESS"   <samp>src/NewTibetCoin.sol:NewTibetCoin</samp></code></div>
-</div>
-
-</details>
-
-<details>
-<summary>Production commands</summary>
-
-<div>
-<div><code>forge verify-bytecode --verifier etherscan   --chain 1 --rpc-url "$RPC_URL"   --encoded-constructor-args "$CONSTRUCTOR_ARGS"   "$TOKEN_ADDRESS"   <samp>src/NewTibetCoin.sol:NewTibetCoin</samp></code></div>
-</div>
+<ul>
+<li><p><code>forge verify-<wbr>bytecode --verifier etherscan   --chain "$EXPECTED_<wbr>CHAIN_ID" --rpc-url "$RPC_URL"   --encoded-<wbr>constructor-<wbr>args "$CONSTRUCTOR_<wbr>ARGS"   "$TOKEN_<wbr>ADDRESS"   src/NewTibet<wbr>Coin.sol:New<wbr>TibetCoin</code> — Compares the deployed creation and runtime bytecode with the build from the pinned checkout. Both must match.</p></li>
+</ul>
 
 </details>
 
@@ -713,14 +789,14 @@ Require both creation and runtime bytecode to match. If Foundry reports `Contrac
 <details open>
 <summary>Run on either network</summary>
 
-<div>
-<div><code>cast call "$TOKEN_ADDRESS" 'name()(string)'   --rpc-url "$RPC_URL"</code></div>
-<div><code>cast call "$TOKEN_ADDRESS" 'symbol()(string)'   --rpc-url "$RPC_URL"</code></div>
-<div><code>cast call "$TOKEN_ADDRESS"   'totalSupply()(uint256)' --rpc-url "$RPC_URL"</code></div>
-<div><code>cast call "$TOKEN_ADDRESS"   'foundationSafe()(address)' --rpc-url "$RPC_URL"</code></div>
-<div><code>cast call "$TOKEN_ADDRESS"   'balanceOf(address)(uint256)'   "$FOUNDATION_SAFE_ADDRESS" --rpc-url "$RPC_URL"</code></div>
-<div><code>cast call "$TOKEN_ADDRESS"   'transfersEnabled()(bool)' --rpc-url "$RPC_URL"</code></div>
-</div>
+<ul>
+<li><p><code>cast call "$TOKEN_<wbr>ADDRESS" 'name()(stri<wbr>ng)'   --rpc-url "$RPC_URL"</code> — Reads the token name. Expect <code>New Tibet Coin</code>.</p></li>
+<li><p><code>cast call "$TOKEN_<wbr>ADDRESS" 'symbol()(st<wbr>ring)'   --rpc-url "$RPC_URL"</code> — Reads the token symbol. Expect <code>TIBET</code>.</p></li>
+<li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'total<wbr>Supply()(uin<wbr>t256)' --rpc-url "$RPC_URL"</code> — Reads the total supply. Compare the base-unit value with the figure below.</p></li>
+<li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'foundation<wbr>Safe()(addre<wbr>ss)' --rpc-url "$RPC_URL"</code> — Reads the immutable receiving Safe. It must match the address both operators verified.</p></li>
+<li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'balance<wbr>Of(address)(<wbr>uint256)'   "$FOUNDATION_<wbr>SAFE_ADDRESS" --rpc-url "$RPC_URL"</code> — Reads the Safe’s token balance. At deployment it must equal the entire supply.</p></li>
+<li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'transfers<wbr>Enabled()(bo<wbr>ol)' --rpc-url "$RPC_URL"</code> — Checks the transfer lock. Expect <code>false</code> for <code>transfers<wbr>Enabled()</code>.</p></li>
+</ul>
 
 </details>
 
