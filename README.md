@@ -194,7 +194,15 @@ Run each build and test check below and save its output.
 <li><p><code>forge --version</code> — Records the Forge version used for this build. Expect <code>1.8.4</code>.</p></li>
 <li><p><code>cast --version</code> — Records the Cast version used for the chain checks. Expect <code>1.8.4</code>.</p></li>
 <li><p><code>forge fmt --check</code> — Checks Solidity formatting. A passing check leaves the files untouched.</p></li>
-<li><p><code>forge build --sizes</code> — Compiles the contracts and prints their sizes. Compare the token’s sizes with the figures below.</p></li>
+<li>
+<p><code>forge build --sizes</code></p>
+<p>Builds with Solidity <code>0.8.37</code>. Find the <code>NewTibetCoin</code> row in the output and check these two columns.</p>
+<table>
+<thead><tr><th>Contract</th><th>Runtime Size (B)</th><th>Initcode Size (B)</th></tr></thead>
+<tbody><tr><td><code>NewTibetCoin</code></td><td>7,929</td><td>10,946</td></tr></tbody>
+</table>
+<p>Both sizes must match. Stop on a size mismatch, compiler errors or unexpected warnings in <code>src/NewTibetCoin.sol</code>.</p>
+</li>
 <li><p><code>forge test -vvv</code> — Runs the unit, fuzz and invariant tests. Save the output and check the totals below.</p></li>
 <li><p><code>bash test/deploy-<wbr>preflight.sh</code> — Exercises the deployment preflight on a local Anvil chain. Expect it to finish without sending a transaction.</p></li>
 <li><p><code>slither . --config-file slither.<wbr>config.json</code> — Runs the project’s configured Slither analysis. Expect zero findings.</p></li>
@@ -207,14 +215,14 @@ Run each build and test check below and save its output.
 <tr>
 <td width="50%" valign="top">
 
-Expect OpenZeppelin `v5.6.0`, forge-std `v1.11.0`, two `TIBET` matches and Forge/Cast `1.8.4`. Formatting must pass. Solidity `0.8.37` must report 7,929 runtime and 10,946 creation-code bytes. Stop on compiler errors or unexpected token warnings.
+Expect OpenZeppelin `v5.6.0`, forge-std `v1.11.0`, two `TIBET` matches and Forge/Cast `1.8.4`. Formatting must pass.
 
 Expect 17 tests passed, zero failed or skipped. Each fuzz test runs 1,000 times. All four grouped invariants must pass (256 runs, 16,384 calls). Require the Anvil preflight to pass without sending and Slither to report zero findings.
 
 </td>
 <td width="50%" valign="top">
 
-Expect OpenZeppelin `v5.6.0`, forge-std `v1.11.0`, two `TIBET` matches and Forge/Cast `1.8.4`. Formatting must pass. Solidity `0.8.37` must report 7,929 runtime and 10,946 creation-code bytes. Stop on compiler errors or unexpected token warnings.
+Expect OpenZeppelin `v5.6.0`, forge-std `v1.11.0`, two `TIBET` matches and Forge/Cast `1.8.4`. Formatting must pass.
 
 Expect 17 tests passed, zero failed or skipped. Each fuzz test runs 1,000 times. All four grouped invariants must pass (256 runs, 16,384 calls). Require the Anvil preflight to pass without sending and Slither to report zero findings.
 
