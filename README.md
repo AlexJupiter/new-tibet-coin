@@ -205,7 +205,7 @@ Use the approved production hardware-wallet account in MetaMask, funded with mai
 
 <div>
 <div><code>export EXPECTED_CHAIN_ID=11155111</code></div>
-<div><code>export FOUNDATION_SAFE_ADDRESS=&#92;</code><br><code><samp>0x407A99ABbd7Ada3456944200d697aF7b0cf5443e</samp></code></div>
+<div><code>export FOUNDATION_SAFE_ADDRESS=&#92;</code><br><samp><samp>0x407A99ABbd7Ada3456944200d697aF7b0cf5443e</samp></samp></div>
 <div><code>export DEPLOYER="&lt;SEPOLIA DEPLOYER ADDRESS&gt;"</code></div>
 <div><code>export RPC_URL=&#92;</code><br><code><samp>https://ethereum-sepolia-rpc.publicnode.com</samp></code></div>
 <div><code>cast chain-id --rpc-url "$RPC_URL"</code></div>
@@ -218,7 +218,7 @@ Use the approved production hardware-wallet account in MetaMask, funded with mai
 
 <div>
 <div><code>export EXPECTED_CHAIN_ID=1</code></div>
-<div><code>export FOUNDATION_SAFE_ADDRESS=&#92;</code><br><code><samp>0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1</samp></code></div>
+<div><code>export FOUNDATION_SAFE_ADDRESS=&#92;</code><br><samp><samp>0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1</samp></samp></div>
 <div><code>export DEPLOYER="&lt;MAINNET DEPLOYER ADDRESS&gt;"</code></div>
 <div><code>read -rs -p "Private mainnet RPC URL: " RPC_URL</code></div>
 <div><code>printf '\n'</code></div>
