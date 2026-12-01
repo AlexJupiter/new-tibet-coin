@@ -39,7 +39,7 @@ Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3
 
 ### Before you begin
 
-**Set up your Mac.** Open Terminal in an empty working directory and type `bash`. Keep this session open through step 6. You’ll use Git for the checkout, `curl` for installation, `jq` for JSON, **Foundry v1.8.4** for building and deployment, and **Slither 0.11.6** for static analysis. The install commands use Python 3.12, matching CI.
+**Set up your Mac.** Use your current Terminal tab (zsh or Bash). Start in the directory where you want the repository and keep the tab open through step 6. You’ll use Git for the checkout, `curl` for installation, `jq` for JSON, **Foundry v1.8.4** for building and deployment, and **Slither 0.11.6** for static analysis. The install commands use Python 3.12, matching CI.
 
 If you already have the tools installed, start with the version check. Otherwise, install the Homebrew packages first, then Foundry and Slither.
 
@@ -89,7 +89,6 @@ In a later Terminal session, run the `export PATH` and `source` lines again to u
 | **Anvil**<br>`anvil --version` | `anvil Version: 1.8.4` |
 | **Slither**<br>`slither --version` | `0.11.6` |
 | **Python for the Slither install**<br>`python3.12 --version` | `Python 3.12.x` (any patch release) |
-| **Bash**<br>`bash --version` | Version is printed. The project does not pin one. |
 | **Git**<br>`git --version` | Version is printed. The project does not pin one. |
 | **curl**<br>`curl --version` | Version is printed. The project does not pin one. |
 | **jq**<br>`jq --version` | Version is printed. The project does not pin one. |
@@ -107,7 +106,7 @@ Compare the first line of each tool’s output with its row. Git fetches OpenZep
 
 ### Deployment steps
 
-Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Copy the command in monospace from each bullet into the same Bash session and press Return. A command may wrap on screen and still copies as one line. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
+Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Copy the command in monospace from each bullet into the same Terminal tab and press Return. A command may wrap on screen and still copies as one line. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
 
 <a id="1-check-out-the-recorded-revision-and-test-it"></a>
 
@@ -136,18 +135,29 @@ Run the same commands one at a time. At **Tag**, paste the Foundation-approved r
 <details>
 <summary>Download and check the tagged commit · one command at a time</summary>
 
+Run the command on the first line of each step. If a command fails, stop and resolve the error before continuing.
+
 <ul>
-<li><p><code>set -euo pipefail</code> — <code>-e</code> exits this Bash session if a command such as <code>git clone</code> fails without an error handler. <code>-u</code> flags a variable you try to use before setting it. <code>-o pipefail</code> makes a pipeline report failure if any command in it fails.</p></li>
-<li><p><code>git clone --no-checkout https://<wbr>github.com/<wbr>AlexJupiter/<wbr>new-tibet-<wbr>coin.git new-tibet-coin</code> — Downloads the repository into a folder named <code>new-tibet-coin</code>. The working files appear after you choose a tag.</p></li>
-<li><p><code>cd new-tibet-coin</code> — Moves Terminal into the downloaded repository. Run the remaining checkout commands there.</p></li>
-<li><p><code>read -r -p 'Tag: ' tag</code> — Waits for the tag from your network’s column. Paste it and press Return.</p></li>
-<li><p><code>git checkout --detach "refs/tags/<wbr>$tag^{tag}"</code> — Opens the commit behind that annotated tag. Detached HEAD is expected when checking out a tag.</p></li>
-<li><p><code>read -r -p 'Commit SHA: ' approved_sha</code> — Waits for the full, approved 40-character commit SHA. Paste it and press Return.</p></li>
-<li><p><code>git rev-parse HEAD</code> — Prints the full SHA of the code you checked out.</p></li>
-<li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; exit 1; }</code> — Compares that SHA with your approved value. Continue when you see <code>Commit verified</code>. A mismatch exits this Bash session.</p></li>
-<li><p><code>git submodule update --init --recursive</code> — Downloads the dependency revisions recorded by the commit, including nested dependencies.</p></li>
-<li><p><code>git status --short</code> — Lists local changes. A clean checkout prints nothing.</p></li>
-<li><p><code>git submodule status --recursive</code> — Lists the dependency SHAs. Compare all five with the list below.</p></li>
+<li><p><code>git clone --no-checkout https://<wbr>github.com/<wbr>AlexJupiter/<wbr>new-tibet-<wbr>coin.git new-tibet-coin</code></p>
+<p>Downloads the repository into a folder named <code>new-tibet-coin</code>. The working files appear after you choose a tag.</p></li>
+<li><p><code>cd new-tibet-coin</code></p>
+<p>Moves Terminal into the downloaded repository. Run the remaining checkout commands there.</p></li>
+<li><p><code>printf 'Tag: ' &amp;&amp; read -r tag</code></p>
+<p>Waits for the tag from your network’s column. Paste it and press Return.</p></li>
+<li><p><code>git checkout --detach "refs/tags/<wbr>$tag^{tag}"</code></p>
+<p>Opens the commit behind that annotated tag. Detached HEAD is expected when checking out a tag.</p></li>
+<li><p><code>printf 'Commit SHA: ' &amp;&amp; read -r approved_sha</code></p>
+<p>Waits for the full, approved 40-character commit SHA. Paste it and press Return.</p></li>
+<li><p><code>git rev-parse HEAD</code></p>
+<p>Prints the full SHA of the code you checked out.</p></li>
+<li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; exit 1; }</code></p>
+<p>Compares that SHA with your approved value. Continue when you see <code>Commit verified</code>. A mismatch ends this Terminal session.</p></li>
+<li><p><code>git submodule update --init --recursive</code></p>
+<p>Downloads the dependency revisions recorded by the commit, including nested dependencies.</p></li>
+<li><p><code>git status --short</code></p>
+<p>Lists local changes. A clean checkout prints nothing.</p></li>
+<li><p><code>git submodule status --recursive</code></p>
+<p>Lists the dependency SHAs. Compare all five with the list below.</p></li>
 </ul>
 
 </details>
@@ -262,10 +272,10 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <summary>Enter the chain ID, RPC URL and deployer address</summary>
 
 <ul>
-<li><p><code>read -r -p 'Chain ID: ' EXPECTED_<wbr>CHAIN_ID</code> — Type <code>11155111</code> for Sepolia or <code>1</code> for Ethereum mainnet, then press Return.</p></li>
-<li><p><code>read -rs -p 'RPC URL (hidden; press Return for public Sepolia): ' RPC_URL</code> — Paste the RPC URL at the hidden prompt. On Sepolia, pressing Return selects the public endpoint.</p></li>
+<li><p><code>printf 'Chain ID: ' &amp;&amp; read -r EXPECTED_<wbr>CHAIN_ID</code> — Type <code>11155111</code> for Sepolia or <code>1</code> for Ethereum mainnet, then press Return.</p></li>
+<li><p><code>printf 'RPC URL (hidden; press Return for public Sepolia): ' &amp;&amp; read -rs RPC_URL</code> — Paste the RPC URL at the hidden prompt. On Sepolia, pressing Return selects the public endpoint.</p></li>
 <li><p><code>printf '\n'</code> — Starts a new line after the hidden prompt so the next prompt is legible.</p></li>
-<li><p><code>read -r -p 'Deployer address: ' DEPLOYER</code> — Paste the approved hardware-wallet deployer address from the selected account in MetaMask.</p></li>
+<li><p><code>printf 'Deployer address: ' &amp;&amp; read -r DEPLOYER</code> — Paste the approved hardware-wallet deployer address from the selected account in MetaMask.</p></li>
 </ul>
 
 </details>
@@ -320,14 +330,13 @@ The RPC must return `1`.
 <summary>Select the receiving Safe and enter the approved owners</summary>
 
 <ul>
-<li><p><code>safe_<wbr>settings[111<wbr>55111]=<wbr>"0x407A99ABb<wbr>d7Ada345<wbr>6944200d697a<wbr>F7b0cf5443e 3 2"</code> — Records the approved Sepolia Safe address and its 2-of-3 signing threshold.</p></li>
-<li><p><code>safe_<wbr>settings[1]=<wbr>"0xf8F7A81C9<wbr>F2FE238432f<wbr>A63a1B46<wbr>031F185F11b1 5 3"</code> — Records the approved mainnet Safe address and its 3-of-5 signing threshold.</p></li>
-<li><p><code>read -r FOUNDATION_<wbr>SAFE_ADDRESS owner_count threshold &lt;&lt;&lt; "${safe_<wbr>settings[$EX<wbr>PECTED_CHAIN_<wbr>ID]}"</code> — Selects the Safe address, owner count and threshold for the chain you entered in step 2a.</p></li>
+<li><p><code>case "$EXPECTED_<wbr>CHAIN_ID" in 11155111) safe="0x407A99ABb<wbr>d7Ada345<wbr>6944200d697a<wbr>F7b0cf5443e 3 2" ;; 1) safe="0xf8F7A81C9<wbr>F2FE238432f<wbr>A63a1B46<wbr>031F185F11b1 5 3" ;; *) stop 'Unsupported chain ID' ;; esac</code> — Selects the 2-of-3 Sepolia Safe or the 3-of-5 mainnet Safe using the chain ID from step 2a.</p></li>
+<li><p><code>read -r FOUNDATION_<wbr>SAFE_ADDRESS owner_count threshold &lt;&lt;&lt; "$safe"</code> — Reads the selected address, owner count and threshold for the checks below.</p></li>
 <li><p><code>readonly FOUNDATION_<wbr>SAFE_ADDRESS owner_count threshold</code> — Prevents the selected Safe settings from being overwritten in this session.</p></li>
 <li><p><code>rpc=(--rpc-url "$RPC_URL")</code> — Saves the RPC option for the following Cast commands.</p></li>
-<li><p><code>read -r -a owners -p 'Approved owner addresses (space-<wbr>separated): '</code> — Paste the owner addresses from the approved record, separated by spaces. Press Return after the last address.</p></li>
-<li><p><code>[[ ${#owners[@]} -eq "$owner_count" ]] || stop 'Wrong number of approved owners'</code> — Stops if the number of addresses you entered differs from the expected count.</p></li>
-<li><p><code>approved_<wbr>owners="$(jq -cn --args '$ARGS.<wbr>positional | map(ascii_<wbr>downcase) | sort' "${owners[@]<wbr>}")"</code> — Lowercases and sorts the approved addresses so their order and letter case do not affect the comparison.</p></li>
+<li><p><code>printf 'Approved owner addresses (space-<wbr>separated): ' &amp;&amp; read -r owner_line</code> — Paste the owner addresses from the approved record, separated by spaces. Press Return after the last address.</p></li>
+<li><p><code>approved_<wbr>owners="$(jq -Rc '[scan("[^[:space:]]+") | ascii_<wbr>downcase] | sort' &lt;&lt;&lt; "$owner_line")"</code> — Lowercases and sorts the approved addresses so their order and letter case do not affect the comparison.</p></li>
+<li><p><code>[[ "$(jq length &lt;&lt;&lt; "$approved_<wbr>owners")" == "$owner_count" ]] || stop 'Wrong number of approved owners'</code> — Stops if the number of addresses you entered differs from the expected count.</p></li>
 <li><p><code>jq -e 'unique == . and all(.[]; test("^0x[0-<wbr>9a-f]{40}$"))' &lt;&lt;&lt; "$approved_<wbr>owners" &gt;/dev/null || stop 'Invalid or duplicate approved owner'</code> — Rejects duplicate addresses and entries that are not 20-byte hexadecimal addresses.</p></li>
 <li><p><code>readonly approved_<wbr>owners</code> — Locks the approved owner list for the checks before simulation and signing.</p></li>
 </ul>
@@ -614,14 +623,14 @@ Rerun the preflight after changes to inputs, tools, source or network conditions
 
 **5. Verify the mined transaction independently**
 
-Each operator uses their own Bash session and a **different RPC provider** for Sepolia. Read the same transaction through both.
+Each operator uses their own Terminal session and a **different RPC provider** for Sepolia. Read the same transaction through both.
 
 </td>
 <td width="50%" valign="top">
 
 **5. Verify the mined transaction independently**
 
-Each operator uses their own Bash session and a **different RPC provider** for mainnet. Read the same transaction through both.
+Each operator uses their own Terminal session and a **different RPC provider** for mainnet. Read the same transaction through both.
 
 </td>
 </tr>
@@ -633,7 +642,7 @@ Each operator uses their own Bash session and a **different RPC provider** for m
 
 <ul>
 <li><p><code>TX_HASH=<wbr>"&lt;DEPLOYMENT TRANSACTION HASH&gt;"</code> — Replace the placeholder with the deployment transaction hash saved in step 4b.</p></li>
-<li><p><code>read -rs -p "Verification RPC URL: " CHECK_RPC_URL</code> — Enter this operator’s independent verification RPC URL at the hidden prompt.</p></li>
+<li><p><code>printf "Verification RPC URL: " &amp;&amp; read -rs CHECK_RPC_URL</code> — Enter this operator’s independent verification RPC URL at the hidden prompt.</p></li>
 <li><p><code>printf '\n'</code> — Starts a new line after the hidden prompt.</p></li>
 <li><p><code>cast chain-id --rpc-url "$CHECK_RPC_<wbr>URL"</code> — Prints the verification provider’s chain ID. Compare it with the selected network.</p></li>
 <li><p><code>cast receipt "$TX_HASH" --rpc-url "$CHECK_RPC_<wbr>URL"</code> — Reads the mined receipt. Check for success and the preapproved contract address.</p></li>
@@ -684,7 +693,7 @@ Return to the original deployment session. Use the token address approved in ste
 <ul>
 <li><p><code>TOKEN_ADDRESS=<wbr>"${EXPECTED_<wbr>TOKEN_ADDRESS:<wbr>?}"</code> — Uses the token address approved in step 3a and confirmed on both independent receipts.</p></li>
 <li><p><code>CONSTRUCTOR_<wbr>ARGS="$(cast abi-encode   'constructor<wbr>(address)'   "$FOUNDATION_<wbr>SAFE_<wbr>ADDRESS")"</code> — Encodes the receiving Safe address as the token constructor argument.</p></li>
-<li><p><code>read -rs -p "Etherscan API key: " ETHERSCAN_API_<wbr>KEY</code> — Enter the Etherscan API key at the hidden prompt.</p></li>
+<li><p><code>printf "Etherscan API key: " &amp;&amp; read -rs ETHERSCAN_API_<wbr>KEY</code> — Enter the Etherscan API key at the hidden prompt.</p></li>
 <li><p><code>printf '\n'</code> — Starts a new line after the hidden prompt.</p></li>
 <li><p><code>export ETHERSCAN_API_<wbr>KEY</code> — Makes the key available to Forge’s Etherscan verification command.</p></li>
 </ul>
