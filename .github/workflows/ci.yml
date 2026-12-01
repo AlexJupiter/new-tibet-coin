@@ -19,7 +19,7 @@ jobs:
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.5.1
+          version: v1.8.4
 
       - name: Check formatting
         run: forge fmt --check
@@ -29,6 +29,9 @@ jobs:
 
       - name: Run tests
         run: forge test -vvv
+
+      - name: Check the deployment preflight on Anvil
+        run: bash test/deploy-preflight.sh
 
       - name: Measure production contract coverage
         run: forge coverage --report summary --no-match-coverage "(script|test)/"
@@ -44,7 +47,7 @@ jobs:
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.5.1
+          version: v1.8.4
 
       - name: Set up Python
         uses: actions/setup-python@v5

@@ -5,7 +5,8 @@ two-person operational checklist, not an authorization to deploy. The Foundation
 final audit commit, Safe configuration, deployment parameters and launch timing before any
 transaction is broadcast.
 
-The Sepolia helper in `scripts/deploy-sepolia.sh` is test-only and must not be used for mainnet.
+Every broadcast, on Sepolia and on mainnet, must go through `scripts/deploy.sh`, which enforces the
+gas check described in Step 6.
 
 ## 1. Freeze the release
 
@@ -32,6 +33,7 @@ The deployment manifest must record these final values:
 | EVM version | `cancun` |
 | Optimizer | Enabled, 200 runs |
 | OpenZeppelin Contracts | `v5.6.0` at the pinned submodule commit |
+| Active fork, network gas estimate and gas limit | To be recorded in Step 6 |
 
 ## 2. Prepare the Foundation Safe
 
@@ -91,11 +93,13 @@ The expected direct dependency results are OpenZeppelin commit
 `56a3de2cea907c9a500d32e70c275f68393b7ba6` at `v5.6.0` and forge-std commit
 `8e40513d678f392f398620b3ef2b418648b33e89` at `v1.11.0`.
 
+Install the pinned toolchain with `foundryup --install v1.8.4` and ensure `jq` is installed.
+
 Run the following checks one at a time and save their complete output with the deployment manifest:
 
 | Command | Reason | Required result |
 | --- | --- | --- |
-| `forge --version` | Confirms the reviewed build-tool version. | First line is `forge Version: 1.5.1-stable`. |
+| `forge --version` | Confirms the reviewed build-tool version. | First line is `forge Version: 1.8.4`. |
 | `forge fmt --check` | Detects accidental Solidity formatting changes. | No output and no proposed change. |
 | `forge build --sizes` | Compiles with Solidity 0.8.37 and checks Ethereum code-size limits. | Successful build; `NewTibetCoin` shows runtime size `7,929` and creation-code size `10,953` bytes. |
 | `forge test -vvv` | Runs unit, fuzz and invariant tests. | 16 token tests and 4 invariant tests pass; none fail or are skipped. |
@@ -191,6 +195,9 @@ The deployer receives no tokens or token privilege and can be retired afterward.
 Ethereum cannot prove which type of device produced a valid signature. Hardware-wallet compliance
 must therefore be recorded and checked through the Foundation's operational process.
 
+Record the approved deployer's decimal nonce using `cast nonce` on the target RPC. The latest and
+pending nonces must agree. Use that recorded value for `EXPECTED_NONCE` in the command below.
+
 Before running the command, connect the approved Ledger or Trezor to MetaMask using MetaMask's
 hardware-wallet connection. Select the exact approved deployer account and intended Ethereum
 network. Never import or type the hardware wallet's recovery phrase or private key into MetaMask.
@@ -202,21 +209,30 @@ When all checks above are complete, broadcast the deployment once:
 ```sh
 EXPECTED_CHAIN_ID=1 \
 FOUNDATION_SAFE_ADDRESS="$NTC_FOUNDATION_SAFE" \
-forge script script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin \
-  --rpc-url "$NTC_MAINNET_RPC_URL" \
-  --browser \
-  --sender "<HARDWARE-WALLET DEPLOYER ADDRESS>" \
-  --gas-estimate-multiplier 800 \
-  --broadcast \
-  --slow \
-  -vvvv
+RPC_URL="$NTC_MAINNET_RPC_URL" \
+DEPLOYER="<HARDWARE-WALLET DEPLOYER ADDRESS>" \
+EXPECTED_NONCE="<RECORDED DEPLOYER NONCE>" \
+scripts/deploy.sh
 ```
 
-`--gas-estimate-multiplier 800` sets the transaction gas limit to 800% of Foundry's local
-estimate. This provides a buffer when the selected network's state-creation gas schedule is newer
-than the local Cancun simulation. Unused gas is not charged. Stop if Foundry proposes a gas limit
-above Ethereum's per-transaction cap of 16,777,216 or if it differs materially from the rehearsed
-deployment without an explained network change.
+The helper runs the existing Forge script and simulation with the original 800% gas multiplier.
+It reads the single creation transaction from a fresh rehearsal record and obtains a target-network
+estimate for that exact input. It stops unless Forge's proposed limit is at least 15% above the
+estimate (rounded up), is no more than 16,777,216, and both nonces equal `EXPECTED_NONCE`.
+It then invokes Forge with the same script, sender, explicit nonce and multiplier, adding
+`--browser --broadcast --slow`. No `cast send`, `--skip-simulation` or `--resume` is used.
+
+Record the printed network estimate, minimum limit, Forge limit, nonce and creation-input hash.
+Record the active fork using `cast rpc eth_config --rpc-url <RPC>` where supported, or record
+that it is unsupported. Two operators must reject the MetaMask request unless its chain, sender,
+zero value, nonce and gas limit match the approved record: another simulation or the wallet can
+change the request. Rerun the preflight after input, source, tool or network changes, or a delay
+spanning a network upgrade. `scripts/deploy.sh --check-only` stops before opening a wallet.
+
+After mining, compare `cast tx <HASH> --rpc-url <RPC>` with the record, and compare the input hash
+using `cast keccak "$(cast tx <HASH> --rpc-url <RPC> --json | jq -r .input)"`. Stop before recognising
+or distributing the token if any field differs. The receipt's gas used is a separate figure.
+Foundry v1.8.4 provides Forge browser signing; bytecode-compatibility evidence is linked in PR #24.
 
 The `--browser` option opens Foundry's local browser signer. Connect MetaMask when prompted;
 MetaMask will pass the signing request to its connected hardware wallet. Confirm that MetaMask is
