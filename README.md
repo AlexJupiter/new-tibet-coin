@@ -39,62 +39,26 @@ Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3
 
 ### Before you begin
 
-**Set up your Mac.** Use your current Terminal tab (zsh or Bash). Start in the directory where you want the repository and keep the tab open through step 6. You’ll use Git for the checkout, `curl` for installation, `jq` for JSON, **Foundry v1.8.4** for building and deployment, and **Slither 0.11.6** for static analysis. The install commands use Python 3.12, matching CI.
+Start in the folder where you want to clone the repository, using your current Mac Terminal tab. If you already have the versions below, go straight to **step 1a**.
 
-If you already have the tools installed, start with the version check. Otherwise, install the Homebrew packages first, then Foundry and Slither.
-
-<details>
-<summary>Install Git, jq and Python with Homebrew</summary>
-
-macOS includes Bash and curl. If `brew` is missing, install [Homebrew](https://brew.sh/) and complete its printed shell setup first.
-
-<table>
-<thead><tr><th align="left">Terminal command</th><th align="left">What it does</th></tr></thead>
-<tbody>
-<tr><td valign="top"><code>brew install git jq python@3.12</code></td><td valign="top">Installs Git, jq and Python 3.12 using Homebrew.</td></tr>
-</tbody>
-</table>
-
-</details>
-
-<details>
-<summary>Install Foundry and Slither</summary>
-
-[Foundryup](https://github.com/foundry-rs/foundry/blob/master/foundryup/README.md#installing) installs Forge, Cast and Anvil. The last three commands install [Slither](https://pypi.org/project/slither-analyzer/0.11.6/) in a dedicated Python environment.
-
-<table>
-<thead><tr><th align="left">Terminal command</th><th align="left">What it does</th></tr></thead>
-<tbody>
-<tr><td valign="top"><code>export PATH="$HOME/.<wbr>foundry/bin:<wbr>$PATH"</code></td><td valign="top">Makes the Foundry binaries available in this Terminal session.</td></tr>
-<tr><td valign="top"><code>command -v foundryup</code></td><td valign="top">Checks for Foundryup. If a path is printed, skip the installer in the next row.</td></tr>
-<tr><td valign="top"><code>curl -fsSL https://<wbr>foundry.<wbr>paradigm.xyz | bash</code></td><td valign="top">Run this only if the previous command printed no path. Downloads and runs the official Foundryup installer.</td></tr>
-<tr><td valign="top"><code>foundryup --install v1.8.4</code></td><td valign="top">Installs the pinned versions of Forge, Cast and Anvil.</td></tr>
-<tr><td valign="top"><code>python3.12 -m venv "$HOME/.venvs/<wbr>new-tibet"</code></td><td valign="top">Creates an isolated Python environment for Slither.</td></tr>
-<tr><td valign="top"><code>source "$HOME/.venvs/<wbr>new-tibet/bin/<wbr>activate"</code></td><td valign="top">Activates the environment in the current shell.</td></tr>
-<tr><td valign="top"><code>python -m pip install 'slither-<wbr>analyzer==0.<wbr>11.6'</code></td><td valign="top">Installs the project’s pinned Slither version into that environment.</td></tr>
-</tbody>
-</table>
-
-In a later Terminal session, run the `export PATH` and `source` lines again to use these installations.
-
-</details>
-
-<details>
-<summary>Check the installed versions</summary>
-
-| Tool and command | Expected result |
+| Run in Terminal | Expected version |
 | --- | --- |
-| **Forge**<br>`forge --version` | `forge Version: 1.8.4` |
-| **Cast**<br>`cast --version` | `cast Version: 1.8.4` |
-| **Anvil**<br>`anvil --version` | `anvil Version: 1.8.4` |
-| **Slither**<br>`slither --version` | `0.11.6` |
-| **Python for the Slither install**<br>`python3.12 --version` | `Python 3.12.x` (any patch release) |
-| **Git**<br>`git --version` | Version is printed. The project does not pin one. |
-| **curl**<br>`curl --version` | Version is printed. The project does not pin one. |
-| **jq**<br>`jq --version` | Version is printed. The project does not pin one. |
-| **Solidity compiler**<br>`forge build --sizes` in step 1b | `0.8.37` (Forge installs it on first build if needed) |
+| `forge --version` | `1.8.4` |
+| `cast --version` | `1.8.4` |
+| `anvil --version` | `1.8.4` |
+| `slither --version` | `0.11.6` |
+| `git --version` | Any installed version |
+| `jq --version` | Any installed version |
 
-Compare the first line of each tool’s output with its row. Git fetches OpenZeppelin and forge-std in step 1a.
+<details>
+<summary>Install a missing tool or correct a version on macOS</summary>
+
+- **Forge, Cast or Anvil missing or on a different version?** Run `foundryup --install v1.8.4` to install all three. If Terminal says `foundryup` is missing, follow the [Foundryup setup](https://getfoundry.sh/introduction/installation/) first.
+- **Slither** — Run `brew install slither-analyzer` and check for `0.11.6`. If Homebrew offers a different release, use the [pinned Slither package](https://pypi.org/project/slither-analyzer/0.11.6/).
+- **Git missing?** Run `brew install git`.
+- **jq missing?** Run `brew install jq`.
+
+The `brew` commands use [Homebrew](https://brew.sh/). Forge downloads Solidity `0.8.37` during the first build if needed.
 
 </details>
 
