@@ -39,28 +39,35 @@ Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3
 
 ### Before you begin
 
-Start in the folder where you want to clone the repository, using your current Mac Terminal tab. If you already have the versions below, go straight to **step 1a**.
+**Set up a new Mac**
 
-| Run in Terminal | Expected version |
+1. Download and open the `.pkg` installer from [Homebrew’s latest release](https://github.com/Homebrew/brew/releases/latest). Follow the installer’s prompts.
+2. Open Terminal and install Git, jq and Slither. Homebrew handles their dependencies.
+
+   ```sh
+   brew install git jq slither-analyzer
+   ```
+
+3. Follow the [official Foundry installation steps](https://getfoundry.sh/introduction/installation/). At the **Install Foundry** step, use this command to select the project’s version.
+
+   ```sh
+   foundryup --install v1.8.4
+   ```
+
+**Check the versions**
+
+Run each command below. The versions must match before you start step 1a.
+
+| Command | Expected result |
 | --- | --- |
 | `forge --version` | `1.8.4` |
 | `cast --version` | `1.8.4` |
 | `anvil --version` | `1.8.4` |
 | `slither --version` | `0.11.6` |
-| `git --version` | Any installed version |
-| `jq --version` | Any installed version |
+| `git --version` | A version is printed |
+| `jq --version` | A version is printed |
 
-<details>
-<summary>Install a missing tool or correct a version on macOS</summary>
-
-- **Forge, Cast or Anvil missing or on a different version?** Run `foundryup --install v1.8.4` to install all three. If Terminal says `foundryup` is missing, follow the [Foundryup setup](https://getfoundry.sh/introduction/installation/) first.
-- **Slither** — Run `brew install slither-analyzer` and check for `0.11.6`. If Homebrew offers a different release, use the [pinned Slither package](https://pypi.org/project/slither-analyzer/0.11.6/).
-- **Git missing?** Run `brew install git`.
-- **jq missing?** Run `brew install jq`.
-
-The `brew` commands use [Homebrew](https://brew.sh/). Forge downloads Solidity `0.8.37` during the first build if needed.
-
-</details>
+Forge downloads Solidity `0.8.37` during the first build.
 
 **Have these ready for the deployment.**
 
