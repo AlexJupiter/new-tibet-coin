@@ -122,8 +122,8 @@ Run the command on the first line of each step. If a command fails, stop and res
 <li><p><code>git rev-parse HEAD</code></p>
 <p>The full SHA must match the approved record. For mainnet, it must also match the successful Sepolia rehearsal. Rehearse a different SHA before deploying it.</p>
 </li>
-<li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; exit 1; }</code></p>
-<p>Compares that SHA with your approved value. Continue when you see <code>Commit verified</code>. A mismatch ends this Terminal session.</p></li>
+<li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; false; }</code></p>
+<p>Continue when you see <code>Commit verified</code>. If it prints <code>Commit SHA mismatch</code>, check the tag and approved SHA, then rerun the checkout and this check before continuing.</p></li>
 <li><p><code>git submodule update --init --recursive</code></p>
 <p>Downloads the dependency revisions recorded by the commit, including nested dependencies.</p></li>
 <li><p><code>git status --short</code></p>
@@ -170,7 +170,16 @@ Run each build and test check below and save its output.
 <li><p><code>git -C lib/forge-std tag --points-at HEAD</code></p>
 <p>Shows the tag on the checked-out Foundry test library. Expect <code>v1.11.0</code>.</p></li>
 <li><p><code>grep -n '"TIBET"'   src/NewTibet<wbr>Coin.sol test/NewTibet<wbr>Coin.t.sol</code></p>
-<p>Finds the token symbol in the contract and its test. Expect two matching lines.</p></li>
+<p>Expect one result from each file. Compare the text after the filename and line number with these two entries.</p>
+<table>
+<thead><tr><th>File</th><th>Expected matching text</th></tr></thead>
+<tbody>
+<tr><td><code>src/NewTibet<wbr>Coin.sol</code></td><td><code>ERC20("New Tibet Coin", "TIBET")</code></td></tr>
+<tr><td><code>test/NewTibet<wbr>Coin.t.sol</code></td><td><code>assertEq(token.<wbr>symbol(), "TIBET");</code></td></tr>
+</tbody>
+</table>
+<p>Prefixes such as <code>:26:</code> and <code>:29:</code> are line numbers and can change. Stop if either entry is missing or the matching text differs.</p>
+</li>
 <li><p><code>forge --version</code></p>
 <p>Records the Forge version used for this build. Expect <code>1.8.4</code>.</p></li>
 <li><p><code>cast --version</code></p>
@@ -255,8 +264,8 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <summary>Check the connection before continuing</summary>
 
 <ul>
-<li><p><code>stop() { printf 'Stop: %s\n' "$*" &gt;&amp;2; exit 1; }</code></p>
-<p>Defines the error handler used below. A failed check prints its reason and closes this deployment shell.</p></li>
+<li><p><code>stop() { printf 'Stop: %s\n' "$*" &gt;&amp;2; return 1; }</code></p>
+<p>A failed check prints its reason and returns to the prompt. Correct the input and rerun the failed check before continuing.</p></li>
 <li><p><code>[[ "$EXPECTED_<wbr>CHAIN_ID" == 11155111 || "$EXPECTED_<wbr>CHAIN_ID" == 1 ]] || stop 'Unsupported chain ID'</code></p>
 <p>Accepts only the two chain IDs in the walkthrough.</p></li>
 <li><p><code>[[ -n "$RPC_URL" || "$EXPECTED_<wbr>CHAIN_ID" == 11155111 ]] || stop 'Missing mainnet RPC URL'</code></p>
@@ -299,20 +308,22 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <summary>Select the receiving Safe and enter the approved owners</summary>
 
 <ul>
-<li><p><code>case "$EXPECTED_<wbr>CHAIN_ID" in 11155111) safe="0x407A99ABb<wbr>d7Ada345<wbr>6944200d697a<wbr>F7b0cf5443e 3 2" ;; 1) safe="0xf8F7A81C9<wbr>F2FE238432f<wbr>A63a1B46<wbr>031F185F11b1 5 3" ;; *) stop 'Unsupported chain ID' ;; esac</code></p>
-<p>Selects the 2-of-3 Sepolia Safe or the 3-of-5 mainnet Safe using the chain ID from step 2a.</p></li>
-<li><p><code>read -r FOUNDATION_<wbr>SAFE_ADDRESS owner_count threshold &lt;&lt;&lt; "$safe"</code></p>
-<p>Reads the selected address, owner count and threshold for the checks below.</p></li>
+<li><p><code>FOUNDATION_<wbr>SAFE_ADDRESS=<wbr>0xf8F7A81C9<wbr>F2FE238432f<wbr>A63a1B46<wbr>031F185F11b1</code></p>
+<p>Sets the Foundation Safe used for this Sepolia rehearsal and the mainnet deployment. Both operators confirm this address against the approved record for the selected network.</p></li>
+<li><p><code>owner_count=5</code></p>
+<p>The Safe must have all five approved owners.</p></li>
+<li><p><code>threshold=3</code></p>
+<p>The Safe must require three signatures to execute a transaction.</p></li>
 <li><p><code>readonly FOUNDATION_<wbr>SAFE_ADDRESS owner_count threshold</code></p>
 <p>Prevents the selected Safe settings from being overwritten in this session.</p></li>
 <li><p><code>rpc=(--rpc-url "$RPC_URL")</code></p>
 <p>Saves the RPC option for the following Cast commands.</p></li>
-<li><p><code>printf 'Approved owner addresses (space-<wbr>separated): ' &amp;&amp; read -r owner_line</code></p>
-<p>Paste the owner addresses from the approved record, separated by spaces. Press Return after the last address.</p></li>
+<li><p><code>printf 'Owners for %s (%s total, space-<wbr>separated): ' "$FOUNDATION_<wbr>SAFE_ADDRESS" "$owner_count" &amp;&amp; read -r owner_line</code></p>
+<p>The prompt shows the Safe address and asks for five owners. Copy all five owner addresses from the approved record for this Safe, separated by spaces, then press Return.</p></li>
 <li><p><code>approved_<wbr>owners="$(jq -Rc '[scan("[^[:space:]]+") | ascii_<wbr>downcase] | sort' &lt;&lt;&lt; "$owner_line")"</code></p>
 <p>Lowercases and sorts the approved addresses so their order and letter case do not affect the comparison.</p></li>
-<li><p><code>[[ "$(jq length &lt;&lt;&lt; "$approved_<wbr>owners")" == "$owner_count" ]] || stop 'Wrong number of approved owners'</code></p>
-<p>Stops if the number of addresses you entered differs from the expected count.</p></li>
+<li><p><code>[[ "$(jq length &lt;&lt;&lt; "$approved_<wbr>owners")" == "$owner_count" ]] || stop "Expected $owner_count owners, got $(jq length &lt;&lt;&lt; "$approved_<wbr>owners")"</code></p>
+<p>No output means all five addresses were entered. A message such as <code>Stop: Expected 5 owners, got 4</code> means the list has the wrong count. Repeat the owner prompt and sorting command immediately above, then rerun this check. Continue only when it passes.</p></li>
 <li><p><code>jq -e 'unique == . and all(.[]; test("^0x[0-<wbr>9a-f]{40}$"))' &lt;&lt;&lt; "$approved_<wbr>owners" &gt;/dev/null || stop 'Invalid or duplicate approved owner'</code></p>
 <p>Rejects duplicate addresses and entries that are not 20-byte hexadecimal addresses.</p></li>
 <li><p><code>readonly approved_<wbr>owners</code></p>
@@ -344,7 +355,7 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <li><p><code>[[ "$live_<wbr>threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'</code></p>
 <p>Stops if the live threshold differs from the approved threshold for this chain.</p></li>
 <li><p><code>printf 'Safe %s, threshold %s, owners %s\n' "$FOUNDATION_<wbr>SAFE_ADDRESS" "$live_<wbr>threshold" "$live_owners"</code></p>
-<p>Record the verified Safe, threshold and owner list. Expect three owners and threshold <code>2</code> on Sepolia, or five owners and threshold <code>3</code> on mainnet.</p>
+<p>Record the verified Safe, threshold and owner list. Expect five owners and threshold <code>3</code>.</p>
 <p>Both operators compare the address and every owner with the approved record, Safe interface and the network’s explorer. Verify the official proxy and implementation, modules, guard, fallback handler, spending permissions and queued transactions. Stop on any difference. This Safe receives the entire initial supply, and its address is immutable.</p>
 </li>
 </ul>
@@ -528,7 +539,7 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 <li><p><code>[[ "$live_<wbr>threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'</code></p>
 <p>Stops if the live threshold differs from the approved threshold for this chain.</p></li>
 <li><p><code>printf 'Safe %s, threshold %s, owners %s\n' "$FOUNDATION_<wbr>SAFE_ADDRESS" "$live_<wbr>threshold" "$live_owners"</code></p>
-<p>Record the verified Safe, threshold and owner list. Expect three owners and threshold <code>2</code> on Sepolia, or five owners and threshold <code>3</code> on mainnet.</p>
+<p>Record the verified Safe, threshold and owner list. Expect five owners and threshold <code>3</code>.</p>
 <p>Both operators compare the address and every owner with the approved record, Safe interface and the network’s explorer. Verify the official proxy and implementation, modules, guard, fallback handler, spending permissions and queued transactions. Stop on any difference. This Safe receives the entire initial supply, and its address is immutable.</p>
 </li>
 </ul>
