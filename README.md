@@ -35,9 +35,86 @@ See [`TRANSFER_RESTRICTIONS.md`](TRANSFER_RESTRICTIONS.md) for the operating seq
 
 ## Deploy on Sepolia or Ethereum mainnet
 
-Two operators follow **one column from top to bottom**. Select the chain ID once in step 1a. Both columns use the same commands from checkout through verification. Use a fresh Bash session (`bash`) in an empty parent directory. Replace angle-bracketed placeholders and stop on any error or unexpected result. Open and run each command block in order. Keep the original deployment session open through step 6.
+Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 
-Keep a [deployment record](DEPLOYMENT.md#deployment-record) for the chosen network. Keep RPC credentials, explorer keys and wallet secrets out of the record, repository and shell history.
+### Before you begin
+
+**Set up the deployment computer.** Open Terminal in an empty working directory and type `bash`. Keep this session open through step 6. You’ll use Git for the checkout, `curl` for installation, `jq` for JSON, **Foundry v1.8.4** for building and deployment, and **Slither 0.11.6** for static analysis. The install commands use Python 3.12, matching CI.
+
+On a fresh machine, run the base-package commands for your OS, then the shared Foundry and Slither commands. On a prepared machine, go straight to the version check.
+
+<details>
+<summary>Install base packages on macOS</summary>
+
+macOS includes Bash and curl. If `brew` is missing, install [Homebrew](https://brew.sh/) and complete its printed shell setup first.
+
+```bash
+brew install git jq python@3.12
+```
+
+</details>
+
+<details>
+<summary>Install base packages on Ubuntu 24.04 LTS</summary>
+
+```bash
+sudo apt-get update
+sudo apt-get install ca-certificates curl git jq python3.12 python3.12-venv
+```
+
+</details>
+
+<details>
+<summary>Install Foundry and Slither on either OS</summary>
+
+[Foundryup](https://github.com/foundry-rs/foundry/blob/master/foundryup/README.md#installing) installs Forge (build and deployment), Cast (chain queries and verification) and Anvil (the local preflight test). Run the following in the deployment shell.
+
+```bash
+export PATH="$HOME/.foundry/bin:$PATH"
+if ! command -v foundryup >/dev/null; then
+  curl -fsSL https://foundry.paradigm.xyz | bash
+fi
+foundryup --install v1.8.4
+```
+
+Install [Slither 0.11.6](https://pypi.org/project/slither-analyzer/0.11.6/) in a dedicated Python environment.
+
+```bash
+python3.12 -m venv "$HOME/.venvs/new-tibet"
+source "$HOME/.venvs/new-tibet/bin/activate"
+python -m pip install 'slither-analyzer==0.11.6'
+```
+
+In a later Terminal session, run the `export PATH` and `source` lines again to use these installations.
+
+</details>
+
+<details>
+<summary>Check the tools before step 1a</summary>
+
+```bash
+git --version
+curl --version
+jq --version
+forge --version
+cast --version
+anvil --version
+slither --version
+```
+
+Forge, Cast and Anvil should each report **1.8.4**, and Slither **0.11.6**. Resolve any missing command or version mismatch before continuing. Git fetches OpenZeppelin and forge-std in step 1a. Forge downloads Solidity **0.8.37** on the first build if needed.
+
+</details>
+
+**Have these ready for the deployment.**
+
+- **Signing wallet and Safe.** Connect the approved Trezor or Ledger deployer account to [MetaMask](https://metamask.io/download/). Fund that account with ETH on the selected network for gas. Have the approved Foundation Safe address and complete owner list available to both operators.
+- **Network access.** The walkthrough supplies a public Sepolia RPC. For mainnet, obtain the Foundation’s authenticated RPC URL. For either network, have two independent RPC providers for the receipt checks and an Etherscan API key for source verification.
+- **Release evidence.** For Sepolia, have the candidate tag and its full commit SHA from passing CI. For mainnet, have the approved release tag and the full SHA from the successful Sepolia rehearsal. Open a [deployment record](DEPLOYMENT.md#deployment-record) for this attempt and complete the [mainnet approvals](DEPLOYMENT.md#before-mainnet) before a production run. Keep RPC credentials, API keys and wallet secrets out of the record, repository and shell history.
+
+### Deployment steps
+
+Follow your network’s column from top to bottom. Select the chain once in step 1a, replace angle-bracketed placeholders, and run each command block in order. Stop on any error or unexpected result.
 
 <a id="1-check-out-the-recorded-revision-and-test-it"></a>
 
@@ -161,14 +238,14 @@ Every line of `git submodule status --recursive` must start with a space. Ignore
 
 **1b. Build and test**
 
-Install `jq` and Slither `0.11.6` if needed. Run each check and save its output.
+Run each build and test check below and save its output.
 
 </td>
 <td width="50%" valign="top">
 
 **1b. Build and test**
 
-Install `jq` and Slither `0.11.6` if needed. Run each check and save its output.
+Run each build and test check below and save its output.
 
 </td>
 </tr>
@@ -182,7 +259,6 @@ Install `jq` and Slither `0.11.6` if needed. Run each check and save its output.
 <div><code>git -C lib/openzeppelin-contracts   tag --points-at HEAD</code></div>
 <div><code>git -C lib/forge-std tag --points-at HEAD</code></div>
 <div><code>grep -n '"TIBET"'   src/NewTibetCoin.sol test/NewTibetCoin.t.sol</code></div>
-<div><code>foundryup --install v1.8.4</code></div>
 <div><code>forge --version</code></div>
 <div><code>cast --version</code></div>
 <div><code>forge fmt --check</code></div>
