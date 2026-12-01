@@ -115,16 +115,11 @@ The printed SHA must match **both** the approved record and the successful Sepol
 
 Every line of `git submodule status --recursive` must start with a space. Ignore Git’s descriptive text in parentheses.
 
-- <samp>lib/forge-std</samp><br>
-  <samp>8e40513d678f392f398620b3ef2b418648b33e89</samp>
-- <samp>lib/openzeppelin-contracts</samp><br>
-  <samp>56a3de2cea907c9a500d32e70c275f68393b7ba6</samp>
-- <samp>lib/openzeppelin-contracts/lib/erc4626-tests</samp><br>
-  <samp>232ff9ba8194e406967f52ecc5cb52ed764209e9</samp>
-- <samp>lib/openzeppelin-contracts/lib/forge-std</samp><br>
-  <samp>3b20d60d14b343ee4f908cb8079495c07f5e8981</samp>
-- <samp>lib/openzeppelin-contracts/lib/halmos-cheatcodes</samp><br>
-  <samp>7328abe100445fc53885c21d0e713b95293cf14c</samp>
+<div><samp>lib/forge-std</samp><br><code><samp>8e40513d678f392f398620b3ef2b418648b33e89</samp></code></div>
+<div><samp>lib/openzeppelin-contracts</samp><br><code><samp>56a3de2cea907c9a500d32e70c275f68393b7ba6</samp></code></div>
+<div><samp>lib/openzeppelin-contracts/lib/erc4626-tests</samp><br><code><samp>232ff9ba8194e406967f52ecc5cb52ed764209e9</samp></code></div>
+<div><samp>lib/openzeppelin-contracts/lib/forge-std</samp><br><code><samp>3b20d60d14b343ee4f908cb8079495c07f5e8981</samp></code></div>
+<div><samp>lib/openzeppelin-contracts/lib/halmos-cheatcodes</samp><br><code><samp>7328abe100445fc53885c21d0e713b95293cf14c</samp></code></div>
 
 </details>
 
@@ -552,12 +547,12 @@ Each operator uses their own Bash session and a **different RPC provider** for m
 <tr>
 <td width="50%" valign="top">
 
-Require chain ID `11155111`, receipt status `1`, the approved sender and `contractAddress` equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
+Require chain ID `11155111`, receipt status `1`, the approved sender and <samp>contractAddress</samp> equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
 
 </td>
 <td width="50%" valign="top">
 
-Require chain ID `1`, receipt status `1`, the approved sender and `contractAddress` equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
+Require chain ID `1`, receipt status `1`, the approved sender and <samp>contractAddress</samp> equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
 
 </td>
 </tr>
