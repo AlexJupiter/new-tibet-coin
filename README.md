@@ -35,63 +35,74 @@ See [`TRANSFER_RESTRICTIONS.md`](TRANSFER_RESTRICTIONS.md) for the operating seq
 
 ## Deploy on Sepolia or Ethereum mainnet
 
-Two operators follow steps 1–6 together. Choose one column and use it throughout. Both networks
-finish with the full supply in the verified Foundation Safe and transfers locked.
+Two operators follow **one column from top to bottom**. Use a fresh Bash session (`bash`) in an empty parent directory. Replace angle-bracketed placeholders before running each command separately, and stop on any error or unexpected result. Keep the original deployment session open through step 6.
 
-| Input | Sepolia rehearsal | Ethereum mainnet |
-| --- | --- | --- |
-| `RELEASE_REF` | Full 40-character SHA of the selected `main` commit with passing CI. Record it before starting. | `refs/tags/<FINAL APPROVED TAG>`. The tag must resolve to the SHA rehearsed on Sepolia and approved after Cure53's fix review. |
-| `EXPECTED_CHAIN_ID` | `11155111` | `1` |
-| `RPC_URL` for deployment | `https://ethereum-sepolia-rpc.publicnode.com` | Foundation's private, authenticated mainnet endpoint, such as a dedicated Alchemy or Infura project |
-| `FOUNDATION_SAFE_ADDRESS` | `0x407A99ABbd7Ada3456944200d697aF7b0cf5443e` | `0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1` |
-| Expected Safe settings | 2 of the 3 approved test owners | 3 of the 5 approved production owners |
-| `DEPLOYER` | Approved hardware-wallet test account in MetaMask, funded with Sepolia ETH | Approved hardware-wallet deployment account in MetaMask, funded with mainnet ETH |
-| Before starting | Open a rehearsal record for this commit. | Complete the [Foundation approvals](DEPLOYMENT.md#before-mainnet). If the final commit changes, rehearse it on Sepolia first. |
+Keep a [deployment record](DEPLOYMENT.md#deployment-record) for the chosen network. Keep RPC credentials, explorer keys and wallet secrets out of the record, repository and shell history.
 
-Use [CI runs on main](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml?query=branch%3Amain)
-to confirm the exact rehearsal SHA. The original `audit-candidate-v10` tag predates the deployment helper.
-Use the [deployment record](DEPLOYMENT.md#deployment-record) for either network. Keep RPC keys,
-explorer keys and wallet secrets out of the record, repository and shell history.
+<a id="1-check-out-the-recorded-revision-and-test-it"></a>
 
-### 1. Check out the recorded revision and test it
+<table>
+<thead><tr><th scope="col" width="50%">Sepolia rehearsal</th><th scope="col" width="50%">Production · Ethereum mainnet</th></tr></thead>
+<tbody>
+<tr>
+<td width="50%" valign="top">
 
-Start a fresh Bash session (`bash`) in an empty parent directory for this run. Replace the
-angle-bracketed placeholders, then run each command separately. Stop at any error or unexpected
-result. Keep the deployment session open through step 6.
+**1a. Pin the checkout**
+
+Open a rehearsal record. Copy the full 40-character SHA of the chosen `main` commit from its [passing CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml?query=branch%3Amain). The original `audit-candidate-v10` tag predates the fixes.
 
 ```sh
-RELEASE_REF="<SHA OR TAG REF FROM YOUR COLUMN>"
-git clone --no-checkout https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin-release
-cd new-tibet-coin-release
-git checkout --detach "$RELEASE_REF"
+git clone --no-checkout \
+  https://github.com/AlexJupiter/new-tibet-coin.git \
+  tibet-sepolia
+cd tibet-sepolia
+git checkout --detach \
+  "<FULL MAIN COMMIT SHA>"
 git submodule update --init --recursive
 git rev-parse HEAD
 git status --short
 git submodule status --recursive
 ```
 
-Compare the full SHA with the deployment record. The working tree must be clean. The submodules
-must match the following list, with a leading space on each output line. Ignore Git's descriptive
-text in parentheses.
+The printed SHA must match the record and the working tree must be clean. Check all five [submodule pins](#pinned-submodules) and their leading spaces.
 
-```text
-8e40513d678f392f398620b3ef2b418648b33e89 lib/forge-std
-56a3de2cea907c9a500d32e70c275f68393b7ba6 lib/openzeppelin-contracts
-232ff9ba8194e406967f52ecc5cb52ed764209e9 lib/openzeppelin-contracts/lib/erc4626-tests
-3b20d60d14b343ee4f908cb8079495c07f5e8981 lib/openzeppelin-contracts/lib/forge-std
-7328abe100445fc53885c21d0e713b95293cf14c lib/openzeppelin-contracts/lib/halmos-cheatcodes
-```
+</td>
+<td width="50%" valign="top">
+
+**1a. Pin the checkout**
+
+Complete the [Foundation approvals](DEPLOYMENT.md#before-mainnet). Use the approved release tag after Cure53’s fix review.
 
 ```sh
-git -C lib/openzeppelin-contracts tag --points-at HEAD
+git clone --no-checkout \
+  https://github.com/AlexJupiter/new-tibet-coin.git \
+  tibet-mainnet
+cd tibet-mainnet
+git checkout --detach \
+  "refs/tags/<APPROVED RELEASE TAG>"
+git submodule update --init --recursive
+git rev-parse HEAD
+git status --short
+git submodule status --recursive
+```
+
+The printed SHA must match **both** the approved record and the successful Sepolia rehearsal. If it differs, rehearse that SHA first. The working tree must be clean. Check all five [submodule pins](#pinned-submodules) and their leading spaces.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**1b. Build and test**
+
+Install `jq` and Slither `0.11.6` if needed. Run each check and save its output.
+
+```sh
+git -C lib/openzeppelin-contracts \
+  tag --points-at HEAD
 git -C lib/forge-std tag --points-at HEAD
-grep -n '"TIBET"' src/NewTibetCoin.sol test/NewTibetCoin.t.sol
-```
-
-Expect `v5.6.0` and `v1.11.0` respectively. Check the constructor symbol and its test assertion
-both read `TIBET`. Install `jq` and Slither `0.11.6` if needed, then save the output of these checks.
-
-```sh
+grep -n '"TIBET"' \
+  src/NewTibetCoin.sol test/NewTibetCoin.t.sol
 foundryup --install v1.8.4
 forge --version
 cast --version
@@ -102,169 +113,492 @@ bash test/deploy-preflight.sh
 slither . --config-file slither.config.json
 ```
 
-| Check | Expected result |
-| --- | --- |
-| Forge and Cast | First lines are `forge Version: 1.8.4` and `cast Version: 1.8.4`. |
-| Format and build | Formatting passes. Solidity `0.8.37` builds `NewTibetCoin` to 7,929 runtime bytes and 10,946 creation-code bytes. Stop for compiler errors or unexpected warnings about the token. |
-| Solidity tests | 17 passed, zero failed or skipped. The 16 unit/fuzz tests include 1,000 runs per fuzz test. The grouped invariant test reports all four invariants passing over 256 runs and 16,384 calls. |
-| Preflight and Slither | The Anvil preflight checks pass without sending a transaction. Slither reports `0 result(s) found`. |
+Expect OpenZeppelin `v5.6.0`, forge-std `v1.11.0`, two `TIBET` matches and Forge/Cast `1.8.4`. Formatting must pass. Solidity `0.8.37` must report 7,929 runtime and 10,946 creation-code bytes. Stop on compiler errors or unexpected token warnings.
 
-### 2. Verify the network and receiving Safe
+Expect 17 tests passed, zero failed or skipped. Each fuzz test runs 1,000 times. All four grouped invariants must pass (256 runs, 16,384 calls). Require the Anvil preflight to pass without sending and Slither to report zero findings.
 
-Set these public values from the same column above. Enter the deployment RPC URL at the hidden
-prompt. A public RPC is suitable for the Sepolia rehearsal or an independent mainnet read.
+</td>
+<td width="50%" valign="top">
+
+**1b. Build and test**
+
+Install `jq` and Slither `0.11.6` if needed. Run each check and save its output.
 
 ```sh
-export EXPECTED_CHAIN_ID="<CHAIN ID>"
-export FOUNDATION_SAFE_ADDRESS="<SAFE ADDRESS>"
-export DEPLOYER="<APPROVED DEPLOYER ADDRESS>"
-read -rs -p "Deployment RPC URL: " RPC_URL
+git -C lib/openzeppelin-contracts \
+  tag --points-at HEAD
+git -C lib/forge-std tag --points-at HEAD
+grep -n '"TIBET"' \
+  src/NewTibetCoin.sol test/NewTibetCoin.t.sol
+foundryup --install v1.8.4
+forge --version
+cast --version
+forge fmt --check
+forge build --sizes
+forge test -vvv
+bash test/deploy-preflight.sh
+slither . --config-file slither.config.json
+```
+
+Expect OpenZeppelin `v5.6.0`, forge-std `v1.11.0`, two `TIBET` matches and Forge/Cast `1.8.4`. Formatting must pass. Solidity `0.8.37` must report 7,929 runtime and 10,946 creation-code bytes. Stop on compiler errors or unexpected token warnings.
+
+Expect 17 tests passed, zero failed or skipped. Each fuzz test runs 1,000 times. All four grouped invariants must pass (256 runs, 16,384 calls). Require the Anvil preflight to pass without sending and Slither to report zero findings.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**2a. Select the network and deployer**
+
+Use the approved hardware-wallet test account in MetaMask, funded with Sepolia ETH for the fee.
+
+```sh
+export EXPECTED_CHAIN_ID=11155111
+export FOUNDATION_SAFE_ADDRESS=\
+0x407A99ABbd7Ada3456944200d697aF7b0cf5443e
+export DEPLOYER="<SEPOLIA DEPLOYER ADDRESS>"
+export RPC_URL=\
+https://ethereum-sepolia-rpc.publicnode.com
+cast chain-id --rpc-url "$RPC_URL"
+```
+
+The RPC must return `11155111`.
+
+</td>
+<td width="50%" valign="top">
+
+**2a. Select the network and deployer**
+
+Use the approved production hardware-wallet account in MetaMask, funded with mainnet ETH for the fee. Enter the Foundation’s authenticated mainnet endpoint at the hidden prompt.
+
+```sh
+export EXPECTED_CHAIN_ID=1
+export FOUNDATION_SAFE_ADDRESS=\
+0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1
+export DEPLOYER="<MAINNET DEPLOYER ADDRESS>"
+read -rs -p "Private mainnet RPC URL: " RPC_URL
 printf '\n'
 export RPC_URL
 cast chain-id --rpc-url "$RPC_URL"
-cast code "$FOUNDATION_SAFE_ADDRESS" --rpc-url "$RPC_URL"
-cast call "$FOUNDATION_SAFE_ADDRESS" 'getOwners()(address[])' --rpc-url "$RPC_URL"
-cast call "$FOUNDATION_SAFE_ADDRESS" 'getThreshold()(uint256)' --rpc-url "$RPC_URL"
 ```
 
-Both operators must confirm the chain ID and nonempty contract code, then compare the Safe address,
-every owner and the threshold with the approved record, the Safe interface and the network's block
-explorer. Verify the official Safe proxy and implementation, modules, guard, fallback handler,
-spending permissions and queued transactions. Stop on any difference. This Safe receives the full
-supply and its address is immutable.
+The RPC must return `1`.
 
-### 3. Approve the address and simulate
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-Keep the dedicated deployer funded only for the fee. Read its latest and pending nonces.
+**2b. Verify the receiving Safe**
 
 ```sh
-cast nonce "$DEPLOYER" --block latest --rpc-url "$RPC_URL"
-cast nonce "$DEPLOYER" --block pending --rpc-url "$RPC_URL"
+cast code "$FOUNDATION_SAFE_ADDRESS" \
+  --rpc-url "$RPC_URL"
+cast call "$FOUNDATION_SAFE_ADDRESS" \
+  'getOwners()(address[])' --rpc-url "$RPC_URL"
+cast call "$FOUNDATION_SAFE_ADDRESS" \
+  'getThreshold()(uint256)' --rpc-url "$RPC_URL"
 ```
 
-If the two differ, resolve the pending transaction first. Use the matching decimal nonce below.
+Require nonempty code, all **three test owners** and threshold **2**. Both operators compare the address and every owner with the approved record, Safe interface and the network’s explorer. Verify the official proxy and implementation, modules, guard, fallback handler, spending permissions and queued transactions. Stop on any difference. The Safe receives the entire initial supply, and its address is immutable.
+
+</td>
+<td width="50%" valign="top">
+
+**2b. Verify the receiving Safe**
+
+```sh
+cast code "$FOUNDATION_SAFE_ADDRESS" \
+  --rpc-url "$RPC_URL"
+cast call "$FOUNDATION_SAFE_ADDRESS" \
+  'getOwners()(address[])' --rpc-url "$RPC_URL"
+cast call "$FOUNDATION_SAFE_ADDRESS" \
+  'getThreshold()(uint256)' --rpc-url "$RPC_URL"
+```
+
+Require nonempty code, all **five production owners** and threshold **3**. Both operators compare the address and every owner with the approved record, Safe interface and the network’s explorer. Verify the official proxy and implementation, modules, guard, fallback handler, spending permissions and queued transactions. Stop on any difference. The Safe receives the entire initial supply, and its address is immutable.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**3a. Approve the nonce and token address**
+
+```sh
+cast nonce "$DEPLOYER" --block latest \
+  --rpc-url "$RPC_URL"
+cast nonce "$DEPLOYER" --block pending \
+  --rpc-url "$RPC_URL"
+```
+
+Resolve any pending transaction if the readings differ. Use the matching decimal nonce.
 
 ```sh
 export EXPECTED_NONCE="<MATCHING DECIMAL NONCE>"
-cast compute-address "$DEPLOYER" --nonce "$EXPECTED_NONCE"
+cast compute-address "$DEPLOYER" \
+  --nonce "$EXPECTED_NONCE"
 ```
 
-Both operators must approve the chain, deployer, nonce and computed token address together.
-Reserve the account for this deployment until it is mined. Use that approved address in the simulation.
+Both operators record and approve the chain, deployer, nonce and computed token address together. Reserve the deployer until the transaction is mined.
+
+</td>
+<td width="50%" valign="top">
+
+**3a. Approve the nonce and token address**
 
 ```sh
-export EXPECTED_TOKEN_ADDRESS="<APPROVED COMPUTED TOKEN ADDRESS>"
-forge script script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin \
-  --sender "$DEPLOYER" --sender-nonce "$EXPECTED_NONCE" --rpc-url "$RPC_URL" -vvvv
+cast nonce "$DEPLOYER" --block latest \
+  --rpc-url "$RPC_URL"
+cast nonce "$DEPLOYER" --block pending \
+  --rpc-url "$RPC_URL"
 ```
 
-Review the trace together. Expect one token creation, the approved Safe as constructor argument,
-the correct name and symbol, the full supply in the Safe, transfers locked and no unexpected call.
-Stop on any failed assertion or mismatch.
+Resolve any pending transaction if the readings differ. Use the matching decimal nonce.
 
-### 4. Check network gas and sign once
+```sh
+export EXPECTED_NONCE="<MATCHING DECIMAL NONCE>"
+cast compute-address "$DEPLOYER" \
+  --nonce "$EXPECTED_NONCE"
+```
 
-Connect the approved Trezor or Ledger account through MetaMask, select the intended network and
-close other apps using the device. Never enter the recovery phrase or private key into MetaMask.
-Immediately before broadcasting, repeat both nonce reads from step 3. Both must still match
-`EXPECTED_NONCE`. Record the active fork reported by `cast rpc eth_config --rpc-url "$RPC_URL"`
-when supported, or record that the provider does not support the method.
+Both operators record and approve the chain, deployer, nonce and computed token address together. Reserve the deployer until the transaction is mined.
 
-For a preflight without a signing prompt, run `scripts/deploy.sh --check-only`. Use the helper
-for every token deployment. When both operators are ready to sign, run the following command
-**once**. It always repeats the preflight.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**3b. Simulate without signing**
+
+```sh
+export EXPECTED_TOKEN_ADDRESS=\
+"<APPROVED COMPUTED TOKEN ADDRESS>"
+forge script \
+  script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin \
+  --sender "$DEPLOYER" \
+  --sender-nonce "$EXPECTED_NONCE" \
+  --rpc-url "$RPC_URL" -vvvv
+```
+
+Review the trace together. Expect one token creation, the approved Safe constructor argument, correct metadata, full supply in the Safe, transfers locked and no unexpected call. Stop on any failed assertion or mismatch.
+
+</td>
+<td width="50%" valign="top">
+
+**3b. Simulate without signing**
+
+```sh
+export EXPECTED_TOKEN_ADDRESS=\
+"<APPROVED COMPUTED TOKEN ADDRESS>"
+forge script \
+  script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin \
+  --sender "$DEPLOYER" \
+  --sender-nonce "$EXPECTED_NONCE" \
+  --rpc-url "$RPC_URL" -vvvv
+```
+
+Review the trace together. Expect one token creation, the approved Safe constructor argument, correct metadata, full supply in the Safe, transfers locked and no unexpected call. Stop on any failed assertion or mismatch.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**4a. Check the network gas estimate**
+
+Connect the approved Trezor or Ledger account through MetaMask and select **Sepolia**. Close other apps using the device. Never enter the recovery phrase or private key into MetaMask. Both nonce reads must still match `EXPECTED_NONCE`.
+
+```sh
+cast nonce "$DEPLOYER" --block latest \
+  --rpc-url "$RPC_URL"
+cast nonce "$DEPLOYER" --block pending \
+  --rpc-url "$RPC_URL"
+```
+
+Record the active fork using `cast rpc eth_config --rpc-url "$RPC_URL"` if supported, or record the method as unavailable. To run the helper without opening the wallet:
+
+```sh
+scripts/deploy.sh --check-only
+```
+
+The helper estimates the exact creation input on the target RPC. It retains Forge’s 800% local multiplier, requires at least 15% above the network estimate (rounded up) and caps the gas limit at 16,777,216.
+
+</td>
+<td width="50%" valign="top">
+
+**4a. Check the network gas estimate**
+
+Connect the approved Trezor or Ledger account through MetaMask and select **Ethereum mainnet**. Close other apps using the device. Never enter the recovery phrase or private key into MetaMask. Both nonce reads must still match `EXPECTED_NONCE`.
+
+```sh
+cast nonce "$DEPLOYER" --block latest \
+  --rpc-url "$RPC_URL"
+cast nonce "$DEPLOYER" --block pending \
+  --rpc-url "$RPC_URL"
+```
+
+Record the active fork using `cast rpc eth_config --rpc-url "$RPC_URL"` if supported, or record the method as unavailable. To run the helper without opening the wallet:
+
+```sh
+scripts/deploy.sh --check-only
+```
+
+The helper estimates the exact creation input on the target RPC. It retains Forge’s 800% local multiplier, requires at least 15% above the network estimate (rounded up) and caps the gas limit at 16,777,216.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**4b. Sign and broadcast once**
+
+When both operators are ready, run this **once**. The helper repeats its preflight immediately before opening the wallet.
 
 ```sh
 scripts/deploy.sh
 ```
 
-1. Record the helper's fresh target-RPC estimate for the exact creation input, minimum gas limit,
-   proposed Forge limit, approved nonce and creation-input hash. The helper keeps Forge's 800%
-   local multiplier and stops unless its limit covers the network estimate plus 15% (rounded up),
-   stays at or below 16,777,216, and both network nonces match.
-2. Forge constructs the final request in a second invocation using `--browser --broadcast --slow`.
-   In MetaMask, both operators must see the intended chain, approved sender, contract creation
-   with zero ETH value, and an acceptable maximum fee. **The final nonce and gas limit must match
-   the helper's printed values exactly. Cancel if a required field is hidden or differs.**
-3. Approve on the hardware wallet only after these checks. The device may show raw creation
-   bytecode. The reviewed build, simulation and mined input comparison establish what it deploys.
-   Record the transaction hash immediately.
+Record the fresh estimate, minimum gas limit, proposed Forge limit, approved nonce and creation-input hash. Forge constructs the final request in a second invocation using `--browser --broadcast --slow`.
 
-Rerun the preflight if an input, source, tool or network condition changes, including a delay
-across a fork. If a submission fails or its outcome is uncertain, inspect the transaction status
-and the deployer's pending nonce before retrying. Keep every attempt, including failures and
-superseded transactions. Restart at step 3 and approve the address for the new attempt.
+Both operators must see **Sepolia**, the approved sender, contract creation with zero ETH value and an acceptable maximum fee. **Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.** Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.
 
-### 5. Independently verify the mined transaction
+Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.
 
-Each operator checks the same transaction through a **different RPC provider** on the chosen chain.
-In their own Bash session, each enters the transaction hash and their own endpoint and runs:
+</td>
+<td width="50%" valign="top">
+
+**4b. Sign and broadcast once**
+
+When both operators are ready, run this **once**. The helper repeats its preflight immediately before opening the wallet.
 
 ```sh
-TX_HASH="<RECORDED DEPLOYMENT TRANSACTION HASH>"
-read -rs -p "Your verification RPC URL: " CHECK_RPC_URL
+scripts/deploy.sh
+```
+
+Record the fresh estimate, minimum gas limit, proposed Forge limit, approved nonce and creation-input hash. Forge constructs the final request in a second invocation using `--browser --broadcast --slow`.
+
+Both operators must see **Ethereum mainnet**, the approved sender, contract creation with zero ETH value and an acceptable maximum fee. **Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.** Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.
+
+Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**5. Verify the mined transaction independently**
+
+Each operator uses their own Bash session and a **different RPC provider** for Sepolia. Read the same transaction through both.
+
+```sh
+TX_HASH="<DEPLOYMENT TRANSACTION HASH>"
+read -rs -p "Verification RPC URL: " CHECK_RPC_URL
 printf '\n'
 cast chain-id --rpc-url "$CHECK_RPC_URL"
 cast receipt "$TX_HASH" --rpc-url "$CHECK_RPC_URL"
-MINED_TX="$(cast tx "$TX_HASH" --rpc-url "$CHECK_RPC_URL" --json)"
-jq '{chainId, from, to, nonce, value, gas}' <<< "$MINED_TX"
+MINED_TX="$(cast tx "$TX_HASH" --json \
+  --rpc-url "$CHECK_RPC_URL")"
+jq '{chainId, from, to, nonce, value, gas}' \
+  <<< "$MINED_TX"
 MINED_INPUT="$(jq -er '.input' <<< "$MINED_TX")"
 cast keccak "$MINED_INPUT"
 ```
 
-Both receipts must show the approved sender, status `1` (success) and `contractAddress` equal to
-the preapproved token address. Compare the transaction's chain, sender, creation (`to` is null),
-nonce, zero value, gas limit and input hash with the record from step 4. Convert hex quantities
-with `cast to-dec` if needed. Compare the transaction gas limit, not the receipt's `gasUsed`.
-Record both checks. Stop on any missing or mismatched field, even if a contract exists at the address.
+Require chain ID `11155111`, receipt status `1`, the approved sender and `contractAddress` equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
 
-### 6. Verify source, bytecode and locked state
+</td>
+<td width="50%" valign="top">
 
-In the original deployment session, use the token address approved in step 3 and confirmed in both
-receipts. Encode the **Safe** as the constructor argument. Enter the Etherscan API key at the hidden
-prompt for Foundry.
+**5. Verify the mined transaction independently**
+
+Each operator uses their own Bash session and a **different RPC provider** for mainnet. Read the same transaction through both.
 
 ```sh
-TOKEN_ADDRESS="${EXPECTED_TOKEN_ADDRESS:?set the address approved in step 3}"
-CONSTRUCTOR_ARGS="$(cast abi-encode 'constructor(address)' "$FOUNDATION_SAFE_ADDRESS")"
+TX_HASH="<DEPLOYMENT TRANSACTION HASH>"
+read -rs -p "Verification RPC URL: " CHECK_RPC_URL
+printf '\n'
+cast chain-id --rpc-url "$CHECK_RPC_URL"
+cast receipt "$TX_HASH" --rpc-url "$CHECK_RPC_URL"
+MINED_TX="$(cast tx "$TX_HASH" --json \
+  --rpc-url "$CHECK_RPC_URL")"
+jq '{chainId, from, to, nonce, value, gas}' \
+  <<< "$MINED_TX"
+MINED_INPUT="$(jq -er '.input' <<< "$MINED_TX")"
+cast keccak "$MINED_INPUT"
+```
+
+Require chain ID `1`, receipt status `1`, the approved sender and `contractAddress` equal to the preapproved token address. Compare chain, sender, null `to`, nonce, zero value, transaction gas limit and input hash with step 4b. Use `cast to-dec` for hex quantities. The gas limit is the transaction’s `gas` field. Record both checks and stop on any missing or mismatched field.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**6a. Verify source and deployed bytecode**
+
+Return to the original deployment session. Use the token address approved in step 3a and confirmed on both receipts. Encode the **Safe** as constructor argument. Enter the API key at the hidden prompt.
+
+```sh
+TOKEN_ADDRESS="${EXPECTED_TOKEN_ADDRESS:?}"
+CONSTRUCTOR_ARGS="$(cast abi-encode \
+  'constructor(address)' \
+  "$FOUNDATION_SAFE_ADDRESS")"
 read -rs -p "Etherscan API key: " ETHERSCAN_API_KEY
 printf '\n'
 export ETHERSCAN_API_KEY
 ```
 
-Run each verification separately. Etherscan must report verified source for this exact token and
-chain. If it says the source is already verified, check the exact address on the explorer. Require
-a Sourcify `exact_match`. Then require matching creation and runtime bytecode. If bytecode
-verification reports `Contract source code not verified`, return to the Etherscan check.
+```sh
+forge verify-contract --verifier etherscan \
+  --chain 11155111 --watch \
+  --constructor-args "$CONSTRUCTOR_ARGS" \
+  "$TOKEN_ADDRESS" \
+  src/NewTibetCoin.sol:NewTibetCoin
+```
+
+Continue only after Etherscan verifies this exact address on the chosen chain. If already verified, confirm the token address on the explorer.
 
 ```sh
-forge verify-contract --verifier etherscan --chain "$EXPECTED_CHAIN_ID" --watch \
-  --constructor-args "$CONSTRUCTOR_ARGS" "$TOKEN_ADDRESS" src/NewTibetCoin.sol:NewTibetCoin
+forge verify-contract --verifier sourcify \
+  --chain 11155111 --watch \
+  --constructor-args "$CONSTRUCTOR_ARGS" \
+  "$TOKEN_ADDRESS" \
+  src/NewTibetCoin.sol:NewTibetCoin
+```
 
-forge verify-contract --verifier sourcify --chain "$EXPECTED_CHAIN_ID" --watch \
-  --constructor-args "$CONSTRUCTOR_ARGS" "$TOKEN_ADDRESS" src/NewTibetCoin.sol:NewTibetCoin
+Require Sourcify `exact_match`.
 
-forge verify-bytecode --verifier etherscan --chain "$EXPECTED_CHAIN_ID" --rpc-url "$RPC_URL" \
-  --encoded-constructor-args "$CONSTRUCTOR_ARGS" "$TOKEN_ADDRESS" src/NewTibetCoin.sol:NewTibetCoin
+```sh
+forge verify-bytecode --verifier etherscan \
+  --chain 11155111 --rpc-url "$RPC_URL" \
+  --encoded-constructor-args "$CONSTRUCTOR_ARGS" \
+  "$TOKEN_ADDRESS" \
+  src/NewTibetCoin.sol:NewTibetCoin
+```
+
+Require both creation and runtime bytecode to match. If Foundry reports `Contract source code not verified`, return to the Etherscan check.
+
+</td>
+<td width="50%" valign="top">
+
+**6a. Verify source and deployed bytecode**
+
+Return to the original deployment session. Use the token address approved in step 3a and confirmed on both receipts. Encode the **Safe** as constructor argument. Enter the API key at the hidden prompt.
+
+```sh
+TOKEN_ADDRESS="${EXPECTED_TOKEN_ADDRESS:?}"
+CONSTRUCTOR_ARGS="$(cast abi-encode \
+  'constructor(address)' \
+  "$FOUNDATION_SAFE_ADDRESS")"
+read -rs -p "Etherscan API key: " ETHERSCAN_API_KEY
+printf '\n'
+export ETHERSCAN_API_KEY
 ```
 
 ```sh
-cast call "$TOKEN_ADDRESS" 'name()(string)' --rpc-url "$RPC_URL"
-cast call "$TOKEN_ADDRESS" 'symbol()(string)' --rpc-url "$RPC_URL"
-cast call "$TOKEN_ADDRESS" 'totalSupply()(uint256)' --rpc-url "$RPC_URL"
-cast call "$TOKEN_ADDRESS" 'foundationSafe()(address)' --rpc-url "$RPC_URL"
-cast call "$TOKEN_ADDRESS" 'balanceOf(address)(uint256)' "$FOUNDATION_SAFE_ADDRESS" --rpc-url "$RPC_URL"
-cast call "$TOKEN_ADDRESS" 'transfersEnabled()(bool)' --rpc-url "$RPC_URL"
+forge verify-contract --verifier etherscan \
+  --chain 1 --watch \
+  --constructor-args "$CONSTRUCTOR_ARGS" \
+  "$TOKEN_ADDRESS" \
+  src/NewTibetCoin.sol:NewTibetCoin
 ```
 
-Both operators must confirm `New Tibet Coin`, `TIBET`, the approved Safe, and `false` for transfers.
-Total supply and the Safe's balance must both equal `13000000000000000000000000000` base units
-(13 billion TIBET). Stop and investigate any difference before distribution or announcement.
+Continue only after Etherscan verifies this exact address on the chosen chain. If already verified, confirm the token address on the explorer.
 
-**Deployment is verified and transfers are locked.** Record the verified token address in the
-deployment record and the Safe address book. For a rehearsal, continue with the Sepolia-only
-exercises below. For mainnet, distribution and transfer release require
-[separate Foundation approval](DEPLOYMENT.md#distribution-and-irreversible-release).
+```sh
+forge verify-contract --verifier sourcify \
+  --chain 1 --watch \
+  --constructor-args "$CONSTRUCTOR_ARGS" \
+  "$TOKEN_ADDRESS" \
+  src/NewTibetCoin.sol:NewTibetCoin
+```
+
+Require Sourcify `exact_match`.
+
+```sh
+forge verify-bytecode --verifier etherscan \
+  --chain 1 --rpc-url "$RPC_URL" \
+  --encoded-constructor-args "$CONSTRUCTOR_ARGS" \
+  "$TOKEN_ADDRESS" \
+  src/NewTibetCoin.sol:NewTibetCoin
+```
+
+Require both creation and runtime bytecode to match. If Foundry reports `Contract source code not verified`, return to the Etherscan check.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**6b. Confirm the locked state**
+
+```sh
+cast call "$TOKEN_ADDRESS" 'name()(string)' \
+  --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" 'symbol()(string)' \
+  --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" \
+  'totalSupply()(uint256)' --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" \
+  'foundationSafe()(address)' --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" \
+  'balanceOf(address)(uint256)' \
+  "$FOUNDATION_SAFE_ADDRESS" --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" \
+  'transfersEnabled()(bool)' --rpc-url "$RPC_URL"
+```
+
+Both operators confirm `New Tibet Coin`, `TIBET`, the verified Safe, and `false` for transfers. Supply and Safe balance must each be `13000000000000000000000000000` base units (13 billion TIBET). Stop and investigate any difference before distribution or announcement.
+
+**Deployment verified. Transfers locked.** Record the token address in the deployment record and Safe address book.
+
+Continue with the [Sepolia-only token exercises](#sepolia-only-token-exercises).
+
+</td>
+<td width="50%" valign="top">
+
+**6b. Confirm the locked state**
+
+```sh
+cast call "$TOKEN_ADDRESS" 'name()(string)' \
+  --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" 'symbol()(string)' \
+  --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" \
+  'totalSupply()(uint256)' --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" \
+  'foundationSafe()(address)' --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" \
+  'balanceOf(address)(uint256)' \
+  "$FOUNDATION_SAFE_ADDRESS" --rpc-url "$RPC_URL"
+cast call "$TOKEN_ADDRESS" \
+  'transfersEnabled()(bool)' --rpc-url "$RPC_URL"
+```
+
+Both operators confirm `New Tibet Coin`, `TIBET`, the verified Safe, and `false` for transfers. Supply and Safe balance must each be `13000000000000000000000000000` base units (13 billion TIBET). Stop and investigate any difference before distribution or announcement.
+
+**Deployment verified. Transfers locked.** Record the token address in the deployment record and Safe address book.
+
+End the deployment here. The Foundation separately approves [production distribution and irreversible release](DEPLOYMENT.md#distribution-and-irreversible-release).
+
+</td>
+</tr>
+</tbody>
+</table>
+
+### Pinned submodules
+
+In step 1a, require a clean checkout and these five submodule SHAs. Every line of `git submodule status --recursive` must begin with a space. Ignore Git’s descriptive text in parentheses.
+
+```text
+8e40513d678f392f398620b3ef2b418648b33e89 lib/forge-std
+56a3de2cea907c9a500d32e70c275f68393b7ba6 lib/openzeppelin-contracts
+232ff9ba8194e406967f52ecc5cb52ed764209e9 lib/openzeppelin-contracts/lib/erc4626-tests
+3b20d60d14b343ee4f908cb8079495c07f5e8981 lib/openzeppelin-contracts/lib/forge-std
+7328abe100445fc53885c21d0e713b95293cf14c lib/openzeppelin-contracts/lib/halmos-cheatcodes
+```
 
 ## Sepolia-only token exercises
 
