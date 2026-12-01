@@ -80,19 +80,22 @@ In a later Terminal session, run the `export PATH` and `source` lines again to u
 </details>
 
 <details>
-<summary>Check the tools before step 1a</summary>
+<summary>Check the installed versions</summary>
 
-```bash
-git --version
-curl --version
-jq --version
-forge --version
-cast --version
-anvil --version
-slither --version
-```
+| Tool | Command | Expected result |
+| --- | --- | --- |
+| Forge | `forge --version` | `forge Version: 1.8.4` |
+| Cast | `cast --version` | `cast Version: 1.8.4` |
+| Anvil | `anvil --version` | `anvil Version: 1.8.4` |
+| Slither | `slither --version` | `0.11.6` |
+| Python for the Slither install | `python3.12 --version` | `Python 3.12.x` (any patch release) |
+| Bash | `bash --version` | Version is printed. The project does not pin one. |
+| Git | `git --version` | Version is printed. The project does not pin one. |
+| curl | `curl --version` | Version is printed. The project does not pin one. |
+| jq | `jq --version` | Version is printed. The project does not pin one. |
+| Solidity compiler | `forge build --sizes` in step 1b | `0.8.37` (Forge installs it on first build if needed) |
 
-Forge, Cast and Anvil should each report **1.8.4**, and Slither **0.11.6**. Resolve any missing command or version mismatch before continuing. Git fetches OpenZeppelin and forge-std in step 1a. Forge downloads Solidity **0.8.37** on the first build if needed.
+Compare the first line of each tool’s output with its row. Git fetches OpenZeppelin and forge-std in step 1a.
 
 </details>
 
@@ -104,7 +107,7 @@ Forge, Cast and Anvil should each report **1.8.4**, and Slither **0.11.6**. Reso
 
 ### Deployment steps
 
-Follow your network’s column from top to bottom. Select the chain once in step 1a, replace angle-bracketed placeholders, and run each command block in order. Stop on any error or unexpected result.
+Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Run the blocks in order and stop if a check fails.
 
 <a id="1-check-out-the-recorded-revision-and-test-it"></a>
 
@@ -114,80 +117,40 @@ Follow your network’s column from top to bottom. Select the chain once in step
 <tr>
 <td width="50%" valign="top">
 
-**1a. Pin the checkout**
+**1a. Download the version to rehearse**
 
-Set `EXPECTED_CHAIN_ID` to **`11155111`**. Open a rehearsal record for `audit-candidate-v11`, the candidate for Cure53’s fix review. Copy the full 40-character commit SHA from its [passing CI run on `main`](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml?query=branch%3Amain).
+Run the block below. At **Tag**, paste `audit-candidate-v11`. At **Commit SHA**, paste `d014b4cdf7f1eb517adf4b896d4b67ccd818c61c`. Record both values for the rehearsal. [Passing CI run for this commit](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/46658167138).
 
 </td>
 <td width="50%" valign="top">
 
-**1a. Pin the checkout**
+**1a. Download the version to deploy**
 
-Set `EXPECTED_CHAIN_ID` to **`1`**. Complete the [Foundation approvals](DEPLOYMENT.md#before-mainnet). Use the approved release tag after Cure53’s fix review.
+Run the same block below. At **Tag**, paste the Foundation-approved release tag. At **Commit SHA**, paste the full 40-character SHA from the successful Sepolia rehearsal. Obtain the [mainnet approvals](DEPLOYMENT.md#before-mainnet) first.
 
 </td>
 </tr>
 <tr>
 <td colspan="2">
 
-<details open>
-<summary>Select chain ID · change this one line for mainnet</summary>
-
-<div>
-<div><code>export EXPECTED_CHAIN_ID=11155111</code></div>
-</div>
-
-</details>
-
 <details>
-<summary>Load settings for the selected chain</summary>
+<summary>Run once in Terminal · paste the tag and commit SHA when asked</summary>
 
 ```bash
-set -euo pipefail
-stop() { printf 'Stop: %s\n' "$*" >&2; exit 1; }
-
-case "$EXPECTED_CHAIN_ID" in
-  11155111)
-    tag=audit-candidate-v11
-    read -r -p 'Full commit SHA from the passing CI run: ' approved_sha
-    FOUNDATION_SAFE_ADDRESS=0x407A99ABbd7Ada3456944200d697aF7b0cf5443e
-    owner_count=3
-    threshold=2
-    RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
-    ;;
-  1)
-    read -r -p 'Foundation-approved release tag: ' tag
-    read -r -p 'Full commit SHA from the successful Sepolia rehearsal: ' approved_sha
-    FOUNDATION_SAFE_ADDRESS=0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1
-    owner_count=5
-    threshold=3
-    read -rs -p 'Foundation mainnet RPC URL: ' RPC_URL
-    printf '\n'
-    ;;
-  *) stop 'Choose chain ID 11155111 or 1' ;;
-esac
-[[ -n "$tag" && -n "$RPC_URL" ]] || stop 'Missing tag or RPC URL'
-export FOUNDATION_SAFE_ADDRESS RPC_URL
-readonly EXPECTED_CHAIN_ID FOUNDATION_SAFE_ADDRESS RPC_URL
-readonly tag approved_sha owner_count threshold
+{
+  set -euo pipefail
+  read -r -p 'Tag: ' tag
+  read -r -p 'Commit SHA: ' approved_sha
+  git clone --no-checkout https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin
+  cd new-tibet-coin
+  git checkout --detach "refs/tags/$tag^{tag}"
+  [[ "$(git rev-parse HEAD)" == "$approved_sha" ]] || { echo 'Commit SHA mismatch'; exit 1; }
+  git submodule update --init --recursive
+  git rev-parse HEAD
+  git status --short
+  git submodule status --recursive
+}
 ```
-
-</details>
-
-<details>
-<summary>Run on either network</summary>
-
-<div>
-<div><code>git clone --no-checkout https://github.com/AlexJupiter/new-tibet-coin.git "tibet-$EXPECTED_CHAIN_ID"</code></div>
-<div><code>cd "tibet-$EXPECTED_CHAIN_ID"</code></div>
-<div><code>git checkout --detach "refs/tags/$tag"</code></div>
-<div><code>[[ "$(git rev-parse HEAD)" == "$approved_sha" ]] || stop "Commit mismatch"</code></div>
-<div><code>[[ "$EXPECTED_CHAIN_ID" != 1 || "$(git cat-file -t "refs/tags/$tag")" == tag ]] || stop "Expected an annotated release tag"</code></div>
-<div><code>git submodule update --init --recursive</code></div>
-<div><code>git rev-parse HEAD</code></div>
-<div><code>git status --short</code></div>
-<div><code>git submodule status --recursive</code></div>
-</div>
 
 </details>
 
@@ -283,31 +246,50 @@ Expect 17 tests passed, zero failed or skipped. Each fuzz test runs 1,000 times.
 
 **2a. Confirm the network and deployer**
 
-Use the approved hardware-wallet test account in MetaMask, funded with Sepolia ETH for the fee.
+At **Chain ID**, type **`11155111`**. At **RPC URL**, press Return to use the public Sepolia endpoint, or paste your own. At **Deployer address**, paste the approved hardware-wallet test account from MetaMask, funded with Sepolia ETH.
 
 </td>
 <td width="50%" valign="top">
 
 **2a. Confirm the network and deployer**
 
-Use the approved production hardware-wallet account in MetaMask, funded with mainnet ETH for the fee. Use the Foundation’s authenticated endpoint from step 1a.
+At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenticated mainnet endpoint. At **Deployer address**, paste the approved production hardware-wallet account from MetaMask, funded with mainnet ETH.
 
 </td>
 </tr>
 <tr>
 <td colspan="2">
 
-<details>
-<summary>Run on either network</summary>
+<details open>
+<summary>Enter the chain ID, RPC URL and deployer address</summary>
 
-<div>
-<div><code>read -r -p "Approved hardware-wallet deployer address: " DEPLOYER</code></div>
-<div><code>[[ "$DEPLOYER" =~ ^0x[[:xdigit:]]{40}$ ]] || stop "Invalid deployer address"</code></div>
-<div><code>export DEPLOYER</code></div>
-<div><code>actual_chain="$(cast chain-id --rpc-url "$RPC_URL")"</code></div>
-<div><code>[[ "$actual_chain" == "$EXPECTED_CHAIN_ID" ]] || stop "Wrong RPC chain"</code></div>
-<div><code>printf 'RPC chain ID: %s\n' "$actual_chain"</code></div>
-</div>
+```bash
+{
+  read -r -p 'Chain ID: ' EXPECTED_CHAIN_ID
+  read -rs -p 'RPC URL (hidden; press Return for public Sepolia): ' RPC_URL
+  printf '\n'
+  read -r -p 'Deployer address: ' DEPLOYER
+}
+```
+
+</details>
+
+<details>
+<summary>Check the connection before continuing</summary>
+
+```bash
+stop() { printf 'Stop: %s\n' "$*" >&2; exit 1; }
+[[ "$EXPECTED_CHAIN_ID" == 11155111 || "$EXPECTED_CHAIN_ID" == 1 ]] || stop 'Unsupported chain ID'
+if [[ "$EXPECTED_CHAIN_ID" == 11155111 ]]; then
+  RPC_URL="${RPC_URL:-https://ethereum-sepolia-rpc.publicnode.com}"
+fi
+[[ -n "$RPC_URL" ]] || stop 'Missing RPC URL'
+[[ "$DEPLOYER" =~ ^0x[[:xdigit:]]{40}$ ]] || stop 'Invalid deployer address'
+actual_chain="$(cast chain-id --rpc-url "$RPC_URL")"
+[[ "$actual_chain" == "$EXPECTED_CHAIN_ID" ]] || stop 'RPC returned a different chain ID'
+printf 'Connected to chain %s\n' "$actual_chain"
+readonly EXPECTED_CHAIN_ID RPC_URL DEPLOYER
+```
 
 </details>
 
@@ -344,14 +326,14 @@ The RPC must return `1`.
 <summary>Set up the Safe check · use the owners from the approved record</summary>
 
 ```bash
-read -r -a owners -p 'Approved owner addresses (space-separated): '
-approved_owners="$(printf '%s\n' "${owners[@]}" |
-  jq -eRsc --argjson n "$owner_count" '
-    split("\n")[:-1] | map(ascii_downcase) | sort
-    | select(length == $n and (unique | length) == $n)
-    | select(all(.[]; test("^0x[0-9a-f]{40}$")))
-  ')" || stop 'Check the owner list against the approved record'
-
+case "$EXPECTED_CHAIN_ID" in
+  11155111) FOUNDATION_SAFE_ADDRESS=0x407A99ABbd7Ada3456944200d697aF7b0cf5443e
+            owner_count=3; threshold=2 ;;
+  1)        FOUNDATION_SAFE_ADDRESS=0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1
+            owner_count=5; threshold=3 ;;
+  *)        stop 'Unsupported chain ID' ;;
+esac
+readonly FOUNDATION_SAFE_ADDRESS owner_count threshold
 check_safe() {
   local safe="$FOUNDATION_SAFE_ADDRESS" code raw live live_threshold
   local rpc=(--rpc-url "$RPC_URL")
@@ -366,6 +348,16 @@ check_safe() {
   live_threshold="$(cast call "$safe" 'getThreshold()(uint256)' "${rpc[@]}")"
   [[ "$live_threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'
   printf 'Safe %s, threshold %s, owners %s\n' "$safe" "$live_threshold" "$live"
+}
+
+{
+  read -r -a owners -p 'Approved owner addresses (space-separated): '
+  approved_owners="$(printf '%s\n' "${owners[@]}" |
+    jq -eRsc --argjson n "$owner_count" '
+      split("\n")[:-1] | map(ascii_downcase) | sort
+      | select(length == $n and (unique | length) == $n)
+      | select(all(.[]; test("^0x[0-9a-f]{40}$")))
+    ')" || stop 'Check the owner list against the approved record'
 }
 ```
 
@@ -440,7 +432,7 @@ Resolve any pending transaction if the readings differ. Use the matching decimal
 <summary>Run on either network</summary>
 
 <div>
-<div><code>export EXPECTED_NONCE="&lt;MATCHING DECIMAL NONCE&gt;"</code></div>
+<div><code>EXPECTED_NONCE="&lt;MATCHING DECIMAL NONCE&gt;"</code></div>
 <div><code>cast compute-address "$DEPLOYER"   --nonce "$EXPECTED_NONCE"</code></div>
 </div>
 
@@ -478,8 +470,11 @@ Both operators record and approve the chain, deployer, nonce and computed token 
 <details open>
 <summary>Run on either network</summary>
 
+Enter the token address approved in step 3a. The `export` line passes the six existing values to Forge and the deployment helper.
+
 <div>
-<div><code>export <samp>EXPECTED_TOKEN_ADDRESS="&lt;APPROVED</samp> COMPUTED TOKEN ADDRESS&gt;"</code></div>
+<div><code>EXPECTED_TOKEN_ADDRESS="&lt;APPROVED COMPUTED TOKEN ADDRESS&gt;"</code></div>
+<div><code>export EXPECTED_CHAIN_ID RPC_URL DEPLOYER FOUNDATION_SAFE_ADDRESS EXPECTED_NONCE EXPECTED_TOKEN_ADDRESS</code></div>
 <div><code>forge script   <samp>script/DeployNewTibetCoin.s.sol:</samp>&#92;</code><br><code>DeployNewTibetCoin   --sender "$DEPLOYER"   --sender-nonce "$EXPECTED_NONCE"   --rpc-url "$RPC_URL" -vvvv</code></div>
 </div>
 
