@@ -75,6 +75,29 @@ Forge downloads Solidity `0.8.37` during the first build.
 - **Network access.** The walkthrough supplies a public Sepolia RPC. For mainnet, obtain the Foundation’s authenticated RPC URL. For either network, have two independent RPC providers for the receipt checks and an Etherscan API key for source verification.
 - **Release evidence.** For Sepolia, have the candidate tag and its full commit SHA from passing CI. For mainnet, have the approved release tag and the full SHA from the successful Sepolia rehearsal. Open a [deployment record](DEPLOYMENT.md#deployment-record) for this attempt and complete the [mainnet approvals](DEPLOYMENT.md#before-mainnet) before a production run. Keep RPC credentials, API keys and wallet secrets out of the record, repository and shell history.
 
+### Keep a deployment note
+
+Create a note for this deployment in Notes or another document and paste this template into it. Fill it in when a step says **Save to Notes**.
+
+```text
+Network and chain ID =
+Release tag and full commit SHA =
+Deployer address =
+Foundation Safe address =
+Approved nonce =
+Approved token address =
+
+Preflight before wallet approval
+[paste the five labelled lines from step 4b]
+
+Successful deployment receipt
+[paste the Hash and Contract Address lines from step 4b]
+
+Mined creation-input hash from step 5 =
+```
+
+The preflight block starts with `Network gas estimate:` and ends with `Creation input hash:`. Save the fresh block printed immediately before wallet approval in step 4b. Keep RPC credentials and API keys out of this note.
+
 ### Deployment steps
 
 Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Copy the command in monospace from each bullet into the same Terminal tab and press Return. A command may wrap on screen and still copies as one line. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
@@ -120,7 +143,7 @@ Run the command on the first line of each step. If a command fails, stop and res
 <li><p><code>printf 'Commit SHA: ' &amp;&amp; read -r approved_sha</code></p>
 <p>Waits for the full, approved 40-character commit SHA. Paste it and press Return.</p></li>
 <li><p><code>git rev-parse HEAD</code></p>
-<p>The full SHA must match the approved record. For mainnet, it must also match the successful Sepolia rehearsal. Rehearse a different SHA before deploying it.</p>
+<p>The full SHA must match the approved record. For mainnet, it must also match the successful Sepolia rehearsal. Rehearse a different SHA before deploying it. <strong>Save to Notes</strong> the release tag and this full commit SHA.</p>
 </li>
 <li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; false; }</code></p>
 <p>Continue when you see <code>Commit verified</code>. If it prints <code>Commit SHA mismatch</code>, check the tag and approved SHA, then rerun the checkout and this check before continuing.</p></li>
@@ -279,7 +302,7 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <li><p><code>[[ "$actual_<wbr>chain" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'RPC returned a different chain ID'</code></p>
 <p>Stops if the RPC reports a different chain from the one you selected.</p></li>
 <li><p><code>printf 'Connected to chain %s\n' "$actual_<wbr>chain"</code></p>
-<p>Expect <code>Connected to chain 11155111</code> for Sepolia or <code>Connected to chain 1</code> for mainnet. Record the result.</p>
+<p>Expect <code>Connected to chain 11155111</code> for Sepolia or <code>Connected to chain 1</code> for mainnet. <strong>Save to Notes</strong> the network, chain ID and deployer address entered above.</p>
 </li>
 <li><p><code>readonly EXPECTED_<wbr>CHAIN_ID RPC_URL DEPLOYER</code></p>
 <p>Locks the chain, RPC URL and deployer values for this shell session.</p></li>
@@ -309,7 +332,7 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 
 <ul>
 <li><p><code>FOUNDATION_<wbr>SAFE_ADDRESS=<wbr>0xf8F7A81C9<wbr>F2FE238432f<wbr>A63a1B46<wbr>031F185F11b1</code></p>
-<p>Sets the Foundation Safe used for this Sepolia rehearsal and the mainnet deployment. Both operators confirm this address against the approved record for the selected network.</p></li>
+<p>Sets the Foundation Safe used for this Sepolia rehearsal and the mainnet deployment. Both operators confirm this address against the approved record for the selected network. <strong>Save to Notes</strong> the full Safe address.</p></li>
 <li><p><code>owner_count=5</code></p>
 <p>The Safe must have all five approved owners.</p></li>
 <li><p><code>threshold=3</code></p>
@@ -402,9 +425,9 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 
 <ul>
 <li><p><code>EXPECTED_<wbr>NONCE=<wbr>"&lt;MATCHING DECIMAL NONCE&gt;"</code></p>
-<p>Replace the placeholder with the matching decimal nonce you approved in the previous check.</p></li>
+<p>Replace the placeholder with the matching decimal nonce you approved in the previous check. <strong>Save to Notes</strong> this decimal number as the approved nonce.</p></li>
 <li><p><code>cast compute-<wbr>address "$DEPLOYER"   --nonce "$EXPECTED_<wbr>NONCE"</code></p>
-<p>Both operators record and approve the chain, deployer, nonce and computed token address together. Reserve the deployer until the transaction is mined.</p>
+<p>Both operators record and approve the chain, deployer, nonce and computed token address together. <strong>Save to Notes</strong> the full <code>0x</code> address printed by this command as the approved token address. Reserve the deployer until the transaction is mined.</p>
 </li>
 </ul>
 
@@ -551,9 +574,9 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 
 <ul>
 <li><p><code>scripts/<wbr>deploy.sh</code></p>
-<p><strong>Run once.</strong> The helper repeats its preflight and opens the hardware-wallet signing flow. Record the fresh estimate, minimum gas limit, proposed Forge limit, approved nonce and creation-input hash. Forge constructs the final request using <code>--browser --broadcast --slow</code>.</p>
+<p><strong>Run once.</strong> The helper repeats its preflight and opens the hardware-wallet signing flow. <strong>Before approving, save to Notes</strong> the five complete output lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. These contain the estimate, minimum and proposed gas limits, approved nonce and creation-input hash. Forge constructs the final request using <code>--browser --broadcast --slow</code>.</p>
 <p>Before approving, both operators check the selected network (Sepolia or Ethereum mainnet), approved sender, contract creation with zero ETH value and an acceptable maximum fee. <strong>Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.</strong> Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.</p>
-<p>After approval, wait for the deployment receipt. Look for <code>✅ [Success] Hash: 0x…</code> in Terminal. Copy the full value after <code>Hash:</code> (66 characters including <code>0x</code>) into the deployment record for step 5. The receipt also shows <code>Contract: NewTibetCoin</code> and <code>Contract Address:</code>.</p>
+<p>After approval, wait for the deployment receipt. <strong>Save to Notes</strong> the complete <code>✅ [Success] Hash:</code> and <code>Contract Address:</code> lines. The transaction hash has 66 characters including <code>0x</code>. The token contract address has 42 characters including <code>0x</code>. Step 5 uses the hash, and step 6 uses the contract address.</p>
 <p>Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.</p>
 </li>
 </ul>
@@ -605,9 +628,10 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 <p>Compare the nonce and <code>gas</code> with the signing record from step 4b. Use <code>cast to-dec</code> to compare hexadecimal quantities. Stop if every field is <code>null</code>, a required field is missing, or a value differs from the signing record.</p>
 </li>
 <li><p><code>MINED_INPUT=<wbr>"$(jq -er '.input' &lt;&lt;&lt; "$MINED_TX")"</code></p>
-<p>Extracts the creation input from the mined transaction.</p></li>
+<p>Extracts the creation input from the mined transaction. A successful capture prints nothing. You can recreate this temporary value by repeating the read-only commands in step 5 with the transaction hash from Notes.</p></li>
 <li><p><code>cast keccak "$MINED_INPUT"</code></p>
-<p>The hash must exactly match the creation-input hash recorded before signing. Both operators record their independent checks. Stop on a missing or mismatched hash.</p>
+<p>This prints one <code>0x</code> hash. <strong>Save to Notes</strong> the full line as the mined creation-input hash. Compare it character for character with the <code>Creation input hash:</code> value in your saved preflight block from step 4b.</p>
+<p>Both operators record whether the hashes match. Stop on a mismatch. If the pre-signing value is missing from Notes, press <strong>⌘F</strong> in Terminal and search for <code>Creation input hash:</code> in the final preflight output before wallet approval.</p>
 </li>
 </ul>
 
@@ -620,28 +644,46 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 
 **6a. Verify source and deployed bytecode**
 
-Return to the original deployment session. Use the token address approved in step 3a and confirmed on both receipts. Encode the **Safe** as constructor argument. Enter the API key at the hidden prompt.
+Use the values in your deployment note. The **Contract Address** from the receipt must match your **Approved token address**. The **Foundation Safe address** is the constructor argument.
 
 </td>
 <td width="50%" valign="top">
 
 **6a. Verify source and deployed bytecode**
 
-Return to the original deployment session. Use the token address approved in step 3a and confirmed on both receipts. Encode the **Safe** as constructor argument. Enter the API key at the hidden prompt.
+Use the values in your deployment note. The **Contract Address** from the receipt must match your **Approved token address**. The **Foundation Safe address** is the constructor argument.
 
 </td>
 </tr>
 <tr>
 <td colspan="2">
 
+<details>
+<summary>Restore settings if you opened a new Terminal tab</summary>
+
+<p>Open the repository directory. Run these commands one at a time, replacing each placeholder with its value from Notes.</p>
+
+<ul>
+<li><p><code>EXPECTED_<wbr>CHAIN_ID="&lt;CHAIN ID FROM NOTES&gt;"</code></p>
+<p>Use <code>11155111</code> for the Sepolia rehearsal or <code>1</code> for mainnet.</p></li>
+<li><p><code>FOUNDATION_<wbr>SAFE_ADDRESS="&lt;FOUNDATION SAFE ADDRESS FROM NOTES&gt;"</code></p>
+<p>Paste the full Safe address saved in step 2b.</p></li>
+<li><p><code>printf 'RPC URL: ' &amp;&amp; read -rs RPC_URL</code></p>
+<p>Enter the RPC URL for that network. For Sepolia, the public endpoint is <code>https://<wbr>ethereum-<wbr>sepolia-rpc.<wbr>publicnode.<wbr>com</code>.</p></li>
+<li><p><code>printf '\n'</code></p>
+<p>Starts a new line after the hidden prompt. Continue with the token-address command below.</p></li>
+</ul>
+
+</details>
+
 <details open>
 <summary>Run on either network</summary>
 
 <ul>
-<li><p><code>TOKEN_ADDRESS=<wbr>"${EXPECTED_<wbr>TOKEN_ADDRESS:<wbr>?}"</code></p>
-<p>Uses the token address approved in step 3a and confirmed on both independent receipts.</p></li>
+<li><p><code>TOKEN_ADDRESS="&lt;CONTRACT ADDRESS FROM NOTES&gt;"</code></p>
+<p>Paste the <code>Contract Address:</code> value from the saved deployment receipt. It must match your approved token address. This is the 42-character address starting with <code>0x</code>.</p></li>
 <li><p><code>CONSTRUCTOR_<wbr>ARGS="$(cast abi-encode   'constructor<wbr>(address)'   "$FOUNDATION_<wbr>SAFE_<wbr>ADDRESS")"</code></p>
-<p>Encodes the receiving Safe address as the token constructor argument.</p></li>
+<p>Encodes the Foundation Safe address from your note. A successful capture prints nothing. This value can be recreated with this command whenever needed.</p></li>
 <li><p><code>printf "Etherscan API key: " &amp;&amp; read -rs ETHERSCAN_API_<wbr>KEY</code></p>
 <p>Enter the Etherscan API key at the hidden prompt.</p></li>
 <li><p><code>printf '\n'</code></p>
