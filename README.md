@@ -133,12 +133,19 @@ the same network, address, owners and threshold in the Safe interface before con
 
 ### 3. Simulate without deploying
 
+Before simulation, follow the [address-approval checks](DEPLOYMENT.md#5-simulate-without-broadcasting)
+using the Sepolia RPC, chain ID `11155111` and Sepolia deployer below. Record matching latest and
+pending nonces and precompute `<EXPECTED TOKEN ADDRESS>` with `cast compute-address` before
+broadcasting. Reserve the deployer for this transaction until it is mined.
+
 This runs the complete deployment locally against Sepolia without publishing a transaction:
 
 ```sh
 EXPECTED_CHAIN_ID=11155111 \
 FOUNDATION_SAFE_ADDRESS="0x407A99ABbd7Ada3456944200d697aF7b0cf5443e" \
+EXPECTED_TOKEN_ADDRESS="<EXPECTED TOKEN ADDRESS>" \
 forge script script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin \
+  --sender "<SEPOLIA DEPLOYER ADDRESS>" \
   --rpc-url "https://ethereum-sepolia-rpc.publicnode.com" \
   -vvvv
 ```
@@ -154,9 +161,11 @@ pending nonces must agree. Use that recorded value for `EXPECTED_NONCE` in the c
 Connect the approved test hardware-wallet account to MetaMask, select Sepolia, and confirm that
 the deployer has enough Sepolia ETH for the fee. Do not import its recovery phrase or private key.
 
-When the checks above are complete, broadcast the deployment once:
+Immediately before broadcasting, rerun both `cast nonce` commands from Step 3 and confirm that
+they still return the recorded nonce. Then broadcast the deployment once:
 
 ```sh
+EXPECTED_TOKEN_ADDRESS="<EXPECTED TOKEN ADDRESS>" \
 EXPECTED_CHAIN_ID=11155111 \
 FOUNDATION_SAFE_ADDRESS="0x407A99ABbd7Ada3456944200d697aF7b0cf5443e" \
 RPC_URL="https://ethereum-sepolia-rpc.publicnode.com" \
@@ -177,15 +186,22 @@ and the agreed maximum fee. Compare the final nonce and gas limit with the value
 printed. Cancel if any required field is hidden or differs. After signing with the hardware
 wallet, save the transaction hash and check the mined input hash as described in the linked runbook.
 
+After a failed or uncertain attempt, follow the [recovery procedure](DEPLOYMENT.md#6-broadcast-once)
+before retrying: inspect status and pending nonce, recompute the address, and retain every attempt.
+
 ### 5. Verify the Sepolia source and bytecode
 
 Two different addresses are used in this step:
 
 - The Foundation Safe address is encoded as the constructor argument.
-- `<DEPLOYED TOKEN CONTRACT ADDRESS>` is the new token address printed by the successful
-  deployment. It may change on every deployment.
+- For `<DEPLOYED TOKEN CONTRACT ADDRESS>`, use the address approved in Step 3 after verifying
+  that both independent receipts report it.
 
 Never put the Foundation Safe address in the deployed-token-address field.
+
+Apply the [receipt checks](DEPLOYMENT.md#7-verify-source-and-deployed-state) using this network:
+two operators, separate RPC providers, approved `from`, successful `status`, and `contractAddress`
+equal to `<EXPECTED TOKEN ADDRESS>`. Stop on any difference, even if code and state verify.
 
 Encode the Foundation Safe constructor argument:
 
@@ -781,14 +797,16 @@ setting differs.
 
 ### 3. Simulate the deployment
 
-This performs a complete rehearsal without publishing a transaction. The first two lines give the
-script the only acceptable network (`1` means Ethereum mainnet) and the approved Safe address. They
-apply only to this one command.
+Follow the [address-approval checks](DEPLOYMENT.md#5-simulate-without-broadcasting) to record the
+chain, deployer, matching latest/pending nonce and `<EXPECTED TOKEN ADDRESS>` before simulation.
+The script rejects a different chain or token address and checks the Safe, supply and locked state.
 
 ```sh
 EXPECTED_CHAIN_ID=1 \
 FOUNDATION_SAFE_ADDRESS="<FOUNDATION SAFE ADDRESS>" \
+EXPECTED_TOKEN_ADDRESS="<EXPECTED TOKEN ADDRESS>" \
 forge script script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin \
+  --sender "<HARDWARE-WALLET DEPLOYER ADDRESS>" \
   --rpc-url "<ETHEREUM MAINNET RPC URL>" \
   -vvvv
 ```
@@ -824,9 +842,11 @@ pending nonces must agree. Use that recorded value for `EXPECTED_NONCE` in the c
 The deployer should hold only enough ETH for the network fee. It receives no tokens and has no
 authority over the token after deployment.
 
-When the checks above are complete, broadcast the deployment once:
+Immediately before broadcasting, rerun both `cast nonce` commands from Step 3 and confirm that
+they still return the recorded nonce. Then broadcast the deployment once:
 
 ```sh
+EXPECTED_TOKEN_ADDRESS="<EXPECTED TOKEN ADDRESS>" \
 EXPECTED_CHAIN_ID=1 \
 FOUNDATION_SAFE_ADDRESS="<FOUNDATION SAFE ADDRESS>" \
 RPC_URL="<ETHEREUM MAINNET RPC URL>" \
@@ -863,8 +883,8 @@ bytes are intended to do:
 
 - deploy only from the clean, auditor-approved release checked in Step 1;
 - pass every build, test and Slither check and review the no-broadcast simulation;
-- have a second person verify the network, Safe, deployer, zero ETH value and reasonable maximum
-  fee before device approval; and
+- have a second person verify the network, Safe, deployer, recorded nonce, expected token address,
+  zero ETH value and reasonable maximum fee before device approval; and
 - verify the mined bytecode, published source and complete contract state before the Foundation
   recognises the deployment or distributes any tokens.
 
@@ -873,15 +893,22 @@ the checks above pass. Foundry should then display a successful transaction hash
 contract address. Stop if Foundry reports a failure. Save the deployed address and transaction hash.
 The post-deployment checks prove which code and constructor state were actually deployed.
 
+After a failed or uncertain attempt, follow the [recovery procedure](DEPLOYMENT.md#6-broadcast-once)
+before retrying: inspect status and pending nonce, recompute the address, and retain every attempt.
+
 ### 5. Verify the published source
 
 Two different addresses are used in this step:
 
 - `<FOUNDATION SAFE ADDRESS>` is encoded as the constructor argument.
-- `<DEPLOYED TOKEN CONTRACT ADDRESS>` is the new token address printed by the successful
-  deployment. It may change on every deployment.
+- For `<DEPLOYED TOKEN CONTRACT ADDRESS>`, use the address approved in Step 3 after verifying
+  that both independent receipts report it.
 
 Never put the Foundation Safe address in the deployed-token-address field.
+
+Apply the [receipt checks](DEPLOYMENT.md#7-verify-source-and-deployed-state) using this network:
+two operators, separate RPC providers, approved `from`, successful `status`, and `contractAddress`
+equal to `<EXPECTED TOKEN ADDRESS>`. Stop on any difference, even if code and state verify.
 
 First encode the Foundation Safe address:
 
@@ -970,6 +997,9 @@ The total supply and Safe balance must both be `13000000000000000000000000000` b
 `foundationSafe()` must be the approved Safe, and `transfersEnabled()` must be `false`. Do not
 distribute tokens or announce the address if any result differs. An incorrect immutable deployment
 must be abandoned and investigated.
+
+Before any distribution or announcement, record the verified token address in the deployment
+record and the Safe address book. Every later token transaction must target that address.
 
 Deployment does not enable transfers. The Foundation Safe should call `enableTransfers()` only after
 allocations and launch preparations are complete. This later action is global and irreversible.
