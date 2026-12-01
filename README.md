@@ -33,13 +33,11 @@ The production launch procedure is documented in [`DEPLOYMENT.md`](DEPLOYMENT.md
 
 ## Sepolia `TIBET` test deployment
 
-Sepolia and Ethereum mainnet must use the exact same approved release tag, contract source,
-`TIBET` symbol, compiler settings, dependencies and deployment script. Only the network-specific
-inputs change: RPC URL, expected chain ID, Foundation Safe address and deployer address.
-
-The approved immutable release tag is `audit-candidate-v10`, pointing to commit
-`16a9d2ad5356351acf1ccbf2ad35c9ece15c9679`. Use this exact tag for both the Sepolia rehearsal
-and the production deployment. Do not deploy from a branch name.
+For the Cure53 fix review, rehearse the combined fixes on Sepolia. Use the full 40-character
+commit SHA from the passing combined CI run linked in [PR #24](https://github.com/AlexJupiter/new-tibet-coin/pull/24).
+The original audit tag `audit-candidate-v10` predates the deployment helper. Mainnet requires a
+final tag approved after fix review. If it points to a different commit, rehearse that commit on
+Sepolia before using it on mainnet.
 
 Text inside `<ANGLE BRACKETS>` is a placeholder. Replace the entire placeholder with the real
 value, while keeping quotation marks where shown. Run each command separately and stop if its
@@ -47,11 +45,13 @@ result differs from the stated expectation.
 
 ### 1. Check out and test the correct code
 
-Clone the same approved release tag that will be used for production:
+Check out the exact candidate recorded for this rehearsal:
 
 ```sh
-git clone --branch audit-candidate-v10 --recurse-submodules https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin-sepolia
+git clone --no-checkout https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin-sepolia
 cd new-tibet-coin-sepolia
+git checkout --detach "<RECORDED FULL SEPOLIA COMMIT SHA>"
+git submodule update --init --recursive
 ```
 
 Confirm that the checkout is clean and record its exact commit:
@@ -62,8 +62,8 @@ git rev-parse HEAD
 git submodule status --recursive
 ```
 
-`git status --short` must display nothing. Save the commit printed by `git rev-parse HEAD` with
-the test-deployment record. The submodule command must list initialized dependencies and no line
+`git status --short` must display nothing. Stop unless `git rev-parse HEAD` matches the full
+commit SHA in the rehearsal record. The submodule command must list initialized dependencies and no line
 may begin with `-`, `+` or `U`.
 
 Confirm that both the contract and test expect the shared release symbol:
@@ -76,7 +76,7 @@ The output must contain exactly two relevant results: the constructor symbol in
 `src/NewTibetCoin.sol` and the matching assertion in `test/NewTibetCoin.t.sol`. Stop if either
 value is not exactly `TIBET`.
 
-Run all build and security checks:
+Install `jq` and Slither `0.11.6` if needed. Run these checks from the clean checkout:
 
 ```sh
 foundryup --install v1.8.4
@@ -84,12 +84,13 @@ forge --version
 forge fmt --check
 forge build --sizes
 forge test -vvv
+bash test/deploy-preflight.sh
 slither . --config-file slither.config.json
 ```
 
-`forge test -vvv` must finish with 16 passing unit/fuzz tests and four passing invariant tests,
-with no failures or skipped tests. Slither must finish with `0 result(s) found`. Stop for any
-compiler error, failed test or Slither finding.
+Foundry v1.8.4 reports 17 passing tests: 16 unit/fuzz tests and one group containing all four
+token invariants. Each invariant must pass. The Anvil preflight test must pass without sending a
+transaction, and Slither must report `0 result(s) found`. Stop on any failure or skipped test.
 
 ### 2. Confirm Sepolia and the test Foundation Safe
 
@@ -171,12 +172,10 @@ Forge retains the original 800% multiplier and broadcasts through MetaMask. Foll
 apply to Sepolia too. `jq` and Foundry v1.8.4 are required; `scripts/deploy.sh --check-only`
 performs the preflight without opening a wallet or sending a transaction.
 
-Expect a far larger estimate on Sepolia than the local Cancun simulation suggests, because its
-state-creation costs are higher: the successful rehearsal used 13,190,149 gas, against which Forge's retained limit must still provide at least 15% headroom.
-
-Foundry should open its browser signer. Connect MetaMask, verify Sepolia, the deployer, zero ETH
-value and the fee, then approve with the hardware wallet. Save the transaction hash and deployed
-contract address.
+At the MetaMask prompt, two operators must confirm Sepolia, the approved deployer, zero ETH value
+and the agreed maximum fee. Compare the final nonce and gas limit with the values the helper just
+printed. Cancel if any required field is hidden or differs. After signing with the hardware
+wallet, save the transaction hash and check the mined input hash as described in the linked runbook.
 
 ### 5. Verify the Sepolia source and bytecode
 
@@ -598,18 +597,18 @@ only for independent read-only checks; do not use it to broadcast the production
 ### 1. Check out the approved release
 
 ```sh
-git clone --branch audit-candidate-v10 --recurse-submodules \
-  https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin-release
-
+git clone --no-checkout https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin-release
 cd new-tibet-coin-release
+git checkout --detach "refs/tags/<FINAL AUDITOR-APPROVED TAG>"
+git submodule update --init --recursive
 
 git status --short
 git rev-parse HEAD
 git submodule status --recursive
 ```
 
-`git status --short` must display nothing. Record the commit displayed by `git rev-parse HEAD` and
-compare it with the commit shown for the approved GitHub tag.
+`git status --short` must display nothing. Stop unless `git rev-parse HEAD` matches both the
+Foundation's approved release record and the commit rehearsed on Sepolia.
 
 The five lines from `git submodule status --recursive` must contain these exact commit and folder
 pairs:
@@ -651,8 +650,8 @@ Only continue when every value matches. Then run each build and security check s
 forge --version
 ```
 
-This proves that the deployment uses the Foundry version fixed in the audit configuration. The
-first output line must be:
+Install the deployment toolchain with `foundryup --install v1.8.4` if needed. The first
+output line must be:
 
 ```text
 forge Version: 1.8.4
@@ -697,16 +696,15 @@ the contract. Stop for any compiler error or any other warning referring to `src
 forge test -vvv
 ```
 
-This runs the unit, permit, voting, burn, fuzz and stateful invariant tests. The final summary must
-show exactly:
+With Foundry v1.8.4, expect 17 passed, zero failed and zero skipped. Check that all four
+invariants pass in the grouped result (256 runs, 16,384 calls) and each fuzz test completes 1,000
+runs. Run the deployment helper regression test on Anvil as well:
 
-```text
-NewTibetCoinInvariantTest | 4 | 0 | 0
-NewTibetCoinTest          | 16 | 0 | 0
+```sh
+bash test/deploy-preflight.sh
 ```
 
-The columns mean passed, failed and skipped. The detailed output must also show 1,000 runs for each
-fuzz test and 256 runs with 16,384 calls for each invariant. Stop if any test fails or is skipped.
+Stop if either command fails.
 
 #### Run Slither security analysis
 
@@ -717,7 +715,7 @@ slither . --config-file slither.config.json
 This scans the contracts for common Solidity vulnerabilities and unsafe patterns. The final line
 must end with `0 result(s) found`. Stop and investigate if Slither reports any result or error.
 
-Save the output from all five checks with the deployment record. Passing these automated checks is
+Save the output from these checks with the deployment record. Passing these automated checks is
 required, but it does not replace the independent external audit.
 
 Every later command must be run from inside the `new-tibet-coin-release` folder.
@@ -853,10 +851,9 @@ The important options mean:
 | `EXPECTED_NONCE` | The deployer's recorded nonce. The script stops unless the latest and pending nonces both equal it, and requests the transaction with that nonce. |
 | Forge options | The helper retains `--gas-estimate-multiplier 800 --broadcast --slow -vvvv`; its preflight must pass first. |
 
-Foundry should open a local browser page. Connect MetaMask, confirm that its selected account is the
-recorded deployer and approve the request in MetaMask. MetaMask should describe the request as a
-contract deployment with zero ETH value. Check the selected network, deployer, ETH value and
-maximum fee before continuing.
+At the MetaMask prompt, two operators must confirm Ethereum mainnet, the approved deployer,
+contract creation with zero ETH value and the agreed maximum fee. Compare the final nonce and
+gas limit with the values the helper just printed. Cancel if any required field is hidden or differs.
 
 The hardware-wallet screen may then display many pages of raw contract-creation bytecode. That
 bytecode is not realistically human-verifiable on the small device screen. Do not treat scrolling
@@ -1016,12 +1013,12 @@ Superseded immutable test contracts:
 - Optimizer: enabled, 200 runs
 - Via IR: disabled
 - Metadata bytecode hash: IPFS
-- Foundry: `v1.5.1`
+- Foundry: `v1.8.4`
 - Slither: `0.11.6`
 
+From the pinned checkout used for the Sepolia rehearsal or approved mainnet release:
+
 ```sh
-git clone --recurse-submodules https://github.com/AlexJupiter/new-tibet-coin.git
-cd new-tibet-coin
 forge fmt --check
 forge build --sizes
 forge test -vvv
@@ -1034,8 +1031,9 @@ coverage for `src/NewTibetCoin.sol`.
 
 ## Security warning
 
-Never commit private keys, keystores, RPC credentials or API keys. This code has automated tests
-but has not received an external security audit.
+Never commit private keys, keystores, RPC credentials or API keys. Cure53 audited the original
+candidate. Mainnet deployment requires Cure53's review of the fixes and Foundation approval of
+the final release.
 
 ## License
 
