@@ -136,18 +136,29 @@ Run the same commands one at a time. At **Tag**, paste the Foundation-approved r
 <details>
 <summary>Download and check the tagged commit · one command at a time</summary>
 
+In Bash, run the command on the first line of each step. If a command fails, stop and resolve the error before continuing.
+
 <ul>
-<li><p><code>set -euo pipefail</code> — <code>-e</code> exits this Bash session if a command such as <code>git clone</code> fails without an error handler. <code>-u</code> flags a variable you try to use before setting it. <code>-o pipefail</code> makes a pipeline report failure if any command in it fails.</p></li>
-<li><p><code>git clone --no-checkout https://<wbr>github.com/<wbr>AlexJupiter/<wbr>new-tibet-<wbr>coin.git new-tibet-coin</code> — Downloads the repository into a folder named <code>new-tibet-coin</code>. The working files appear after you choose a tag.</p></li>
-<li><p><code>cd new-tibet-coin</code> — Moves Terminal into the downloaded repository. Run the remaining checkout commands there.</p></li>
-<li><p><code>read -r -p 'Tag: ' tag</code> — Waits for the tag from your network’s column. Paste it and press Return.</p></li>
-<li><p><code>git checkout --detach "refs/tags/<wbr>$tag^{tag}"</code> — Opens the commit behind that annotated tag. Detached HEAD is expected when checking out a tag.</p></li>
-<li><p><code>read -r -p 'Commit SHA: ' approved_sha</code> — Waits for the full, approved 40-character commit SHA. Paste it and press Return.</p></li>
-<li><p><code>git rev-parse HEAD</code> — Prints the full SHA of the code you checked out.</p></li>
-<li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; exit 1; }</code> — Compares that SHA with your approved value. Continue when you see <code>Commit verified</code>. A mismatch exits this Bash session.</p></li>
-<li><p><code>git submodule update --init --recursive</code> — Downloads the dependency revisions recorded by the commit, including nested dependencies.</p></li>
-<li><p><code>git status --short</code> — Lists local changes. A clean checkout prints nothing.</p></li>
-<li><p><code>git submodule status --recursive</code> — Lists the dependency SHAs. Compare all five with the list below.</p></li>
+<li><p><code>git clone --no-checkout https://<wbr>github.com/<wbr>AlexJupiter/<wbr>new-tibet-<wbr>coin.git new-tibet-coin</code></p>
+<p>Downloads the repository into a folder named <code>new-tibet-coin</code>. The working files appear after you choose a tag.</p></li>
+<li><p><code>cd new-tibet-coin</code></p>
+<p>Moves Terminal into the downloaded repository. Run the remaining checkout commands there.</p></li>
+<li><p><code>read -r -p 'Tag: ' tag</code></p>
+<p>Waits for the tag from your network’s column. Paste it and press Return.</p></li>
+<li><p><code>git checkout --detach "refs/tags/<wbr>$tag^{tag}"</code></p>
+<p>Opens the commit behind that annotated tag. Detached HEAD is expected when checking out a tag.</p></li>
+<li><p><code>read -r -p 'Commit SHA: ' approved_sha</code></p>
+<p>Waits for the full, approved 40-character commit SHA. Paste it and press Return.</p></li>
+<li><p><code>git rev-parse HEAD</code></p>
+<p>Prints the full SHA of the code you checked out.</p></li>
+<li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; exit 1; }</code></p>
+<p>Compares that SHA with your approved value. Continue when you see <code>Commit verified</code>. A mismatch exits this Bash session.</p></li>
+<li><p><code>git submodule update --init --recursive</code></p>
+<p>Downloads the dependency revisions recorded by the commit, including nested dependencies.</p></li>
+<li><p><code>git status --short</code></p>
+<p>Lists local changes. A clean checkout prints nothing.</p></li>
+<li><p><code>git submodule status --recursive</code></p>
+<p>Lists the dependency SHAs. Compare all five with the list below.</p></li>
 </ul>
 
 </details>
