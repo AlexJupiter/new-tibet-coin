@@ -118,7 +118,7 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 **1a. Download the version to rehearse**
 
-Run the commands below one at a time. At **Tag**, paste <code>audit-<wbr>candidate-<wbr>v12</code>. At **Commit SHA**, paste the full 40-character SHA from the [tagged commit](https://github.com/AlexJupiter/new-tibet-coin/commit/audit-candidate-v12). Check that [CI for this tag](https://github.com/AlexJupiter/new-tibet-coin/actions?query=branch%3Aaudit-candidate-v12) passed for that commit, then record the tag and SHA.
+Run the commands below one at a time. At **Tag**, paste <code>audit-<wbr>candidate-<wbr>v13</code>. At **Commit SHA**, paste the full 40-character SHA from the [tagged commit](https://github.com/AlexJupiter/new-tibet-coin/commit/audit-candidate-v13). Check that [CI for this tag](https://github.com/AlexJupiter/new-tibet-coin/actions?query=branch%3Aaudit-candidate-v13) passed for that commit, then record the tag and SHA.
 
 </td>
 <td width="50%" valign="top">
@@ -1180,7 +1180,7 @@ coverage for `src/NewTibetCoin.sol`.
 
 Never commit private keys, keystores, RPC credentials or API keys. Cure53 audited
 [`audit-candidate-v10`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v10).
-[`audit-candidate-v12`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v12) is the candidate for Cure53’s fix review and the Sepolia rehearsal. [See the changes since the audited v10](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v10...audit-candidate-v12). [Only the README changed since v11](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v11...audit-candidate-v12).
+[`audit-candidate-v13`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v13) is the candidate for Cure53’s fix review and the Sepolia rehearsal. [See the changes since the audited v10](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v10...audit-candidate-v13). [Only the README changed since v12](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v12...audit-candidate-v13).
 Mainnet deployment requires Cure53’s review of the fixes and Foundation approval of the final release.
 
 ## License
