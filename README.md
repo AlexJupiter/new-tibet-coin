@@ -553,6 +553,7 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 <li><p><code>scripts/<wbr>deploy.sh</code></p>
 <p><strong>Run once.</strong> The helper repeats its preflight and opens the hardware-wallet signing flow. Record the fresh estimate, minimum gas limit, proposed Forge limit, approved nonce and creation-input hash. Forge constructs the final request using <code>--browser --broadcast --slow</code>.</p>
 <p>Before approving, both operators check the selected network (Sepolia or Ethereum mainnet), approved sender, contract creation with zero ETH value and an acceptable maximum fee. <strong>Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.</strong> Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.</p>
+<p>After approval, wait for the deployment receipt. Look for <code>✅ [Success] Hash: 0x…</code> in Terminal. Copy the full value after <code>Hash:</code> (66 characters including <code>0x</code>) into the deployment record for step 5. The receipt also shows <code>Contract: NewTibetCoin</code> and <code>Contract Address:</code>.</p>
 <p>Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.</p>
 </li>
 </ul>
@@ -585,7 +586,8 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 
 <ul>
 <li><p><code>TX_HASH=<wbr>"&lt;DEPLOYMENT TRANSACTION HASH&gt;"</code></p>
-<p>Replace the placeholder with the deployment transaction hash saved in step 4b.</p></li>
+<p>In Terminal, press <strong>⌘F</strong> and search for <code>[Success] Hash:</code> in the output from <code>scripts/<wbr>deploy.sh</code> in step 4b. Copy the full <code>0x</code> value after <code>Hash:</code>, replace the text inside the quotes with it, then press Return. It must contain 66 characters including <code>0x</code>.</p>
+<p>The earlier <code>Creation input hash:</code> identifies the deployment data. Use the <code>Hash:</code> value from the successful deployment receipt for this step. If the receipt has not appeared, check the transaction status from step 4b before continuing.</p></li>
 <li><p><code>printf "Verification RPC URL: " &amp;&amp; read -rs CHECK_RPC_URL</code></p>
 <p>Enter this operator’s independent verification RPC URL at the hidden prompt.</p></li>
 <li><p><code>printf '\n'</code></p>
