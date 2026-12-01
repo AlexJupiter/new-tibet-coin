@@ -612,7 +612,7 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 <p>In Terminal, press <strong>⌘F</strong> and search for <code>[Success] Hash:</code> in the output from <code>scripts/<wbr>deploy.sh</code> in step 4b. Copy the full <code>0x</code> value after <code>Hash:</code>, replace the text inside the quotes with it, then press Return. It must contain 66 characters including <code>0x</code>.</p>
 <p>The earlier <code>Creation input hash:</code> identifies the deployment data. Use the <code>Hash:</code> value from the successful deployment receipt for this step. If the receipt has not appeared, check the transaction status from step 4b before continuing.</p></li>
 <li><p><code>printf "Verification RPC URL: " &amp;&amp; read -rs CHECK_RPC_URL</code></p>
-<p>Enter this operator’s independent verification RPC URL at the hidden prompt.</p></li>
+<p>For Sepolia, a public verification endpoint is <code>https://<wbr>sepolia.gateway.<wbr>tenderly.co</code>. Paste it at the hidden prompt and press Return. The other operator must use a different RPC provider. For mainnet, enter the operator’s independent mainnet RPC URL.</p></li>
 <li><p><code>printf '\n'</code></p>
 <p>Starts a new line after the hidden prompt.</p></li>
 <li><p><code>cast chain-id --rpc-url "$CHECK_RPC_<wbr>URL"</code></p>
@@ -773,6 +773,7 @@ Use the values in your deployment note. The **Contract Address** from the receip
 <p>Reads the immutable receiving Safe. It must match the address both operators verified.</p></li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'balance<wbr>Of(address)(<wbr>uint256)'   "$FOUNDATION_<wbr>SAFE_ADDRESS" --rpc-url "$RPC_URL"</code></p>
 <p>The Safe balance must equal the full supply, <code>13000000<wbr>00000000<wbr>00000000<wbr>00000</code> base units. Stop if it differs.</p>
+<p>In Safe, open <strong>Assets → Tokens</strong> on the selected network to look for the token. Its dollar valuation comes from external price feeds and can show zero for a new Sepolia token. Record the token balance returned by this contract call. See <a href="https://help.safe.global/articles/6230138832-managing-assets">Safe’s asset-display guide</a>.</p>
 </li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'transfers<wbr>Enabled()(bo<wbr>ol)' --rpc-url "$RPC_URL"</code></p>
 <p>Expect <code>false</code>. Both operators confirm the result. Stop and investigate any difference before distribution or announcement.</p>
