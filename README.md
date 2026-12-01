@@ -598,10 +598,11 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 <li><p><code>cast receipt "$TX_HASH" --rpc-url "$CHECK_RPC_<wbr>URL"</code></p>
 <p>Expect status <code>1</code>, the approved sender, and <code>contract<wbr>Address</code> equal to the preapproved token address. Both operators record the result. Stop if a field is missing or differs.</p>
 </li>
-<li><p><code>MINED_TX=<wbr>"$(cast tx "$TX_HASH" --json   --rpc-url "$CHECK_RPC_<wbr>URL")"</code></p>
-<p>Loads the mined transaction from this provider for comparison with the signing record.</p></li>
+<li><p><code>MINED_TX=<wbr>"$(cast tx "$TX_HASH" --json --rpc-url "$CHECK_RPC_<wbr>URL" | jq -ce '(.data // .) | select(.input != null)')"</code></p>
+<p>Loads the transaction and extracts its fields from Cast’s JSON response. A successful capture prints nothing. Stop if the command fails.</p></li>
 <li><p><code>jq '{chainId, from, to, nonce, value, gas}'   &lt;&lt;&lt; "$MINED_TX"</code></p>
-<p>Compare every field with the signing record from step 4b. Expect the selected chain, approved sender, <code>null</code> for <code>to</code>, approved nonce, zero value and the gas limit that was signed. The gas limit is the <code>gas</code> field. Use <code>cast to-dec</code> to compare hexadecimal quantities. Stop on any missing or mismatched field.</p>
+<p>Expect six fields with the selected chain, approved sender, approved nonce, zero value and the gas limit that was signed. For Sepolia, <code>chainId</code> is <code>0xaa36a7</code> (11155111). For mainnet, it is <code>0x1</code>. Contract creation has <code>"to": null</code>, and zero ETH value appears as <code>"value": "0x0"</code>.</p>
+<p>Compare the nonce and <code>gas</code> with the signing record from step 4b. Use <code>cast to-dec</code> to compare hexadecimal quantities. Stop if every field is <code>null</code>, a required field is missing, or a value differs from the signing record.</p>
 </li>
 <li><p><code>MINED_INPUT=<wbr>"$(jq -er '.input' &lt;&lt;&lt; "$MINED_TX")"</code></p>
 <p>Extracts the creation input from the mined transaction.</p></li>
