@@ -30,11 +30,17 @@ values with the Foundation's records. Identify RPC providers by name and omit cr
 | Before signing | Verified Safe address, owner list, threshold and settings. Approved chain, deployer, matching latest and pending nonce, precomputed token address, signed-off simulation and agreed maximum fee |
 | At the signing prompt | Active network fork or RPC method unavailable, provider, fresh network gas estimate, minimum and proposed gas limits, creation-input hash, and both operators' confirmation of the displayed chain, sender, zero value, nonce, gas limit and fee |
 | For every submission | Transaction hash if available, outcome, and resolution of every failed, pending, uncertain or superseded attempt, including the newly approved nonce and address for any retry |
-| After mining | Each operator's name, independent RPC provider, chain, successful receipt, sender, contract address and comparison of the mined transaction fields and input hash against the preflight |
+| After mining | Each operator's name, independent RPC provider and complete `Deployment verification passed.` summary from README step 5, comparing the successful receipt and mined fields/input hash with the approved pre-signing values |
 | Before recognising the deployment | Etherscan and Sourcify verification links, creation/runtime bytecode results, token metadata, immutable Safe, supply and Safe balance, locked transfer state, and the token address entered in the Safe address book |
 
 Complete the record before distribution or announcement. If an immutable value differs, abandon
 that deployment and resolve the discrepancy before a replacement.
+
+The verifier prompts for values from the deployment note and needs no variables from the signing
+session. Retain the original pre-signing record alongside both operators' verification summaries.
+Add every attempted deployment, including failures, to [the attempt history](REHEARSAL_HISTORY.md).
+An on-chain reconstruction can recover transaction facts but cannot establish a missing approval
+or identify the operator's checked-out commit.
 
 ## Distribution and irreversible release
 

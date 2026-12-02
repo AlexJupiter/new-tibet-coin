@@ -132,3 +132,50 @@ inputs and the resulting deployment addresses for both networks.
 
 Any future contract that holds, sells, vests, stakes, bridges or wraps this token requires its own
 security review; this audit scope does not extend automatically to those systems.
+
+## Remediation follow-up for audit-candidate-v18
+
+The sections above preserve the original audit submission. Cure53's 4 November 2026 report
+identifies commit `85f1f5a56c5907a76e54cfb810743439e0f3bb82` as the reviewed revision. For the
+fix review, record the full commit behind `audit-candidate-v18` and review the
+[complete remediation diff](https://github.com/AlexJupiter/new-tibet-coin/compare/85f1f5a56c5907a76e54cfb810743439e0f3bb82...audit-candidate-v18).
+The candidate is awaiting both the final-build rehearsal and Cure53's follow-up. It does not
+establish production approval.
+
+### Current build and review surface
+
+| Component | Current pin or scope |
+| --- | --- |
+| Forge, Cast and Anvil | Foundry `v1.8.4` |
+| Slither | `0.11.6`, Python `3.12` in CI |
+| Solidity | `0.8.37+commit.f401782d` |
+| Compiler settings and dependency pins | Unchanged from the report's reviewed commit |
+| Token source and Solidity unit/invariant tests | Unchanged from the report's reviewed commit |
+| Deployment identity guard | `script/DeployNewTibetCoin.s.sol` |
+| Fresh gas estimate and nonce checks | `scripts/deploy.sh`, `test/deploy-preflight.sh` |
+| Mined receipt and transaction comparisons | `scripts/verify-deployment.sh`, `test/verify-deployment.sh` |
+| Operator procedure and evidence | `README.md`, `DEPLOYMENT.md`, `REHEARSAL_HISTORY.md`, `.env.example`, CI |
+
+### Questions for the focused follow-up
+
+- **NTF-01-001** — Review the exact creation input estimated on the target RPC before each
+  broadcast, the minimum 15% headroom, and the final gas limit actually approved by the wallet.
+  The helper retains the 800% Forge multiplier and a conservative project ceiling of
+  16,777,216 total gas. It does not implement fork-specific protocol limits. Review this policy
+  against the recorded active fork and the target provider's estimate, including forks whose
+  state-gas rules permit a higher total transaction limit.
+- **NTF-01-002** — Review the approved chain/deployer/nonce/address binding, latest and pending
+  nonce checks, idle-deployer rule, retry procedure and post-mining comparisons. Each operator
+  supplies independently approved pre-signing values and uses a separate RPC provider. The
+  verifier requires a successful receipt and matching sender, address, chain, nonce, zero ETH
+  value, gas limit and creation-input hash. Later verification uses the approved token address.
+- **Final signing path** — Review Foundry `v1.8.4` with `--browser --broadcast --slow`, MetaMask
+  and the approved hardware wallet, including wallet changes to gas, nonce, fees or creation
+  input. Foundry describes browser-wallet signing as early development in its
+  [browser-wallet guide](https://www.getfoundry.sh/guides/browser-wallet). CI exercises the
+  preflight without broadcasting and the read-only verifier. It does not exercise the final
+  wallet request or hardware approval. Cover those in the final-candidate Sepolia rehearsal.
+- **Evidence and closure** — Reconcile the historical attempts with the operator records, then
+  attach the final candidate's full SHA, passing CI, complete Sepolia run and both independent
+  verification summaries. Record Cure53's disposition of the findings and revised procedure
+  before Foundation mainnet approval. Send subsequent changes as a separate diff.

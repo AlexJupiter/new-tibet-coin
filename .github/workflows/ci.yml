@@ -33,6 +33,9 @@ jobs:
       - name: Check the deployment preflight on Anvil
         run: bash test/deploy-preflight.sh
 
+      - name: Check mined deployment verification
+        run: bash test/verify-deployment.sh
+
       - name: Measure production contract coverage
         run: forge coverage --report summary --no-match-coverage "(script|test)/"
 
