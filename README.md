@@ -18,6 +18,18 @@ Minimal fixed-supply ERC-20 with a [New Tibet Foundation](https://newtibet.com/)
 The project-specific implementation is [`src/NewTibetCoin.sol`](src/NewTibetCoin.sol).
 OpenZeppelin Contracts v5.6.0 supplies the standard token behavior.
 
+## Audit status
+
+[Final Cure53 report (PDF)](audits/NTF-01-report.v2.pdf), updated **2 December 2026**.
+Cure53 confirmed both Low-severity findings addressed in
+[`audit-candidate-v19`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v19),
+commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34a046ec795c1fe87d454d816c23b3527d9).
+
+| Finding | Fix-verification status |
+| --- | --- |
+| NTF-01-001 · Target-network deployment gas checks | Addressed, confirmed by Cure53 |
+| NTF-01-002 · Approved deployment-address binding | Addressed, confirmed by Cure53 |
+
 ## Transfer restriction
 
 - Before release, the Foundation Safe can distribute tokens but no other holder can transfer or
@@ -1189,9 +1201,9 @@ pre-signing approval records remain to be reconciled.
 The receipt succeeded, and RPC checks confirmed the approved Safe, full initial supply and
 locked transfers. [Sourcify reports exact creation and runtime matches](https://sourcify.dev/server/v2/contract/11155111/0x8C73470F00dBD32E86560BEbA10b385C955D1ee5).
 The separate token exercises in steps 7–11 are not included in this completed run.
-Send Cure53 the token address and deployment transaction above, tag/SHA, and the completed
-deployment note containing pre-signing gas figures, both operators’ independent receipt checks,
-and source/bytecode verification results.
+Retain the token address, deployment transaction, tag/SHA and completed deployment note with
+pre-signing gas figures, both operators’ independent receipt checks and source/bytecode results
+alongside the [final Cure53 report](audits/NTF-01-report.v2.pdf).
 
 ## Previous Sepolia test deployment
 
@@ -1241,10 +1253,10 @@ coverage for `src/NewTibetCoin.sol`.
 
 ## Security warning
 
-Never commit private keys, keystores, RPC credentials or API keys. Cure53 audited
-[`audit-candidate-v10`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v10).
-[`audit-candidate-v19`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v19) is the candidate for Cure53’s fix review and the Sepolia rehearsal. [See the changes since the audited v10](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v10...audit-candidate-v19). [Changes since v17](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v17...audit-candidate-v19) are limited to documentation and the RPC URL example.
-Mainnet deployment requires Cure53’s review of the fixes and Foundation approval of the final release.
+Never commit private keys, keystores, RPC credentials or API keys. Cure53’s fix review is complete
+for the [reviewed v19 commit](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34a046ec795c1fe87d454d816c23b3527d9),
+as recorded in the [final report](audits/NTF-01-report.v2.pdf).
+Mainnet deployment requires Foundation approval of the final release.
 
 ## License
 
