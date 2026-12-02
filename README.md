@@ -112,7 +112,12 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 **1a. Download the version to rehearse**
 
-Run the commands below one at a time. At **Tag**, paste <code>audit-<wbr>candidate-<wbr>v19</code>. At **Commit SHA**, paste the full 40-character SHA from the [tagged commit](https://github.com/AlexJupiter/new-tibet-coin/commit/audit-candidate-v19). Check that [CI for this tag](https://github.com/AlexJupiter/new-tibet-coin/actions?query=branch%3Aaudit-candidate-v19) passed for that commit, then record the tag and SHA.
+Run the commands below one at a time. Paste these exact values when Terminal asks.
+
+- **Tag:** <code>audit-<wbr>candidate-<wbr>v19</code>
+- **Commit SHA:** <code>50c2b34a<wbr>046ec795<wbr>c1fe87d4<wbr>54d816c2<wbr>3b3527d9</code>
+
+This is the SHA of the tagged rehearsal version. Main’s merge commit has a different SHA. [Passing CI for this exact commit](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/46852332261). Save the tag and full SHA to Notes.
 
 </td>
 <td width="50%" valign="top">
@@ -141,12 +146,12 @@ Run the command on the first line of each step. If a command fails, stop and res
 <li><p><code>git checkout --detach "refs/tags/<wbr>$tag^{tag}"</code></p>
 <p>Opens the commit behind that annotated tag. Detached HEAD is expected when checking out a tag.</p></li>
 <li><p><code>printf 'Commit SHA: ' &amp;&amp; read -r approved_sha</code></p>
-<p>Waits for the full, approved 40-character commit SHA. Paste it and press Return.</p></li>
+<p>Copy the <strong>Commit SHA</strong> from your network’s column above, paste it at the prompt and press Return.</p></li>
 <li><p><code>git rev-parse HEAD</code></p>
 <p>The full SHA must match the approved record. For mainnet, it must also match the successful Sepolia rehearsal. Rehearse a different SHA before deploying it. <strong>Save to Notes</strong> the release tag and this full commit SHA.</p>
 </li>
 <li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; false; }</code></p>
-<p>Continue when you see <code>Commit verified</code>. If it prints <code>Commit SHA mismatch</code>, check the tag and approved SHA, then rerun the checkout and this check before continuing.</p></li>
+<p>Continue when you see <code>Commit verified</code>. If it prints <code>Commit SHA mismatch</code>, enter the <strong>Tag</strong> and <strong>Commit SHA</strong> from your network’s column again, then repeat the checkout and this check.</p></li>
 <li><p><code>git submodule update --init --recursive</code></p>
 <p>Downloads the dependency revisions recorded by the commit, including nested dependencies.</p></li>
 <li><p><code>git status --short</code></p>
