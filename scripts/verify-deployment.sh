@@ -58,7 +58,7 @@ computed="$(cast compute-address "$deployer" --nonce "$nonce" | awk '{print $NF}
     stop 'could not compute the approved deployment address'
 same "$computed" "$token" 'approved token address does not match the approved deployer and nonce'
 
-receipt="$(cast receipt "$tx_hash" --json "${rpc[@]}" | unwrap)" || stop 'could not read the mined receipt'
+receipt="$(cast receipt "$tx_hash" --async --json "${rpc[@]}" | unwrap)" || stop 'could not read the mined receipt'
 tx="$(cast tx "$tx_hash" --json "${rpc[@]}" | unwrap)" || stop 'could not read the mined transaction'
 same "$(field "$receipt" transactionHash)" "$tx_hash" 'receipt transaction hash differs'
 same "$(field "$tx" hash)" "$tx_hash" 'transaction hash differs'
