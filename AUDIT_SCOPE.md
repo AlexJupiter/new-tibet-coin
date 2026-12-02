@@ -132,3 +132,17 @@ inputs and the resulting deployment addresses for both networks.
 
 Any future contract that holds, sells, vests, stakes, bridges or wraps this token requires its own
 security review; this audit scope does not extend automatically to those systems.
+
+## Remediation follow-up
+
+Cure53's 4 November 2026 report identifies reviewed commit
+`85f1f5a56c5907a76e54cfb810743439e0f3bb82`. Submit the full SHA behind `audit-candidate-v19`
+and [the remediation diff](https://github.com/AlexJupiter/new-tibet-coin/compare/85f1f5a56c5907a76e54cfb810743439e0f3bb82...audit-candidate-v19)
+for the focused fix review. The original submission above remains historical.
+
+Token source, compiler settings, dependency pins and Solidity tests are unchanged. The current
+Foundry pin is **v1.8.4** and Slither is **0.11.6**. Review the gas/nonce/address fixes and the
+`--browser --broadcast --slow` hardware-wallet path in the existing deployment helper and README.
+The 16,777,216 total-gas ceiling is a conservative project policy. CI covers the preflight, while
+the final wallet approval requires a Sepolia rehearsal of this exact candidate. Record that
+rehearsal and Cure53's follow-up before Foundation mainnet approval.

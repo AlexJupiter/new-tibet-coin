@@ -112,7 +112,7 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 **1a. Download the version to rehearse**
 
-Run the commands below one at a time. At **Tag**, paste <code>audit-<wbr>candidate-<wbr>v17</code>. At **Commit SHA**, paste the full 40-character SHA from the [tagged commit](https://github.com/AlexJupiter/new-tibet-coin/commit/audit-candidate-v17). Check that [CI for this tag](https://github.com/AlexJupiter/new-tibet-coin/actions?query=branch%3Aaudit-candidate-v17) passed for that commit, then record the tag and SHA.
+Run the commands below one at a time. At **Tag**, paste <code>audit-<wbr>candidate-<wbr>v19</code>. At **Commit SHA**, paste the full 40-character SHA from the [tagged commit](https://github.com/AlexJupiter/new-tibet-coin/commit/audit-candidate-v19). Check that [CI for this tag](https://github.com/AlexJupiter/new-tibet-coin/actions?query=branch%3Aaudit-candidate-v19) passed for that commit, then record the tag and SHA.
 
 </td>
 <td width="50%" valign="top">
@@ -512,7 +512,8 @@ Connect the approved Trezor or Ledger account through MetaMask and select **Ethe
 <p>Record the active fork if the RPC supports this method. If the method is unavailable, record that result.</p></li>
 <li><p><code>scripts/<wbr>deploy.sh --check-only</code></p>
 <p>Prints the network gas estimate, minimum gas limit, Forge gas limit to sign, approved nonce and creation-input hash. Record these values.</p>
-<p>The helper estimates the exact creation input on the target RPC. It retains Forge’s 800% local multiplier, requires at least 15% above the network estimate (rounded up) and caps the gas limit at 16,777,216. Continue only if the preflight finishes without an error.</p>
+<p>The helper estimates the exact creation input on the target RPC. It retains Forge’s 800% local multiplier, requires at least 15% above the network estimate (rounded up) and stops above a conservative project ceiling of 16,777,216 total gas. This ceiling can be stricter than the active fork’s protocol limit. Continue only if the preflight finishes without an error.</p>
+<p>For this build and the Safe in step 2b, expect <code>Creation input hash: 0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code> on both networks. Stop on a mismatch. Save the fresh pre-signing output from step 4b.</p>
 </li>
 </ul>
 
@@ -576,7 +577,7 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 <li><p><code>scripts/<wbr>deploy.sh</code></p>
 <p><strong>Run once.</strong> The helper repeats its preflight and opens the hardware-wallet signing flow. <strong>Before approving, save to Notes</strong> the five complete output lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. These contain the estimate, minimum and proposed gas limits, approved nonce and creation-input hash. Forge constructs the final request using <code>--browser --broadcast --slow</code>.</p>
 <p>Before approving, both operators check the selected network (Sepolia or Ethereum mainnet), approved sender, contract creation with zero ETH value and an acceptable maximum fee. <strong>Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.</strong> Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.</p>
-<p>After approval, wait for the deployment receipt. <strong>Save to Notes</strong> the complete <code>✅ [Success] Hash:</code> and <code>Contract Address:</code> lines. The transaction hash has 66 characters including <code>0x</code>. The token contract address has 42 characters including <code>0x</code>. Step 5 uses the hash, and step 6 uses the contract address.</p>
+<p>After approval, wait for the deployment receipt. <strong>Save to Notes</strong> the complete <code>✅ [Success] Hash:</code> and <code>Contract Address:</code> lines. The transaction hash has 66 characters including <code>0x</code>. The token contract address has 42 characters including <code>0x</code>. Step 5 uses the transaction hash. Step 6 uses the approved token address, which must match the receipt.</p>
 <p>Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.</p>
 </li>
 </ul>
@@ -680,8 +681,10 @@ Use the values in your deployment note. The **Contract Address** from the receip
 <summary>Run on either network</summary>
 
 <ul>
-<li><p><code>TOKEN_ADDRESS="&lt;CONTRACT ADDRESS FROM NOTES&gt;"</code></p>
-<p>Paste the <code>Contract Address:</code> value from the saved deployment receipt. It must match your approved token address. This is the 42-character address starting with <code>0x</code>.</p></li>
+<li><p><code>EXPECTED_<wbr>TOKEN_ADDRESS="&lt;APPROVED TOKEN ADDRESS FROM NOTES&gt;"</code></p>
+<p>Paste the 42-character <strong>Approved token address</strong> computed in step 3a. Step 5 must have confirmed the receipt matches it.</p></li>
+<li><p><code>TOKEN_ADDRESS="${EXPECTED_<wbr>TOKEN_ADDRESS:?}"</code></p>
+<p>Uses the approved address for the source, bytecode and state checks below. Success prints nothing. An unset or empty approved address produces an error.</p></li>
 <li><p><code>CONSTRUCTOR_<wbr>ARGS="$(cast abi-encode   'constructor<wbr>(address)'   "$FOUNDATION_<wbr>SAFE_<wbr>ADDRESS")"</code></p>
 <p>Encodes the Foundation Safe address from your note. A successful capture prints nothing. This value can be recreated with this command whenever needed.</p></li>
 <li><p><code>printf "Etherscan API key: " &amp;&amp; read -rs ETHERSCAN_API_<wbr>KEY</code></p>
@@ -1149,6 +1152,27 @@ locked transfer and burn attempts, successful permit transaction, failed locked 
 delegation transaction, release transaction and successful post-release transfer and burn.
 Add the completed deployment to the historical Sepolia table later in this README.
 
+## Recent Sepolia deployment attempts
+
+These transaction facts were checked against RPC receipts on 2 December 2026. October attempts
+used deployer [0xc61F…5c83](https://sepolia.etherscan.io/address/0xc61Fd873d872b610Bc1b83Be36892Cbf3c445c83)
+and Safe [0x407A…443e](https://sepolia.etherscan.io/address/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e).
+The December attempt used deployer [0xC5BE…9fCa](https://sepolia.etherscan.io/address/0xC5BE05D121e01cE6dF75aBE5ed859796f27a9fCa)
+and the Safe in step 2b.
+
+| Attempt (2026, UTC) | Receipt and signed gas limit / gas used |
+| --- | --- |
+| 5 October, 13:44:36 · nonce 0 | [e705f9a0…](https://sepolia.etherscan.io/tx/0xe705f9a0ddf12474ba2d95854293489f7b9250b405a14b2ee946b7d98190c6ca) · success · 2,548,092 / 1,960,071 |
+| 23 October, 14:25:48 · nonce 1 | [da8fce46…](https://sepolia.etherscan.io/tx/0xda8fce4674d77737ae9527b2fe74d5242add48eeab7a1a785dd1cde8bcbf9747) · failed, out of gas · 2,547,962 / 2,547,962 |
+| 23 October, 14:32:36 · nonce 2 | [51930460…](https://sepolia.etherscan.io/tx/0x51930460f3af530d66f1144b660628438a795785242b2bb3df34b72d084d8046) · failed, out of gas · 3,919,942 / 3,919,942 |
+| 23 October, 14:37:48 · nonce 3 | [5920006f…](https://sepolia.etherscan.io/tx/0x5920006f86cda867a8769fcf98042e91552a5819297daaaca69d348fcccf448d) · success · 15,679,768 / 13,190,149 |
+| 1 December, 21:53:24 · nonce 9 | [4da30835…](https://sepolia.etherscan.io/tx/0x4da30835f049ff304905f82b0762c988bdc85b9ea986d9fadc91ec58e7888efb) · success · 15,679,864 / 13,190,161 |
+
+The December token is [0x26E5…9fC2](https://sepolia.etherscan.io/address/0x26E5Fa858C4231A85beE8B67D07Ac2850d959fC2).
+Its mined creation-input hash matches the reference in step 4a. Original checkout SHAs and
+pre-signing approval records for these attempts remain to be reconciled. A successful receipt
+alone does not establish a complete rehearsal of the final candidate.
+
 ## Previous Sepolia test deployment
 
 The previous `TIBETLOCKED2` implementation was deployed and exercised on Sepolia on 28 September
@@ -1199,7 +1223,7 @@ coverage for `src/NewTibetCoin.sol`.
 
 Never commit private keys, keystores, RPC credentials or API keys. Cure53 audited
 [`audit-candidate-v10`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v10).
-[`audit-candidate-v17`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v17) is the candidate for Cure53’s fix review and the Sepolia rehearsal. [See the changes since the audited v10](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v10...audit-candidate-v17). [Only the README changed since v16](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v16...audit-candidate-v17).
+[`audit-candidate-v19`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v19) is the candidate for Cure53’s fix review and the Sepolia rehearsal. [See the changes since the audited v10](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v10...audit-candidate-v19). [Changes since v17](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v17...audit-candidate-v19) are limited to documentation and the RPC URL example.
 Mainnet deployment requires Cure53’s review of the fixes and Foundation approval of the final release.
 
 ## License
