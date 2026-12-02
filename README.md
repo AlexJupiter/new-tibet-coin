@@ -72,7 +72,7 @@ Forge downloads Solidity `0.8.37` during the first build.
 **Have these ready for the deployment.**
 
 - **Signing wallet and Safe.** Connect the approved Trezor or Ledger deployer account to [MetaMask](https://metamask.io/download/). Fund that account with ETH on the selected network for gas. Have the approved Foundation Safe address and complete owner list available to both operators.
-- **Network access.** The walkthrough supplies a public Sepolia RPC. For mainnet, obtain the Foundation’s authenticated RPC URL. For either network, have two independent RPC providers for the receipt checks and an Etherscan API key for source verification.
+- **Network access.** The walkthrough supplies a public Sepolia RPC. For mainnet, copy an Ethereum Mainnet HTTPS endpoint from a Foundation-approved RPC provider’s dashboard. For either network, have two independent RPC providers for the receipt checks and an Etherscan API key for source verification.
 - **Release evidence.** For Sepolia, have the candidate tag and its full commit SHA from passing CI. For mainnet, have the approved release tag and the full SHA from the successful Sepolia rehearsal. Open a [deployment record](DEPLOYMENT.md#deployment-record) for this attempt and complete the [mainnet approvals](DEPLOYMENT.md#before-mainnet) before a production run. Keep RPC credentials, API keys and wallet secrets out of the record, repository and shell history.
 
 ### Keep a deployment note
@@ -265,7 +265,11 @@ At **Chain ID**, type **`11155111`**. At **RPC URL**, press Return to use the pu
 
 **2a. Confirm the network and deployer**
 
-At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenticated mainnet endpoint. At **Deployer address**, paste the approved production hardware-wallet account from MetaMask, funded with mainnet ETH.
+At **Chain ID**, type **`1`**. At **RPC URL**, paste the full **Ethereum Mainnet HTTPS endpoint** copied from your Foundation-approved provider’s dashboard. A managed provider such as [Infura](https://docs.infura.io/get-started/infura/) is sufficient. This is what “Foundation RPC” means.
+
+The URL may include your provider API key. Enter it at the hidden prompt below and keep it out of Notes and the repository. It connects the CLI to Ethereum for reads and simulation. Signing stays with MetaMask and your hardware wallet. Continue only when the connection check prints **`Connected to chain 1`**. Step 5 still uses two independent RPC providers.
+
+At **Deployer address**, paste the approved production hardware-wallet account from MetaMask, funded with mainnet ETH.
 
 </td>
 </tr>
@@ -279,7 +283,7 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <li><p><code>printf 'Chain ID: ' &amp;&amp; read -r EXPECTED_<wbr>CHAIN_ID</code></p>
 <p>Type <code>11155111</code> for Sepolia or <code>1</code> for Ethereum mainnet, then press Return.</p></li>
 <li><p><code>printf 'RPC URL (hidden; press Return for public Sepolia): ' &amp;&amp; read -rs RPC_URL</code></p>
-<p>Paste the RPC URL at the hidden prompt. On Sepolia, pressing Return selects the public endpoint.</p></li>
+<p>Paste the full HTTPS endpoint, including its provider API key if present. Typed characters are hidden. On Sepolia, pressing Return selects the public endpoint.</p></li>
 <li><p><code>printf '\n'</code></p>
 <p>Starts a new line after the hidden prompt so the next prompt is legible.</p></li>
 <li><p><code>printf 'Deployer address: ' &amp;&amp; read -r DEPLOYER</code></p>
@@ -297,7 +301,7 @@ At **Chain ID**, type **`1`**. At **RPC URL**, paste the Foundation’s authenti
 <li><p><code>[[ "$EXPECTED_<wbr>CHAIN_ID" == 11155111 || "$EXPECTED_<wbr>CHAIN_ID" == 1 ]] || stop 'Unsupported chain ID'</code></p>
 <p>Accepts only the two chain IDs in the walkthrough.</p></li>
 <li><p><code>[[ -n "$RPC_URL" || "$EXPECTED_<wbr>CHAIN_ID" == 11155111 ]] || stop 'Missing mainnet RPC URL'</code></p>
-<p>Requires the Foundation’s RPC URL on mainnet. Sepolia may use the default.</p></li>
+<p>Requires your approved mainnet provider URL. Sepolia may use the default.</p></li>
 <li><p><code>RPC_URL=<wbr>"${RPC_URL:-<wbr>https://<wbr>ethereum-<wbr>sepolia-rpc.<wbr>publicnode.<wbr>com}"</code></p>
 <p>Fills in the public Sepolia endpoint if you left its prompt blank.</p></li>
 <li><p><code>[[ "$DEPLOYER" =~ ^0x[[:xdigit:<wbr>]]{40}$ ]] || stop 'Invalid deployer address'</code></p>
@@ -775,12 +779,12 @@ Use the values in your deployment note. The **Contract Address** from the receip
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS" 'symbol()(st<wbr>ring)'   --rpc-url "$RPC_URL"</code></p>
 <p>Reads the token symbol. Expect <code>TIBET</code>.</p></li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'total<wbr>Supply()(uin<wbr>t256)' --rpc-url "$RPC_URL"</code></p>
-<p>Expect <code>13000000<wbr>00000000<wbr>00000000<wbr>00000</code> base units (13 billion TIBET). Stop if it differs.</p>
+<p>Expect <code>13000000<wbr>00000000<wbr>00000000<wbr>00000</code> base units, equal to <code>1.3e28</code>: <strong>13 billion TIBET with 18 decimals</strong>. Cast may show <code>[1.3e28]</code> beside the full number. Compare the full integer for an exact match; the bracketed scientific notation is rounded. Stop if the full integer differs.</p>
 </li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'foundation<wbr>Safe()(addre<wbr>ss)' --rpc-url "$RPC_URL"</code></p>
 <p>Reads the immutable receiving Safe. It must match the address both operators verified.</p></li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'balance<wbr>Of(address)(<wbr>uint256)'   "$FOUNDATION_<wbr>SAFE_ADDRESS" --rpc-url "$RPC_URL"</code></p>
-<p>The Safe balance must equal the full supply, <code>13000000<wbr>00000000<wbr>00000000<wbr>00000</code> base units. Stop if it differs.</p>
+<p>Before distribution, expect <code>13000000<wbr>00000000<wbr>00000000<wbr>00000</code> base units = <code>1.3e28</code> = <strong>13 billion TIBET</strong>. Compare the full integer, even if Cast also shows <code>[1.3e28]</code>. Stop if it differs.</p>
 <p>In Safe, open <strong>Assets → Tokens</strong> on the selected network to look for the token. Its dollar valuation comes from external price feeds and can show zero for a new Sepolia token. Record the token balance returned by this contract call. See <a href="https://help.safe.global/articles/6230138832-managing-assets">Safe’s asset-display guide</a>.</p>
 </li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'transfers<wbr>Enabled()(bo<wbr>ol)' --rpc-url "$RPC_URL"</code></p>
@@ -1162,7 +1166,7 @@ Add the completed deployment to the historical Sepolia table later in this READM
 These transaction facts were checked against RPC receipts on 2 December 2026. October attempts
 used deployer [0xc61F…5c83](https://sepolia.etherscan.io/address/0xc61Fd873d872b610Bc1b83Be36892Cbf3c445c83)
 and Safe [0x407A…443e](https://sepolia.etherscan.io/address/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e).
-The December attempt used deployer [0xC5BE…9fCa](https://sepolia.etherscan.io/address/0xC5BE05D121e01cE6dF75aBE5ed859796f27a9fCa)
+The December attempts used deployer [0xC5BE…9fCa](https://sepolia.etherscan.io/address/0xC5BE05D121e01cE6dF75aBE5ed859796f27a9fCa)
 and the Safe in step 2b.
 
 | Attempt (2026, UTC) | Receipt and signed gas limit / gas used |
@@ -1172,11 +1176,22 @@ and the Safe in step 2b.
 | 23 October, 14:32:36 · nonce 2 | [51930460…](https://sepolia.etherscan.io/tx/0x51930460f3af530d66f1144b660628438a795785242b2bb3df34b72d084d8046) · failed, out of gas · 3,919,942 / 3,919,942 |
 | 23 October, 14:37:48 · nonce 3 | [5920006f…](https://sepolia.etherscan.io/tx/0x5920006f86cda867a8769fcf98042e91552a5819297daaaca69d348fcccf448d) · success · 15,679,768 / 13,190,149 |
 | 1 December, 21:53:24 · nonce 9 | [4da30835…](https://sepolia.etherscan.io/tx/0x4da30835f049ff304905f82b0762c988bdc85b9ea986d9fadc91ec58e7888efb) · success · 15,679,864 / 13,190,161 |
+| 2 December, 11:08:12 · nonce 10 | [c32d9e3f…](https://sepolia.etherscan.io/tx/0xc32d9e3f609c6ea81af6261a1a6d853eec1c5d9544b6f3aebfa4828d692b378c) · success · 15,679,864 / 13,190,161 |
 
-The December token is [0x26E5…9fC2](https://sepolia.etherscan.io/address/0x26E5Fa858C4231A85beE8B67D07Ac2850d959fC2).
-Its mined creation-input hash matches the reference in step 4a. Original checkout SHAs and
-pre-signing approval records for these attempts remain to be reconciled. A successful receipt
-alone does not establish a complete rehearsal of the final candidate.
+The 1 December token is [0x26E5…9fC2](https://sepolia.etherscan.io/address/0x26E5Fa858C4231A85beE8B67D07Ac2850d959fC2).
+The 2 December token is [<code>0x8C73470F<wbr>00dBD32E<wbr>86560BEb<wbr>A10b385C<wbr>955D1ee5</code>](https://sepolia.etherscan.io/address/0x8C73470F00dBD32E86560BEbA10b385C955D1ee5).
+Both mined creation-input hashes match the reference in step 4a. Earlier checkout SHAs and
+pre-signing approval records remain to be reconciled.
+
+**Latest rehearsal for Cure53:** the operator confirmed completion of deployment steps 1–6 on
+2 December using `audit-candidate-v19`, commit
+<code>50c2b34a<wbr>046ec795<wbr>c1fe87d4<wbr>54d816c2<wbr>3b3527d9</code>.
+The receipt succeeded, and RPC checks confirmed the approved Safe, full initial supply and
+locked transfers. [Sourcify reports exact creation and runtime matches](https://sourcify.dev/server/v2/contract/11155111/0x8C73470F00dBD32E86560BEbA10b385C955D1ee5).
+The separate token exercises in steps 7–11 are not included in this completed run.
+Send Cure53 the token address and deployment transaction above, tag/SHA, and the completed
+deployment note containing pre-signing gas figures, both operators’ independent receipt checks,
+and source/bytecode verification results.
 
 ## Previous Sepolia test deployment
 
