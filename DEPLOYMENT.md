@@ -9,6 +9,12 @@ uses the mainnet record to approve and recognise the production deployment.
 
 Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d816c23b3527d9`. Record the full candidate SHA, pinned dependencies, compiler settings, CI and exact creation input. The existing v19 addresses and creation hash identify earlier bytecode. The new schedules require a fresh deployment.
 
+### Deployment status of the single-contract candidate
+
+At commit [600ab37b](https://github.com/AlexJupiter/new-tibet-coin/commit/600ab37b25f0432f8bc7129cffe6c11311e2fbe8), all 28 Solidity tests passed. The [deployment preflight](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/48341130359/job/148435570985) stopped on the existing 16,777,216 total-gas ceiling. Forge proposed 23,845,856 gas on the local Cancun Anvil rehearsal with the audited 800% multiplier. A separate local Amsterdam execution trace used 20,867,982 gas inside token creation alone. These are local measurements. A public Sepolia deployment has no receipt for this candidate. Resolve the deployment policy or architecture before attempting to sign.
+
+### Rehearsal steps
+
 1. Check out the candidate SHA with its pinned submodules. Run `forge fmt --check`, `forge build --sizes`, `forge test -vvv`, `slither . --config-file slither.config.json` and the custody-page tests. Run `forge test --match-contract LockSchedulesTest --hardfork amsterdam -vv` for the release examples on the Amsterdam execution model.
 2. Follow the network, Safe, signer, nonce, expected-address and fee checks in the v19 walkthrough with the candidate build. Obtain a fresh estimate for the actual creation input. Record the preflight results for the revised build and compare both operators' independently computed creation hashes before signing.
 3. After a successful Sepolia deployment, verify the token source, immutable Safe, initial supply and balance, zero activation timestamp and the two `ScheduleAdded` events. Read back `schedules(1)` as `(0,4)` and `schedules(2)` as `(12,8)`.
