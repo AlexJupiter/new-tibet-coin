@@ -13,7 +13,7 @@ Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d8
 
 The quarterly candidate permits a maximum of **26,000,000 total gas** for the single token creation. The helper uses an 850% Forge multiplier and checks the proposed limit against a fresh estimate from the target RPC. It requires at least 15% headroom, rounded up. Run `scripts/deploy.sh --check-only` for the intended chain, Safe and nonce before signing.
 
-The [earlier rehearsal](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/48341130359/job/148435570985) proposed 23,845,856 gas with the v19 multiplier of 800%. A local Amsterdam trace used 20,867,982 gas inside creation alone, which requires at least 23,998,180 gas with headroom before transaction overhead. The branch raises the proposed limit as well as the ceiling for this reason. The public Sepolia rehearsal is pending.
+The [earlier rehearsal](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/48341130359/job/148435570985) proposed 23,845,856 gas with the v19 multiplier of 800%. A local Amsterdam trace used 20,867,982 gas inside creation alone, which requires at least 23,998,180 gas with headroom before transaction overhead. The branch raises the proposed limit as well as the ceiling for this reason. The [updated Anvil preflight](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/48342201420/job/148439440820) proposed 25,336,222 gas. Its RPC estimated 2,980,832 gas. CI also models a 21,500,000 estimate to exercise the required margin at a higher state-creation cost. The public Sepolia rehearsal is pending.
 
 ### Rehearsal steps
 
