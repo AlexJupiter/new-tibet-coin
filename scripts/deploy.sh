@@ -14,7 +14,7 @@ check_dir="$(mktemp -d)"
 trap 'rm -rf -- "$check_dir"' EXIT
 rpc=(--rpc-url "$RPC_URL")
 forge_args=(script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin "${rpc[@]}"
-    --sender "$DEPLOYER" --sender-nonce "$EXPECTED_NONCE" --gas-estimate-multiplier 800)
+    --sender "$DEPLOYER" --sender-nonce "$EXPECTED_NONCE" --gas-estimate-multiplier 850)
 
 # Keep the full script assertions and ordinary Forge simulation. Never resume old transactions.
 FOUNDRY_BROADCAST="$check_dir" forge script "${forge_args[@]}"
@@ -32,8 +32,8 @@ initcode="$(field input)"
 [[ "$initcode" =~ ^0x([[:xdigit:]]{2})+$ ]] || stop 'invalid creation data'
 gas_limit="$(cast to-dec "$(field gas)")"
 [[ "$gas_limit" =~ ^[1-9][0-9]{0,8}$ ]] || stop 'invalid Forge gas limit'
-(( gas_limit <= 16777216 )) || stop 'Forge gas limit exceeds 16,777,216'
-estimate="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --create "$initcode")"
+(( gas_limit <= 26000000 )) || stop 'Forge gas limit exceeds 26,000,000'
+estimate="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")"
 [[ "$estimate" =~ ^[1-9][0-9]{0,11}$ ]] || stop 'invalid target-network gas estimate'
 minimum=$(( (estimate * 115 + 99) / 100 ))
 printf 'Network gas estimate: %s\nMinimum gas limit (15%%): %s\nForge gas limit to sign: %s\nApproved nonce: %s\n' \

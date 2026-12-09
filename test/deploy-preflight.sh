@@ -9,7 +9,7 @@ export FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000001234
 export EXPECTED_TOKEN_ADDRESS
 EXPECTED_TOKEN_ADDRESS="$(cast compute-address "$DEPLOYER" --nonce 0 | awk '{print $NF}')"
 work="$(mktemp -d)"
-anvil --port 18545 --chain-id "$EXPECTED_CHAIN_ID" --hardfork cancun --silent >"$work/anvil.log" 2>&1 &
+anvil --port 18545 --chain-id "$EXPECTED_CHAIN_ID" --hardfork amsterdam --silent >"$work/anvil.log" 2>&1 &
 node_pid=$!
 trap 'kill "$node_pid" 2>/dev/null || true; rm -rf -- "$work"' EXIT
 ready=false
@@ -24,17 +24,32 @@ grep -q 'Forge gas limit to sign:' "$work/success.log"
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
 [[ "$(cast code "$EXPECTED_TOKEN_ADDRESS" --rpc-url "$RPC_URL")" == 0x ]]
 
-# Inflate only the RPC estimate to reproduce the audited local/network cost mismatch.
+# Exercise the exact ceiling and the independent live-estimate margin.
+proposed_gas="$(awk '/^Forge gas limit to sign:/ {print $NF}' "$work/success.log")"
+export NTC_REHEARSAL_GAS_HEX
+NTC_REHEARSAL_GAS_HEX="$(cast to-hex "$proposed_gas")"
 export NTC_REAL_CAST
 NTC_REAL_CAST="$(command -v cast)"
 mkdir "$work/bin"
 cat >"$work/bin/cast" <<'MOCK'
 #!/usr/bin/env bash
 if [[ "$1" == keccak && ${FAIL_HASH:-0} == 1 ]]; then exit 1; fi
-if [[ "$1" == estimate ]]; then printf '16000000\n'; else exec "$NTC_REAL_CAST" "$@"; fi
+if [[ "$1" == to-dec && "$2" == "$NTC_REHEARSAL_GAS_HEX" && -n ${TEST_GAS_LIMIT:-} ]]; then
+    printf '%s\n' "$TEST_GAS_LIMIT"
+elif [[ "$1" == estimate && -n ${TEST_ESTIMATE:-} ]]; then
+    printf '%s\n' "$TEST_ESTIMATE"
+else
+    exec "$NTC_REAL_CAST" "$@"
+fi
 MOCK
 chmod +x "$work/bin/cast"
-if PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/insufficient.log" 2>&1; then
+TEST_GAS_LIMIT=26000000 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/ceiling.log"
+grep -q '^Forge gas limit to sign: 26000000$' "$work/ceiling.log"
+if TEST_GAS_LIMIT=26000001 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/excess.log" 2>&1; then
+    printf 'Preflight accepted a proposal above the ceiling\n' >&2; exit 1
+fi
+grep -q 'Forge gas limit exceeds 26,000,000' "$work/excess.log"
+if TEST_ESTIMATE="$proposed_gas" PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/insufficient.log" 2>&1; then
     printf 'Preflight accepted insufficient network headroom\n' >&2; exit 1
 fi
 grep -q 'less than 15% network headroom' "$work/insufficient.log"

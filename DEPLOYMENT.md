@@ -11,7 +11,9 @@ Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d8
 
 ### Deployment status of the single-contract candidate
 
-At commit [600ab37b](https://github.com/AlexJupiter/new-tibet-coin/commit/600ab37b25f0432f8bc7129cffe6c11311e2fbe8), all 28 Solidity tests passed. The [deployment preflight](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/48341130359/job/148435570985) stopped on the existing 16,777,216 total-gas ceiling. Forge proposed 23,845,856 gas on the local Cancun Anvil rehearsal with the audited 800% multiplier. A separate local Amsterdam execution trace used 20,867,982 gas inside token creation alone. These are local measurements. A public Sepolia deployment has no receipt for this candidate. Resolve the deployment policy or architecture before attempting to sign.
+The quarterly candidate permits a maximum of **26,000,000 total gas** for the single token creation. The helper uses an 850% Forge multiplier and checks the proposed limit against a fresh estimate from the target RPC. It requires at least 15% headroom, rounded up. Run `scripts/deploy.sh --check-only` for the intended chain, Safe and nonce before signing.
+
+The [earlier rehearsal](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/48341130359/job/148435570985) proposed 23,845,856 gas with the v19 multiplier of 800%. A local Amsterdam trace used 20,867,982 gas inside creation alone, which requires at least 23,998,180 gas with headroom before transaction overhead. The branch raises the proposed limit as well as the ceiling for this reason. The public Sepolia rehearsal is pending.
 
 ### Rehearsal steps
 
