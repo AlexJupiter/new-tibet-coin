@@ -55,10 +55,9 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         if (foundationSafe_ == address(0) || foundationSafe_.code.length == 0) {
             revert InvalidFoundationSafe();
         }
-
         foundationSafe = foundationSafe_;
-        _addSchedule(0, 4);
-        _addSchedule(12, 8);
+        _addSchedule(Schedule(0, 4));
+        _addSchedule(Schedule(12, 8));
         _mint(foundationSafe_, INITIAL_SUPPLY);
     }
 
@@ -77,24 +76,21 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         onlyFoundation
         returns (uint32)
     {
-        return _addSchedule(firstUnlockMonths, instalments);
+        return _addSchedule(Schedule(firstUnlockMonths, instalments));
     }
 
-    function _addSchedule(uint16 firstUnlockMonths, uint16 instalments)
-        private
-        returns (uint32 id)
-    {
-        if (instalments == 0) revert InvalidSchedule();
+    function _addSchedule(Schedule memory terms) private returns (uint32 id) {
+        if (terms.instalments == 0) revert InvalidSchedule();
         id = ++scheduleCount;
-        schedules[id] = Schedule(firstUnlockMonths, instalments);
-        emit ScheduleAdded(id, firstUnlockMonths, instalments);
+        schedules[id] = terms;
+        emit ScheduleAdded(id, terms.firstUnlockMonths, terms.instalments);
     }
 
     function distributeLocked(address recipient, uint256 amount, uint32 scheduleId)
         external
         onlyFoundation
     {
-        if (scheduleId == 0 || scheduleId > scheduleCount) revert InvalidSchedule();
+        if (schedules[scheduleId].instalments == 0) revert InvalidSchedule();
         if (amount == 0) revert InvalidAmount();
         if (recipient == address(0) || recipient == foundationSafe || recipient == address(this)) {
             revert InvalidRecipient();
@@ -107,17 +103,15 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     /// @notice Remaining scheduled principal, excluding any independent balance.
     function lockedBalanceOf(address holder) public view returns (uint256) {
-        Allocation memory allocation = allocations[holder];
-        if (allocation.scheduleId == 0) return 0;
-        uint256 anchor = transfersEnabledAt;
-        if (!transfersEnabled()) return allocation.originalAmount;
+        Allocation storage allocation = allocations[holder];
+        uint256 amount = allocation.originalAmount;
+        if (amount == 0 || !transfersEnabled()) return amount;
         Schedule memory terms = schedules[allocation.scheduleId];
-        uint256 months = UtcCalendar.elapsedMonths(anchor, block.timestamp);
-        if (months < terms.firstUnlockMonths) return allocation.originalAmount;
+        uint256 months = UtcCalendar.elapsedMonths(transfersEnabledAt, block.timestamp);
+        if (months < terms.firstUnlockMonths) return amount;
         uint256 due = 1 + (months - terms.firstUnlockMonths) / 3;
-        if (due >= terms.instalments) return 0;
-        // The fixed initial supply times any uint16 instalment count fits in uint256.
-        return allocation.originalAmount - allocation.originalAmount * due / terms.instalments;
+        // The fixed supply times any uint16 instalment count fits in uint256.
+        return due >= terms.instalments ? 0 : amount - amount * due / terms.instalments;
     }
 
     /// @notice Maximum ordinary spend now, including the global pre-listing restriction.
@@ -127,15 +121,10 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
-        if (from != address(0) && from != foundationSafe) {
-            if (!transfersEnabled()) revert TransfersDisabled();
-            if (from != to && allocations[from].scheduleId != 0) {
-                uint256 balance = balanceOf(from);
-                uint256 floor = lockedBalanceOf(from);
-                if (value <= balance && balance - value < floor) revert LockedBalance();
-            }
-        }
+        bool holderDebit = from != address(0) && from != foundationSafe;
+        if (holderDebit && !transfersEnabled()) revert TransfersDisabled();
         super._update(from, to, value);
+        if (holderDebit && balanceOf(from) < lockedBalanceOf(from)) revert LockedBalance();
     }
 
     function nonces(address owner) public view override(ERC20Permit, Nonces) returns (uint256) {
