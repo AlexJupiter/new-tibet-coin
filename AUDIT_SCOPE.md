@@ -146,3 +146,14 @@ Foundry pin is **v1.8.4** and Slither is **0.11.6**. Review the gas/nonce/addres
 The 16,777,216 total-gas ceiling is a conservative project policy. CI covers the preflight, while
 the final wallet approval requires a Sepolia rehearsal of this exact candidate. Record that
 rehearsal and Cure53's follow-up before Foundation mainnet approval.
+
+## Quarterly unlock candidate (9 December 2026)
+
+Diff the candidate against `audit-candidate-v19` (50c2b34a046ec795c1fe87d454d816c23b3527d9). The main-branch changes between v19 and the start of this work affected the README and final report. The historical exclusions above describe the previous submission.
+
+Review the new allocation and custody paths in `src/NewTibetCoin.sol`, the Gregorian date calculations in `src/UtcCalendar.sol`, the deployment assertions, and the holder page. Assess these properties:
+
+- The only global start time is the activation block timestamp. All schedules use the original UTC day and time, including after a clamped month, a leap year or a custody transfer.
+- Every ordinary debit preserves the remaining scheduled principal. Cumulative rounding and final release conserve every base unit. Existing independent balances and later incoming transfers remain available after activation.
+- Each custody approval consumes the holder's exact destination and request nonce, carries the original principal and schedule, and transfers only the execution-time locked amount. Replacing a matured allocation invalidates stale requests. All balance changes preserve ERC-20 voting checkpoints.
+- Signers verify the newly built creation input, expected token address and fresh network gas estimate. Record the revised bytecode size and Sepolia receipt independently of the v19 rehearsal.

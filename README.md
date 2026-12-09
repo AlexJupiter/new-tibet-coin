@@ -1,6 +1,6 @@
 # New Tibet Coin (`TIBET`)
 
-Minimal fixed-supply ERC-20 with a [New Tibet Foundation](https://newtibet.com/)-controlled, one-way transfer release.
+Fixed-supply ERC-20 with quarterly direct-wallet unlocks and Foundation-approved custody moves.
 
 ## Contract summary
 
@@ -30,22 +30,22 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 | NTF-01-001 · Target-network deployment gas checks | Addressed, confirmed by Cure53 |
 | NTF-01-002 · Approved deployment-address binding | Addressed, confirmed by Cure53 |
 
-## Transfer restriction
+The audit report covers v19. This branch changes token bytecode and requires a fresh review.
 
-- Before release, the Foundation Safe can distribute tokens but no other holder can transfer or
-  burn them.
-- The Foundation Safe can call `enableTransfers()` once.
-- Release is global and irreversible.
-- There is no owner framework, pause, blacklist, tax, rebase, confiscation, distributor registry,
-  individual lock, administrator migration or external mint function.
+## Quarterly allocations and custody
 
-See [`TRANSFER_RESTRICTIONS.md`](TRANSFER_RESTRICTIONS.md) for the operating sequence and
-[`AUDIT_SCOPE.md`](AUDIT_SCOPE.md) for the audit boundary.
+The Safe assigns purchased tokens with `distributeLocked`. At public listing, `enableTransfers()` starts every schedule from that block's UTC timestamp. Investor allocations unlock in four quarters starting immediately. Team allocations unlock in eight quarters starting at the first anniversary. The Safe can also approve a holder-requested move of the remaining locked principal to another wallet.
+
+[Contract interface, examples and custody page](TRANSFER_RESTRICTIONS.md) · [Candidate rehearsal and review](DEPLOYMENT.md#quarterly-candidate-rehearsal)
+
+The walkthrough below records the v19 deployment. Its tag, bytecode, gas figures, test totals and audit evidence belong to that revision. Use the candidate rehearsal instructions above for this branch.
 
 <a id="sepolia-tibet-test-deployment"></a>
 <a id="production-deployment"></a>
 
-## Deploy on Sepolia or Ethereum mainnet
+<a id="deploy-on-sepolia-or-ethereum-mainnet"></a>
+
+## V19 deployment walkthrough
 
 Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 
@@ -1248,7 +1248,7 @@ To reproduce the production contract coverage report, run:
 forge coverage --report summary --no-match-coverage "(script|test)/"
 ```
 
-The current unit, fuzz and invariant suites reach 100% line, statement, branch and function
+The v19 unit, fuzz and invariant suites reached 100% line, statement, branch and function
 coverage for `src/NewTibetCoin.sol`.
 
 ## Security warning
