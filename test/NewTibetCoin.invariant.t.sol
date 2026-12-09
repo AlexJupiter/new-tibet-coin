@@ -18,10 +18,6 @@ contract TokenActor {
         require(TOKEN.transfer(to, amount), "transfer failed");
     }
 
-    function requestMove(address destination) external {
-        TOKEN.requestCustodyMove(destination);
-    }
-
     function burnToken(uint256 amount) external {
         ERC20Burnable(address(TOKEN)).burn(amount);
     }
@@ -117,16 +113,6 @@ contract NewTibetCoinHandler is CommonBase {
         vm.warp(block.timestamp + (secondsSeed % 180 days));
     }
 
-    function requestMove(uint256 sourceSeed, uint256 destinationSeed) external {
-        actors[sourceSeed % actors.length].requestMove(actorAddress(destinationSeed));
-    }
-
-    function approveMove(uint256 seed) external {
-        address source = actorAddress(seed);
-        (address destination, uint96 nonce) = token.custodyRequests(source);
-        if (destination != address(0)) token.approveCustodyMove(source, destination, nonce);
-    }
-
     function actorAddress(uint256 seed) public view returns (address) {
         return address(actors[seed % actors.length]);
     }
@@ -145,7 +131,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         token = new NewTibetCoin(address(handler));
         handler.initialize(token);
 
-        bytes4[] memory selectors = new bytes4[](11);
+        bytes4[] memory selectors = new bytes4[](9);
         selectors[0] = handler.distribute.selector;
         selectors[1] = handler.burnFromFoundation.selector;
         selectors[2] = handler.attemptLockedTransfer.selector;
@@ -156,8 +142,6 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
 
         selectors[7] = handler.distributeScheduled.selector;
         selectors[8] = handler.advanceTime.selector;
-        selectors[9] = handler.requestMove.selector;
-        selectors[10] = handler.approveMove.selector;
 
         targetContract(address(handler));
         targetSelector(FuzzSelector({ addr: address(handler), selectors: selectors }));

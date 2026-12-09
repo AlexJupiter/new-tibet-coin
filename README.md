@@ -1,6 +1,6 @@
 # New Tibet Coin (`TIBET`)
 
-Fixed-supply ERC-20 with quarterly direct-wallet unlocks and Foundation-approved custody moves.
+Fixed-supply ERC-20 with quarterly unlocks for tokens distributed directly to holders.
 
 ## Contract summary
 
@@ -32,11 +32,11 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 The audit report covers v19. This branch changes token bytecode and requires a fresh review.
 
-## Quarterly allocations and custody
+## Quarterly allocations
 
-The Safe assigns purchased tokens with `distributeLocked`. At public listing, `enableTransfers()` starts every schedule from that block's UTC timestamp. Investor allocations unlock in four quarters starting immediately. Team allocations unlock in eight quarters starting at the first anniversary. The Safe can also approve a holder-requested move of the remaining locked principal to another wallet.
+The Safe assigns purchased tokens with `distributeLocked`. At public listing, `enableTransfers()` starts every schedule from that block's UTC timestamp. Investor allocations unlock in four quarters starting immediately. Team allocations unlock in eight quarters starting at the first anniversary. The locked balance stays in the original wallet until its scheduled release. The Safe can publish additional schedules for future rounds.
 
-[Contract interface, examples and custody page](TRANSFER_RESTRICTIONS.md) · [Candidate rehearsal and review](DEPLOYMENT.md#quarterly-candidate-rehearsal)
+[Contract interface and unlock examples](TRANSFER_RESTRICTIONS.md) · [Candidate rehearsal and review](DEPLOYMENT.md#quarterly-candidate-rehearsal)
 
 The walkthrough below records the v19 deployment. Its tag, bytecode, gas figures, test totals and audit evidence belong to that revision. Use the candidate rehearsal instructions above for this branch.
 

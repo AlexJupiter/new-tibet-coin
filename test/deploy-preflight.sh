@@ -43,10 +43,10 @@ else
 fi
 MOCK
 chmod +x "$work/bin/cast"
-# Model the earlier Amsterdam creation trace plus transaction overhead. The
+# Model the schedule-only Amsterdam creation trace plus transaction overhead. The
 # unmodified Forge proposal must clear 15% even when Anvil's RPC estimate is lower.
-TEST_ESTIMATE=21500000 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/state-cost.log"
-grep -q '^Minimum gas limit (15%): 24725000$' "$work/state-cost.log"
+TEST_ESTIMATE=19000000 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/state-cost.log"
+grep -q '^Minimum gas limit (15%): 21850000$' "$work/state-cost.log"
 TEST_GAS_LIMIT=26000000 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/ceiling.log"
 grep -q '^Forge gas limit to sign: 26000000$' "$work/ceiling.log"
 if TEST_GAS_LIMIT=26000001 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/excess.log" 2>&1; then

@@ -1,10 +1,10 @@
-# TIBET quarterly unlocks and approved custody moves
+# TIBET quarterly unlocks
 
 ## Issuance and release
 
 Only the immutable Foundation Safe can publish additional schedules or distribute an allocation. Signers call `distributeLocked(recipient, amount, scheduleId)` on the verified token with zero ETH. Enter amounts in token base units (18 decimals). An ordinary `transfer` from the Safe delivers unrestricted principal and never creates an allocation. Use a separate address for each simultaneous allocation. The destination may already own independently acquired TIBET.
 
-The Safe calls `enableTransfers()` once at the Date of Public Tradability, when public exchange trading begins. Its block timestamp becomes `transfersEnabledAt` and is the shared UTC anchor for **every** schedule. Before that transaction, the Safe can distribute or burn its balance. Other holders can approve and delegate. Their only permitted balance reduction is an approved custody move.
+The Safe calls `enableTransfers()` once at the Date of Public Tradability, when public exchange trading begins. Its block timestamp becomes `transfersEnabledAt` and is the shared UTC anchor for **every** schedule. Before that transaction, the Safe can distribute or burn its balance. Other holders can approve allowances and delegate votes. The token enforces a zero spendable balance for these holders until activation.
 
 | ID | Holders | Release months from activation | Share per instalment |
 | --- | --- | --- | --- |
@@ -24,19 +24,8 @@ The Safe can call `addSchedule(firstUnlockMonths, instalments)` for a new round.
 
 ERC-20 transfers, burns and allowance spending enforce the same floor. Approvals and permits can exceed the spendable balance. Voting power tracks the full delegated balance, including tokens under lock.
 
-## Custody and affiliate transfers
-
-1. The holder opens `/move-locked-funds/`, connects on the correct network, enters the custodian or affiliate address and signs `requestCustodyMove(destination)` with zero ETH. They can cancel with `cancelCustodyMove(nonce)`.
-2. The Foundation verifies the holder's relationship to the destination off-chain. Signers read `custodyRequests(source)` on the verified token and compare the destination and request number with the holder's request.
-3. In Safe Transaction Builder, call either `approveCustodyMove(source, destination, nonce)` or `declineCustodyMove(source, destination, nonce)` on the verified token with zero ETH. Approval executes the move. A cancelled, replaced, declined or executed request cannot authorize another move. Failed execution rolls back atomically.
-4. Approval moves exactly the remaining locked amount at execution. It moves the allocation's original principal and schedule, leaves the source's unlocked balance in place, and emits `CustodyMoved`. A destination may already hold unrestricted tokens. A destination that acquired an active allocation in the interim cannot receive the move. A request that matures before approval can be cancelled or declined.
-
-For an investor who received 1,000 TIBET, approval immediately after activation moves 750 TIBET. Approval at the next quarterly anniversary moves 500. The next instalment at the destination is still 250 in either case.
-
-### Holder page
-
-Serve the contents of [web/move-locked-funds](web/move-locked-funds) at `https://newtibet.com/move-locked-funds/`, with its index also reachable at the extensionless URL. The page uses an injected Ethereum wallet and reads the connected chain. Set the verified token address in `deployments.json` under `"0xaa36a7"` (Sepolia) or `"0x1"` (Ethereum). Publish a chain entry only after verifying that deployment. An empty deployment list keeps signing disabled. Run `node --test test/custody-page.test.cjs` to exercise the page.
+An investor receiving 1,000 TIBET can spend 250 at activation. After spending those tokens, the holder has 750 locked. At the three-month anniversary, another 250 becomes spendable. A separate purchase of 100 TIBET after activation adds 100 to the spendable balance.
 
 ## Staking and Foundation sign-off
 
-The agreements permit staking. A non-custodial staking design could measure locked balances while tokens stay in the holder's wallet. A staking service that takes custody needs separate rules for deposits, rewards, withdrawals and continued enforcement of the lock. The implemented custody move requires holder initiation and individual Safe approval. It supplies no general staking transfer permission. The Foundation's adviser should confirm the tax treatment of delivering beneficial ownership directly to holders.
+The agreements permit staking. Locked tokens stay in the receiving wallet until release. A staking design for those tokens must account for balances in place. The Foundation's adviser should confirm the tax treatment of delivering beneficial ownership directly to holders.

@@ -8,7 +8,6 @@ contract LockSchedulesTest is Test {
     NewTibetCoin token;
     address alice = makeAddr("Alice");
     address bob = makeAddr("Bob");
-    address custodian = makeAddr("Custodian");
     uint256 constant LISTING = 1801406231; // 2027-01-31 14:37:11 UTC
     uint256 constant APRIL = 1809095831; // 2027-04-30, same UTC time
     uint256 constant JULY = 1817044631; // 2027-07-31
@@ -142,17 +141,13 @@ contract LockSchedulesTest is Test {
         assertEq(token.lockedBalanceOf(alice), 1);
     }
 
-    function testOnlySafeMayIssueOrResolveAndInputsAreValidated() public {
+    function testOnlySafeMayIssueAndInputsAreValidated() public {
         vm.startPrank(bob);
         bytes memory unauthorized = abi.encodeWithSelector(NewTibetCoin.Unauthorized.selector, bob);
         vm.expectRevert(unauthorized);
         token.addSchedule(1, 1);
         vm.expectRevert(unauthorized);
         token.distributeLocked(alice, 1, 1);
-        vm.expectRevert(unauthorized);
-        token.approveCustodyMove(alice, custodian, 1);
-        vm.expectRevert(unauthorized);
-        token.declineCustodyMove(alice, custodian, 1);
         vm.stopPrank();
         vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);
         token.addSchedule(1, 0);
@@ -170,130 +165,34 @@ contract LockSchedulesTest is Test {
         token.distributeLocked(alice, 1000, 1);
         vm.expectRevert(NewTibetCoin.ActiveAllocation.selector);
         token.distributeLocked(alice, 1, 2);
-        vm.prank(alice);
-        vm.expectRevert(NewTibetCoin.InvalidRecipient.selector);
-        token.requestCustodyMove(alice);
-        vm.prank(bob);
-        vm.expectRevert(NewTibetCoin.NoLockedAllocation.selector);
-        token.requestCustodyMove(custodian);
     }
 
-    function testCustodyBeforeActivationAndVoting() public {
+    function testEvenFoundationAllowanceIsSubjectToTheHoldersLock() public {
         token.distributeLocked(alice, 1000, 1);
-        assertTrue(token.transfer(alice, 11));
-        assertTrue(token.transfer(custodian, 19));
-        vm.startPrank(alice);
-        token.delegate(alice);
-        token.requestCustodyMove(custodian);
-        vm.stopPrank();
-        vm.prank(custodian);
-        token.delegate(custodian);
-        vm.expectEmit(address(token));
-        emit NewTibetCoin.CustodyMoved(alice, custodian, 1, 1000);
-        token.approveCustodyMove(alice, custodian, 1);
-        assertEq(token.getVotes(alice), 11);
-        assertEq(token.getVotes(custodian), 1019);
-        assertEq(token.lockedBalanceOf(custodian), 1000);
-        assertEq(token.spendableBalanceOf(custodian), 0);
-        vm.prank(custodian);
+        vm.prank(alice);
+        assertTrue(token.approve(address(this), 1000));
+
         vm.expectRevert(NewTibetCoin.TransfersDisabled.selector);
-        token.burn(1);
-        assertEq(token.totalSupply(), token.INITIAL_SUPPLY());
-        vm.expectRevert(NewTibetCoin.InvalidRequest.selector);
-        token.approveCustodyMove(alice, custodian, 1);
-    }
-
-    function testApprovalAcrossBoundaryPreservesOriginalAmountAndSchedule() public {
-        token.distributeLocked(alice, 1000, 1);
+        token.transferFrom(alice, bob, 1);
         token.enableTransfers();
-        vm.startPrank(alice);
-        assertTrue(token.transfer(bob, 250));
-        vm.warp(APRIL - 1);
-        token.requestCustodyMove(custodian);
-        vm.stopPrank();
-        vm.warp(APRIL);
-        vm.expectEmit(address(token));
-        emit NewTibetCoin.CustodyMoved(alice, custodian, 1, 500);
-        token.approveCustodyMove(alice, custodian, 1);
-        (uint32 id, uint256 original) = token.allocations(custodian);
-        assertEq(id, 1);
-        assertEq(original, 1000);
-        (id, original) = token.allocations(alice);
-        assertEq(id, 0);
-        assertEq(original, 0);
-        assertEq(token.balanceOf(alice), 250);
-        assertEq(token.balanceOf(custodian), 500);
-        assertEq(token.spendableBalanceOf(custodian), 0);
-        vm.warp(JULY);
-        assertEq(token.spendableBalanceOf(custodian), 250);
+        vm.expectRevert(NewTibetCoin.LockedBalance.selector);
+        token.transferFrom(alice, bob, 251);
+        assertTrue(token.transferFrom(alice, bob, 250));
+        assertEq(token.balanceOf(alice), 750);
+        assertEq(token.lockedBalanceOf(alice), 750);
+        (uint32 recipientSchedule,) = token.allocations(bob);
+        assertEq(recipientSchedule, 0);
     }
 
-    function testFirstReleaseMoveLeavesUnlockedTokensAndRejectsStaleCancellation() public {
-        token.distributeLocked(alice, 1000, 1);
-        token.enableTransfers();
-        vm.startPrank(alice);
-        token.requestCustodyMove(custodian);
-        vm.expectRevert(NewTibetCoin.InvalidRequest.selector);
-        token.cancelCustodyMove(2);
-        vm.stopPrank();
-        token.approveCustodyMove(alice, custodian, 1);
-        assertEq(token.balanceOf(alice), 250);
-        assertEq(token.lockedBalanceOf(alice), 0);
-        assertEq(token.balanceOf(custodian), 750);
-        assertEq(token.lockedBalanceOf(custodian), 750);
-        vm.prank(alice);
-        vm.expectRevert(NewTibetCoin.InvalidRequest.selector);
-        token.cancelCustodyMove(1);
-        vm.warp(APRIL);
-        assertEq(token.spendableBalanceOf(custodian), 250);
-    }
-
-    function testRequestBindingCancelDeclineAndDestinationRace() public {
-        token.distributeLocked(alice, 1000, 1);
-        vm.startPrank(alice);
-        token.requestCustodyMove(custodian);
-        vm.expectRevert(NewTibetCoin.PendingRequest.selector);
-        token.requestCustodyMove(bob);
-        token.cancelCustodyMove(1);
-        token.requestCustodyMove(custodian);
-        vm.stopPrank();
-        vm.expectRevert(NewTibetCoin.InvalidRequest.selector);
-        token.approveCustodyMove(alice, custodian, 1);
-        vm.expectRevert(NewTibetCoin.InvalidRequest.selector);
-        token.approveCustodyMove(alice, bob, 2);
-        token.declineCustodyMove(alice, custodian, 2);
-        vm.expectRevert(NewTibetCoin.InvalidRequest.selector);
-        token.approveCustodyMove(alice, custodian, 2);
-        vm.prank(alice);
-        token.requestCustodyMove(custodian);
-        token.distributeLocked(custodian, 42, 2);
-        vm.expectRevert(NewTibetCoin.ActiveAllocation.selector);
-        token.approveCustodyMove(alice, custodian, 3);
-        (address dest, uint96 nonce) = token.custodyRequests(alice);
-        assertEq(dest, custodian);
-        assertEq(nonce, 3);
-    }
-
-    function testMaturedRequestsCannotMoveSubsequentAllocations() public {
+    function testNewAllocationAfterMaturityKeepsExistingTokensSpendable() public {
         token.distributeLocked(alice, 4, 1);
-        token.distributeLocked(bob, 8, 2);
-        vm.prank(alice);
-        token.requestCustodyMove(custodian);
         token.enableTransfers();
         vm.warp(OCTOBER);
-        vm.expectRevert(NewTibetCoin.NoLockedAllocation.selector);
-        token.approveCustodyMove(alice, custodian, 1);
-        vm.prank(bob);
-        token.requestCustodyMove(alice);
-        token.approveCustodyMove(bob, alice, 1);
-        vm.expectRevert(NewTibetCoin.InvalidRequest.selector);
-        token.approveCustodyMove(alice, custodian, 1);
-        vm.prank(alice);
-        token.requestCustodyMove(custodian);
-        token.approveCustodyMove(alice, custodian, 2);
-        assertEq(token.balanceOf(alice), 4);
-        assertEq(token.balanceOf(custodian), 8);
-        token.distributeLocked(alice, 4, 2);
+        token.distributeLocked(alice, 8, 2);
+        (uint32 id, uint256 original) = token.allocations(alice);
+        assertEq(id, 2);
+        assertEq(original, 8);
         assertEq(token.spendableBalanceOf(alice), 4);
+        assertEq(token.lockedBalanceOf(alice), 8);
     }
 }

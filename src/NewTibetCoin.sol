@@ -23,17 +23,11 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         uint256 originalAmount;
     }
 
-    struct CustodyRequest {
-        address destination;
-        uint96 nonce;
-    }
-
     address public immutable foundationSafe;
     uint256 public transfersEnabledAt;
     uint32 public scheduleCount;
     mapping(uint32 => Schedule) public schedules;
     mapping(address => Allocation) public allocations;
-    mapping(address => CustodyRequest) public custodyRequests;
 
     error InvalidFoundationSafe();
     error Unauthorized(address caller);
@@ -43,20 +37,11 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     error InvalidAmount();
     error InvalidRecipient();
     error ActiveAllocation();
-    error NoLockedAllocation();
     error LockedBalance();
-    error PendingRequest();
-    error InvalidRequest();
 
     event TransfersEnabled();
     event ScheduleAdded(uint32 indexed scheduleId, uint16 firstUnlockMonths, uint16 instalments);
     event AllocationDistributed(address indexed holder, uint32 indexed scheduleId, uint256 amount);
-    event CustodyMoveRequested(address indexed source, address indexed destination, uint96 nonce);
-    event CustodyMoveCancelled(address indexed source, uint96 nonce);
-    event CustodyMoveDeclined(address indexed source, uint96 nonce);
-    event CustodyMoved(
-        address indexed source, address indexed destination, uint96 nonce, uint256 amount
-    );
 
     modifier onlyFoundation() {
         if (_msgSender() != foundationSafe) revert Unauthorized(_msgSender());
@@ -111,8 +96,10 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     {
         if (scheduleId == 0 || scheduleId > scheduleCount) revert InvalidSchedule();
         if (amount == 0) revert InvalidAmount();
-        _checkRecipient(recipient);
-        _clearMaturedRequest(recipient);
+        if (recipient == address(0) || recipient == foundationSafe || recipient == address(this)) {
+            revert InvalidRecipient();
+        }
+        if (lockedBalanceOf(recipient) != 0) revert ActiveAllocation();
         allocations[recipient] = Allocation(scheduleId, amount);
         _transfer(foundationSafe, recipient, amount);
         emit AllocationDistributed(recipient, scheduleId, amount);
@@ -137,78 +124,6 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     function spendableBalanceOf(address holder) public view returns (uint256) {
         if (!transfersEnabled() && holder != foundationSafe) return 0;
         return balanceOf(holder) - lockedBalanceOf(holder);
-    }
-
-    function requestCustodyMove(address destination) external {
-        address source = _msgSender();
-        if (source == destination) revert InvalidRecipient();
-        if (lockedBalanceOf(source) < 1) revert NoLockedAllocation();
-        _checkRecipient(destination);
-        CustodyRequest storage request = custodyRequests[source];
-        if (request.destination != address(0)) revert PendingRequest();
-        request.destination = destination;
-        request.nonce++;
-        emit CustodyMoveRequested(source, destination, request.nonce);
-    }
-
-    function cancelCustodyMove(uint96 nonce) external {
-        address source = _msgSender();
-        CustodyRequest storage request = custodyRequests[source];
-        if (request.destination == address(0) || request.nonce != nonce) revert InvalidRequest();
-        delete request.destination;
-        emit CustodyMoveCancelled(source, nonce);
-    }
-
-    function declineCustodyMove(address source, address destination, uint96 nonce)
-        external
-        onlyFoundation
-    {
-        _consumeRequest(source, destination, nonce);
-        emit CustodyMoveDeclined(source, nonce);
-    }
-
-    /// @notice The Safe's approval executes the requested move atomically.
-    function approveCustodyMove(address source, address destination, uint96 nonce)
-        external
-        onlyFoundation
-    {
-        _consumeRequest(source, destination, nonce);
-        uint256 amount = lockedBalanceOf(source);
-        if (amount < 1) revert NoLockedAllocation();
-        _checkRecipient(destination);
-        _clearMaturedRequest(destination);
-        allocations[destination] = allocations[source];
-        delete allocations[source];
-        // The sole pre-activation exception. Keep ERC20 balance checks, Transfer and vote checkpoints.
-        super._update(source, destination, amount);
-        emit CustodyMoved(source, destination, nonce, amount);
-    }
-
-    function _consumeRequest(address source, address destination, uint96 nonce) private {
-        CustodyRequest storage request = custodyRequests[source];
-        if (
-            destination == address(0) || request.destination != destination
-                || request.nonce != nonce
-        ) {
-            revert InvalidRequest();
-        }
-        delete request.destination;
-    }
-
-    /// @dev Keep the nonce across successive allocations, even if a custodian is reused.
-    function _clearMaturedRequest(address holder) private {
-        CustodyRequest storage request = custodyRequests[holder];
-        if (request.destination != address(0)) {
-            delete request.destination;
-            emit CustodyMoveCancelled(holder, request.nonce);
-        }
-    }
-
-    function _checkRecipient(address recipient) private view {
-        if (recipient == address(0) || recipient == foundationSafe || recipient == address(this)) {
-            revert InvalidRecipient();
-        }
-        if (lockedBalanceOf(recipient) != 0) revert ActiveAllocation();
     }
 
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
