@@ -1,8 +1,8 @@
 # Audit scope
 
-## Manual round candidate
+## Manual per-holder candidate
 
-Review the [manual release model](TRANSFER_RESTRICTIONS.md), token, deployment preflight, tests and signing procedure as a separate diff against [the v19 source](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify the only-Safe entry points, atomic listing, immutable denominators, exact monotonic round progress, cumulative rounding and the common debit floor. Include allowance and burn paths and active grant replacement. Review the fork-specific deployment margins. The Safe controls release timing for every participant in a round. A future release can happen early or late.
+Review the [per-holder grant model](TRANSFER_RESTRICTIONS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify the one-way listing switch, atomic Safe-funded grants, per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
 
 Cure53 verified fixes on v19. This manual candidate and the [automatic alternative](https://github.com/AlexJupiter/new-tibet-coin/pull/40) each need independent review. The remaining sections record the historical audit scope and assumptions.
 

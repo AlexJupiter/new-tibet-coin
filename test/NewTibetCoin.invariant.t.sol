@@ -28,7 +28,8 @@ contract NewTibetCoinHandler {
 
     bool public lockedBalanceReductionObserved;
     bool public releaseObserved;
-    uint16[2] public expectedReleased;
+    mapping(address => uint128) public originalAmount;
+    mapping(address => uint16) public expectedBps;
 
     function initialize(NewTibetCoin token_) external {
         require(address(token) == address(0), "already initialized");
@@ -81,24 +82,25 @@ contract NewTibetCoinHandler {
         if (token.transfersEnabled()) return;
         token.enableTransfers();
         releaseObserved = true;
-        expectedReleased[0] = 1;
     }
 
-    function grant(uint256 actorSeed, uint256 amountSeed, bool team) external {
+    function grant(uint256 actorSeed, uint256 amountSeed, uint16 bpsSeed) external {
         address holder = actorAddress(actorSeed);
-        uint256 amount = _amount(amountSeed, token.balanceOf(address(this)));
-        if (amount != 0 && token.lockedBalanceOf(holder) == 0) {
-            token.distributeLocked(holder, amount, team ? 2 : 1);
-        }
+        uint128 amount = uint128(_amount(amountSeed, token.balanceOf(address(this))));
+        if (amount == 0 || token.lockedBalanceOf(holder) != 0) return;
+        uint16 bps = bpsSeed % 10_001;
+        token.distributeLocked(holder, amount, bps);
+        originalAmount[holder] = amount;
+        expectedBps[holder] = bps;
     }
 
-    function advanceRound(bool team) external {
-        if (!releaseObserved) return;
-        uint32 id = team ? 2 : 1;
-        uint16 next = expectedReleased[id - 1] + 1;
-        if (next > (team ? 8 : 4)) return;
-        token.releaseInstalment(id, next);
-        expectedReleased[id - 1] = next;
+    function advanceGrant(uint256 actorSeed, uint16 bpsSeed) external {
+        address holder = actorAddress(actorSeed);
+        uint16 previous = expectedBps[holder];
+        if (!releaseObserved || originalAmount[holder] == 0 || previous == 10_000) return;
+        uint16 next = previous + 1 + bpsSeed % (10_000 - previous);
+        token.setReleasedBps(holder, next);
+        expectedBps[holder] = next;
     }
 
     function transferAfterRelease(uint256 actorSeed, uint256 recipientSeed, uint256 amountSeed)
@@ -150,7 +152,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         selectors[6] = handler.burnAfterRelease.selector;
 
         selectors[7] = handler.grant.selector;
-        selectors[8] = handler.advanceRound.selector;
+        selectors[8] = handler.advanceGrant.selector;
         targetContract(address(handler));
         targetSelector(FuzzSelector({ addr: address(handler), selectors: selectors }));
     }
@@ -167,22 +169,20 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         if (handler.releaseObserved()) assertTrue(token.transfersEnabled());
     }
 
-    function invariant_RoundProgressAndHolderFloors() public view {
-        for (uint32 id = 1; id <= 2; ++id) {
-            (uint16 total, uint16 released) = token.rounds(id);
-            assertEq(total, id == 1 ? 4 : 8);
-            assertEq(released, handler.expectedReleased(id - 1));
-        }
+    function invariant_GrantProgressAndHolderFloors() public view {
         for (uint256 i; i < 3; ++i) {
             address who = handler.actorAddress(i);
-            (uint32 id, uint224 grant) = token.allocations(who);
-            uint256 floor;
-            if (id != 0) {
-                uint256 count = id == 1 ? 4 : 8;
-                floor = grant - uint256(grant) * handler.expectedReleased(id - 1) / count;
+            (uint128 amount, uint16 bps) = token.grants(who);
+            assertEq(amount, handler.originalAmount(who));
+            assertEq(bps, handler.expectedBps(who));
+            uint256 balance = token.balanceOf(who);
+            uint256 floor = amount;
+            if (handler.releaseObserved()) {
+                floor = (uint256(amount) * (10_000 - bps) + 9999) / 10_000;
             }
+            assertGe(balance, floor);
             assertEq(token.lockedBalanceOf(who), floor);
-            assertGe(token.balanceOf(who), floor);
+            assertEq(token.spendableBalanceOf(who), handler.releaseObserved() ? balance - floor : 0);
         }
     }
 

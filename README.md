@@ -1,6 +1,6 @@
 # New Tibet Coin (`TIBET`)
 
-Fixed-supply ERC-20 with direct-wallet grants and round-wide instalments released by the [New Tibet Foundation](https://newtibet.com/) Safe.
+Fixed-supply ERC-20 with direct-wallet grants released individually by the [New Tibet Foundation](https://newtibet.com/) Safe.
 
 ## Contract summary
 
@@ -32,7 +32,7 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 ## Manual release candidate
 
-At listing, the Safe calls `enableTransfers()` once and releases the first investor quarter. Subsequent investor and team releases each require a Safe transaction. Holders own and vote their full balances. The Safe can sign early, and a missed signing delays the release. This candidate needs independent review against v19.
+At distribution, the Safe sets the share of each grant available at listing (investors 25%, team 0%). It opens transfers once with `enableTransfers()`, then raises each holder’s cumulative percentage as instalments fall due. Independently acquired TIBET is spendable after listing. This candidate needs independent review against v19.
 
 [Safe signing guide and local rehearsal](TRANSFER_RESTRICTIONS.md) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](AUDIT_SCOPE.md)
 

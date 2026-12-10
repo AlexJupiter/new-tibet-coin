@@ -25,14 +25,11 @@ contract DeployNewTibetCoin is Script {
         if (address(token) != expectedToken) {
             revert UnexpectedTokenAddress(expectedToken, address(token));
         }
-        (uint16 investorTotal, uint16 investorReleased) = token.rounds(1);
-        (uint16 teamTotal, uint16 teamReleased) = token.rounds(2);
         if (
             token.foundationSafe() != foundationSafe
                 || token.totalSupply() != token.INITIAL_SUPPLY()
                 || token.balanceOf(foundationSafe) != token.INITIAL_SUPPLY()
-                || token.transfersEnabled() || token.roundCount() != 2 || investorTotal != 4
-                || teamTotal != 8 || investorReleased != 0 || teamReleased != 0
+                || token.transfersEnabled()
         ) {
             revert DeploymentInvariantFailed();
         }

@@ -1,32 +1,21 @@
-# Manual round releases
+# Manual releases per holder
 
-The Safe delivers actual TIBET to each holder using `distributeLocked(recipient, amount, roundId)`. The holder can delegate the full balance immediately. Each wallet has at most one outstanding grant. A participant in two active rounds needs two addresses. Ordinary Safe transfers deliver free tokens and cannot be converted into a grant afterwards.
+The Foundation Safe sends TIBET to the holder’s wallet and sets the cumulative percentage of that grant available at listing. One basis point is 0.01%. The percentage applies only to the original grant. After listing, other TIBET in the same wallet is freely spendable. Delegation uses the full balance.
 
 ## Foundation signing timetable
 
-Offsets use the original UTC date and time of the listing transaction. For a shorter target month, use its last day. The Foundation maintains these dates off-chain.
+| Holders | Initial `releasedBps` | Later months from listing | New cumulative `releasedBps`, in order |
+| --- | ---: | --- | --- |
+| Early investors | 2500 (25%) | 3, 6, 9 | 5000, 7500, 10000 |
+| Founding team | 0 | 12, 15, 18, 21, 24, 27, 30, 33 | 1250, 2500, 3750, 5000, 6250, 7500, 8750, 10000 |
 
-| Round | Months from listing | Target instalment | Cumulative share of the original grant |
-| --- | --- | --- | --- |
-| 1 · Early investors | 0, 3, 6, 9 | 1 through 4 | 25%, 50%, 75%, 100% |
-| 2 · Founding team | 12, 15, 18, 21, 24, 27, 30, 33 | 1 through 8 | 12.5%, 25%, 37.5%, 50%, 62.5%, 75%, 87.5%, 100% |
+1. **Distribute.** Call `distributeLocked(holder, amount, releasedBps)` once per grant. Check the recipient, amount in base units and initial percentage against the signed agreement. Reconcile the `GrantDistributed` event, `grants(holder)` and `balanceOf(holder)` for every recipient. An ordinary `transfer` sends unrestricted tokens. A later call can lock only tokens it delivers itself.
+2. **List.** Call `enableTransfers()` once. Each preset percentage takes effect together. Use the listing block’s UTC timestamp for the signing calendar. Count each offset from that original date and clamp to the last day of shorter months.
+3. **Release.** In Safe **Apps → Transaction Builder**, enter the token address on the approved chain, load its verified ABI, select `setReleasedBps(holder, releasedBps)` and leave the value at **0 ETH**. For an investor’s month-three release enter their address and **5000**. For a team member’s first anniversary enter **1250**. Add one call per holder to the batch. Compare the addresses, current `grants(holder)` values and cumulative targets with the dated roster before signing. Simulate, execute, then reconcile every `ReleaseUpdated` event and resulting percentage with the roster.
 
-1. **Distribute.** Check the token, recipient, base-unit amount, round and current progress. Reconcile `allocations(holder)`, `balanceOf(holder)` and the allocation event against the grant ledger. Late grants inherit current round progress immediately. A fully released round delivers a fully spendable grant.
-2. **List.** Execute `enableTransfers()` once. The same transaction records `transfersEnabledAt`, opens general transfers and advances investor round 1 to 1/4. The team stays at 0/8. An active grant limits transfers, allowance spends and burns. Separate purchases remain spendable above the floor.
-3. **Release.** Check the due date and read `rounds(roundId)` again immediately before signing. Open Safe **Apps → Transaction Builder** and enter the candidate token address on the approved chain. Load its verified ABI, select `releaseInstalment`, leave the value at **0 ETH**, and check the inner operation is **CALL**. Use **Add new transaction → Create Batch → Send Batch**, confirm with the required Safe owners, then execute. Compare the mined event and getter with the approved target.
+Only the Safe can increase a percentage. A duplicate target for the same grant reverts and can revert the entire batch. An omitted address stays at its previous percentage. The Safe can approve 100% in one step and an early or excessive release is irreversible. New grants after listing use their specified initial percentage immediately. Each wallet supports one outstanding grant. Before reusing an address after 100%, retire pending release instructions for the old grant. A fresh address avoids confusing the two.
 
-| Safe field | Month 3 · Investor | Month 12 · Team |
-| --- | --- | --- |
-| Destination | Candidate token | Candidate token |
-| Method | `releaseInstalment(uint32,uint16)` | Same |
-| `roundId` | `1` | `2` |
-| `targetInstalment` | `2` | `1` |
-| Expected progress before → after | 1/4 → 2/4 | 0/8 → 1/8 |
-| Receipt | `InstalmentReleased(1,1,2)` | `InstalmentReleased(2,0,1)` |
-
-Release updates everyone in the round with one write. It moves no tokens and changes neither supply nor votes. The token enforces the next number. It does **not** check the due date. A missing quorum delays everyone. An early quorum can release the team during its first year or approve all remaining instalments as sequential calls in a batch. Replaying a mined target reverts. A later signature cannot reverse a release.
-
-For a new round, use `addRound(totalInstalments)` and record the ID from `RoundAdded`. Twelve monthly releases and twelve annual releases use the same denominator of 12. Record the approved cadence and dates in the signing timetable. The holder makes no claim. Moving outstanding principal into custody or staking is a separate product decision for either candidate.
+For future rounds, record the dates, addresses and cumulative percentages off-chain. For four annual releases, set 2500, 5000, 7500 and 10000 on the agreed anniversaries. Targets have 0.01% precision. Each release rounds down to token base units. At 100% the full original amount is available.
 
 ## Local Anvil example
 
@@ -46,16 +35,16 @@ args=$(cast abi-encode 'args(address)' "$safe")
 token=$(cast send --unlocked --from "$deployer" --json --create "${creation}${args#0x}" | jq -er .contractAddress)
 safe_call() { cast send --unlocked --from "$safe" --json "$token" "$@"; }
 read_token() { cast call "$token" "$@"; }
-safe_call 'distributeLocked(address,uint256,uint32)' "$holder" "$(cast to-wei 1000)" 1
+safe_call 'distributeLocked(address,uint128,uint16)' "$holder" "$(cast to-wei 1000)" 2500
 safe_call 'enableTransfers()'
 cast send --unlocked --from "$holder" "$token" 'transfer(address,uint256)' "$deployer" "$(cast to-wei 250)"
 safe_call 'transfer(address,uint256)' "$holder" "$(cast to-wei 100)"
-read_token 'rounds(uint32)(uint16,uint16)' 1
-safe_call 'releaseInstalment(uint32,uint16)' 1 2
-read_token 'rounds(uint32)(uint16,uint16)' 1
+read_token 'spendableBalanceOf(address)(uint256)' "$holder"
+safe_call 'setReleasedBps(address,uint16)' "$holder" 5000
+read_token 'grants(address)(uint128,uint16)' "$holder"
 read_token 'balanceOf(address)(uint256)' "$holder"
 read_token 'lockedBalanceOf(address)(uint256)' "$holder"
 read_token 'spendableBalanceOf(address)(uint256)' "$holder"
 ```
 
-For the 1,000 TIBET grant, the holder has spent 250 and received 100 independently. Their balance stays at 850 throughout the release. The lock falls from 750 to 500 and the spendable amount increases from 100 to 350. The release selector is `0xc919bebd`. Running the exact release command twice reverts the second transaction.
+The holder spends 250 TIBET and receives 100 separately. Raising the grant to 50% keeps the wallet balance at 850 TIBET, lowers the locked balance to 500 and raises the spendable balance from 100 to 350.

@@ -4,13 +4,7 @@ pragma solidity 0.8.37;
 import { Test } from "forge-std/Test.sol";
 import { NewTibetCoin } from "../src/NewTibetCoin.sol";
 
-// This same fixture compiles against v19 and both candidates; run only supported calls.
-interface IRoundCalls {
-    function distributeLocked(address recipient, uint256 amount, uint32 id) external;
-    function releaseInstalment(uint32 id, uint16 target) external;
-}
-
-contract RoundGasTest is Test {
+contract GrantGasTest is Test {
     NewTibetCoin token;
     address constant HOLDER = address(0xa11ce);
     address constant EXISTING = address(0xb0b);
@@ -26,7 +20,7 @@ contract RoundGasTest is Test {
     }
 
     function _send(address from, address to) private {
-        vm.warp(LISTING + 88 days); // 29 April: both candidates have released exactly 1/4.
+        vm.warp(LISTING + 88 days); // Compare with the automatic candidate at its first quarter.
         vm.prank(from);
         assertTrue(token.transfer(to, 1 ether));
     }
@@ -40,11 +34,12 @@ contract RoundGasTest is Test {
     }
 
     function testAllocationAndInvestorTransfer() public {
-        IRoundCalls(address(token)).distributeLocked(FRESH, 1000 ether, 1);
+        token.distributeLocked(FRESH, 1000 ether, 2500);
         _send(FRESH, EXISTING);
     }
 
     function testInvestorRelease() public {
-        IRoundCalls(address(token)).releaseInstalment(1, 2);
+        token.distributeLocked(FRESH, 1000 ether, 2500);
+        token.setReleasedBps(FRESH, 5000);
     }
 }
