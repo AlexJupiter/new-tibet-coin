@@ -34,12 +34,14 @@ contract GrantGasTest is Test {
     }
 
     function testAllocationAndInvestorTransfer() public {
-        token.distributeLocked(FRESH, 1000 ether, 2500);
+        token.distributeLocked(FRESH, 1000 ether);
+        token.setReleasedBps(FRESH, 2500);
         _send(FRESH, EXISTING);
     }
 
     function testInvestorRelease() public {
-        token.distributeLocked(FRESH, 1000 ether, 2500);
+        token.distributeLocked(FRESH, 1000 ether);
+        token.setReleasedBps(FRESH, 2500);
         token.setReleasedBps(FRESH, 5000);
     }
 }

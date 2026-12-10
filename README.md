@@ -32,7 +32,7 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 ## Manual release candidate
 
-At distribution, the Safe sets the share of each grant available at listing (investors 25%, team 0%). It opens transfers once with `enableTransfers()`, then raises each holder’s cumulative percentage as instalments fall due. Independently acquired TIBET is spendable after listing. This candidate needs independent review against v19.
+The Safe can send fully frozen grants using `distributeLocked(holder, amount)`. At listing, `enableTransfers()` opens general transfers. Each grant stays frozen until the Safe calls `setReleasedBps(holder, releasedBps)` with its cumulative percentage (2500 = 25%). The Foundation manages the timetable off-chain. This candidate needs independent review against v19.
 
 [Safe signing guide and local rehearsal](TRANSFER_RESTRICTIONS.md) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](AUDIT_SCOPE.md)
 

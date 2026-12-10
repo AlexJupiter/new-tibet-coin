@@ -17,7 +17,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     struct Grant {
         uint128 amount;
-        uint16 releasedBps; // Cumulative share available once transfers open. 10,000 = 100%.
+        uint16 releasedBps; // Cumulative share released by the Safe. 10,000 = 100%.
     }
 
     mapping(address => Grant) public grants;
@@ -31,7 +31,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     error TransfersDisabled();
 
     event TransfersEnabled();
-    event GrantDistributed(address indexed holder, uint128 amount, uint16 releasedBps);
+    event GrantDistributed(address indexed holder, uint128 amount);
     event ReleaseUpdated(address indexed holder, uint16 releasedBps);
 
     modifier onlyFoundation() {
@@ -51,7 +51,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         _mint(foundationSafe_, INITIAL_SUPPLY);
     }
 
-    /// @notice Open transfers permanently, applying each grant's initial percentage.
+    /// @notice Permanently opens general transfers.
     function enableTransfers() external onlyFoundation {
         if (transfersEnabled) revert TransfersAlreadyEnabled();
 
@@ -59,18 +59,15 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         emit TransfersEnabled();
     }
 
-    /// @notice Deliver the grant and record its initial release percentage in one call.
-    function distributeLocked(address holder, uint128 amount, uint16 releasedBps)
-        external
-        onlyFoundation
-    {
+    /// @notice Deliver a fully frozen grant from the Safe.
+    function distributeLocked(address holder, uint128 amount) external onlyFoundation {
         if (
             holder == address(0) || holder == foundationSafe || holder == address(this)
-                || amount == 0 || releasedBps > 10_000 || lockedBalanceOf(holder) != 0
+                || amount == 0 || lockedBalanceOf(holder) != 0
         ) revert InvalidGrant();
         _transfer(foundationSafe, holder, amount);
-        grants[holder] = Grant(amount, releasedBps);
-        emit GrantDistributed(holder, amount, releasedBps);
+        grants[holder] = Grant(amount, 0);
+        emit GrantDistributed(holder, amount);
     }
 
     /// @notice Increase the cumulative share of this holder's original grant, in basis points.
@@ -87,7 +84,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     function lockedBalanceOf(address holder) public view returns (uint256) {
         Grant memory grant = grants[holder];
         uint256 amount = grant.amount;
-        if (amount == 0 || !transfersEnabled) return amount;
+        if (amount == 0) return 0;
         return amount - amount * grant.releasedBps / 10_000;
     }
 

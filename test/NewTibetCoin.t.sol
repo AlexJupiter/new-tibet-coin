@@ -129,8 +129,10 @@ contract NewTibetCoinTest is Test {
     function test_PermitCannotSpendTheUnreleasedGrant() public {
         address owner = vm.addr(PERMIT_OWNER_KEY);
         vm.prank(address(foundationSafe));
-        token.distributeLocked(owner, 100, 2500);
+        token.distributeLocked(owner, 100);
         _enableTransfers();
+        vm.prank(address(foundationSafe));
+        token.setReleasedBps(owner, 2500);
         uint256 deadline = block.timestamp + 1 days;
         (uint8 v, bytes32 r, bytes32 s) =
             vm.sign(PERMIT_OWNER_KEY, _permitDigest(owner, spender, 100, 0, deadline));

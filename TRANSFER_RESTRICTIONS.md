@@ -1,21 +1,21 @@
 # Manual releases per holder
 
-The Foundation Safe sends TIBET to the holder’s wallet and sets the cumulative percentage of that grant available at listing. One basis point is 0.01%. The percentage applies only to the original grant. After listing, other TIBET in the same wallet is freely spendable. Delegation uses the full balance.
+The Foundation Safe sends the full grant to the holder’s wallet. It stays frozen until the Safe explicitly releases a percentage for that address. Percentages are cumulative shares of the original grant. Enter 2500 basis points for 25% or 1250 for 12.5%. After listing, other TIBET in the same wallet is spendable. Delegation uses the full balance.
 
 ## Foundation signing timetable
 
-| Holders | Initial `releasedBps` | Later months from listing | New cumulative `releasedBps`, in order |
-| --- | ---: | --- | --- |
-| Early investors | 2500 (25%) | 3, 6, 9 | 5000, 7500, 10000 |
-| Founding team | 0 | 12, 15, 18, 21, 24, 27, 30, 33 | 1250, 2500, 3750, 5000, 6250, 7500, 8750, 10000 |
+| Holders | Months from listing | Cumulative targets for `setReleasedBps`, in order |
+| --- | --- | --- |
+| Early investors | 0, 3, 6, 9 | 2500, 5000, 7500, 10000 |
+| Founding team | 12, 15, 18, 21, 24, 27, 30, 33 | 1250, 2500, 3750, 5000, 6250, 7500, 8750, 10000 |
 
-1. **Distribute.** Call `distributeLocked(holder, amount, releasedBps)` once per grant. Check the recipient, amount in base units and initial percentage against the signed agreement. Reconcile the `GrantDistributed` event, `grants(holder)` and `balanceOf(holder)` for every recipient. An ordinary `transfer` sends unrestricted tokens. A later call can lock only tokens it delivers itself.
-2. **List.** Call `enableTransfers()` once. Each preset percentage takes effect together. Use the listing block’s UTC timestamp for the signing calendar. Count each offset from that original date and clamp to the last day of shorter months.
-3. **Release.** In Safe **Apps → Transaction Builder**, enter the token address on the approved chain, load its verified ABI, select `setReleasedBps(holder, releasedBps)` and leave the value at **0 ETH**. For an investor’s month-three release enter their address and **5000**. For a team member’s first anniversary enter **1250**. Add one call per holder to the batch. Compare the addresses, current `grants(holder)` values and cumulative targets with the dated roster before signing. Simulate, execute, then reconcile every `ReleaseUpdated` event and resulting percentage with the roster.
+1. **Distribute.** Call `distributeLocked(holder, amount)` with the signed recipient and amount in base units. Reconcile `GrantDistributed`, `grants(holder)` and the wallet balance. Each grant starts at 0%, including grants delivered after listing. Ordinary `transfer` sends unrestricted tokens.
+2. **List.** Call `enableTransfers()` once to open general transfers. Every grant remains fully frozen. For the investors’ first 25% at listing, put `enableTransfers()` first in a Safe batch, followed by a separate `setReleasedBps(holder, 2500)` call for each early investor. The team requires no release call at listing.
+3. **Release.** In Safe **Apps → Transaction Builder**, enter the token address on the approved chain, load its verified ABI, select `setReleasedBps` and leave the value at **0 ETH**. At investor month three enter the holder’s address and **5000**, bringing them to 50%. Add one call per holder. Compare addresses, current grant percentages and targets against the dated roster before signing. Simulate, execute and reconcile the `ReleaseUpdated` events.
 
-Only the Safe can increase a percentage. A duplicate target for the same grant reverts and can revert the entire batch. An omitted address stays at its previous percentage. The Safe can approve 100% in one step and an early or excessive release is irreversible. New grants after listing use their specified initial percentage immediately. Each wallet supports one outstanding grant. Before reusing an address after 100%, retire pending release instructions for the old grant. A fresh address avoids confusing the two.
+The Foundation keeps the dates off-chain. Count months from the listing block’s UTC date and time, clamping to the last day of shorter months. Future rounds use the same release call on the agreed dates. Targets have 0.01% precision and release whole token base units, including the last unit at 100%.
 
-For future rounds, record the dates, addresses and cumulative percentages off-chain. For four annual releases, set 2500, 5000, 7500 and 10000 on the agreed anniversaries. Targets have 0.01% precision. Each release rounds down to token base units. At 100% the full original amount is available.
+Only the Safe can increase a grant’s percentage. An omitted address stays at its previous target. A duplicate target reverts and can revert the entire batch. An early or excessive release is irreversible. Each wallet supports one outstanding grant. Before reusing an address after 100%, retire pending instructions for the old grant.
 
 ## Local Anvil example
 
@@ -35,8 +35,11 @@ args=$(cast abi-encode 'args(address)' "$safe")
 token=$(cast send --unlocked --from "$deployer" --json --create "${creation}${args#0x}" | jq -er .contractAddress)
 safe_call() { cast send --unlocked --from "$safe" --json "$token" "$@"; }
 read_token() { cast call "$token" "$@"; }
-safe_call 'distributeLocked(address,uint128,uint16)' "$holder" "$(cast to-wei 1000)" 2500
+safe_call 'distributeLocked(address,uint128)' "$holder" "$(cast to-wei 1000)"
 safe_call 'enableTransfers()'
+read_token 'lockedBalanceOf(address)(uint256)' "$holder"     # 1000 TIBET in base units
+read_token 'spendableBalanceOf(address)(uint256)' "$holder"  # 0
+safe_call 'setReleasedBps(address,uint16)' "$holder" 2500
 cast send --unlocked --from "$holder" "$token" 'transfer(address,uint256)' "$deployer" "$(cast to-wei 250)"
 safe_call 'transfer(address,uint256)' "$holder" "$(cast to-wei 100)"
 read_token 'spendableBalanceOf(address)(uint256)' "$holder"

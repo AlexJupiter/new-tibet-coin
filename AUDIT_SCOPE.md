@@ -2,7 +2,7 @@
 
 ## Manual per-holder candidate
 
-Review the [per-holder grant model](TRANSFER_RESTRICTIONS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify the one-way listing switch, atomic Safe-funded grants, per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
+Review the [per-holder grant model](TRANSFER_RESTRICTIONS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
 
 Cure53 verified fixes on v19. This manual candidate and the [automatic alternative](https://github.com/AlexJupiter/new-tibet-coin/pull/40) each need independent review. The remaining sections record the historical audit scope and assumptions.
 

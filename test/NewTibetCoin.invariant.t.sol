@@ -84,14 +84,13 @@ contract NewTibetCoinHandler {
         releaseObserved = true;
     }
 
-    function grant(uint256 actorSeed, uint256 amountSeed, uint16 bpsSeed) external {
+    function grant(uint256 actorSeed, uint256 amountSeed) external {
         address holder = actorAddress(actorSeed);
         uint128 amount = uint128(_amount(amountSeed, token.balanceOf(address(this))));
         if (amount == 0 || token.lockedBalanceOf(holder) != 0) return;
-        uint16 bps = bpsSeed % 10_001;
-        token.distributeLocked(holder, amount, bps);
+        token.distributeLocked(holder, amount);
         originalAmount[holder] = amount;
-        expectedBps[holder] = bps;
+        expectedBps[holder] = 0;
     }
 
     function advanceGrant(uint256 actorSeed, uint16 bpsSeed) external {
@@ -176,10 +175,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
             assertEq(amount, handler.originalAmount(who));
             assertEq(bps, handler.expectedBps(who));
             uint256 balance = token.balanceOf(who);
-            uint256 floor = amount;
-            if (handler.releaseObserved()) {
-                floor = (uint256(amount) * (10_000 - bps) + 9999) / 10_000;
-            }
+            uint256 floor = (uint256(amount) * (10_000 - bps) + 9999) / 10_000;
             assertGe(balance, floor);
             assertEq(token.lockedBalanceOf(who), floor);
             assertEq(token.spendableBalanceOf(who), handler.releaseObserved() ? balance - floor : 0);
