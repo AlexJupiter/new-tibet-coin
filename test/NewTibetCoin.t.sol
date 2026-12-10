@@ -126,6 +126,26 @@ contract NewTibetCoinTest is Test {
         assertEq(token.balanceOf(recipient), value);
     }
 
+    function test_PermitCannotSpendTheUnreleasedGrant() public {
+        address owner = vm.addr(PERMIT_OWNER_KEY);
+        vm.prank(address(foundationSafe));
+        token.distributeLocked(owner, 100);
+        _enableTransfers();
+        vm.prank(address(foundationSafe));
+        token.setReleasedBps(owner, 2500);
+        uint256 deadline = block.timestamp + 1 days;
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(PERMIT_OWNER_KEY, _permitDigest(owner, spender, 100, 0, deadline));
+        token.permit(owner, spender, 100, deadline, v, r, s);
+        vm.startPrank(spender);
+        vm.expectRevert(NewTibetCoin.LockedBalance.selector);
+        token.transferFrom(owner, recipient, 26);
+        assertEq(token.allowance(owner, spender), 100);
+        assertTrue(token.transferFrom(owner, recipient, 25));
+        vm.stopPrank();
+        assertEq(token.allowance(owner, spender), 75);
+    }
+
     function test_OnlyFoundationSafeCanEnableTransfers() public {
         vm.expectRevert(abi.encodeWithSelector(NewTibetCoin.Unauthorized.selector, holder));
         vm.prank(holder);

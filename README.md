@@ -1,6 +1,6 @@
 # New Tibet Coin (`TIBET`)
 
-Minimal fixed-supply ERC-20 with a [New Tibet Foundation](https://newtibet.com/)-controlled, one-way transfer release.
+Fixed-supply ERC-20 with direct-wallet grants released individually by the [New Tibet Foundation](https://newtibet.com/) Safe.
 
 ## Contract summary
 
@@ -30,22 +30,18 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 | NTF-01-001 · Target-network deployment gas checks | Addressed, confirmed by Cure53 |
 | NTF-01-002 · Approved deployment-address binding | Addressed, confirmed by Cure53 |
 
-## Transfer restriction
+## Manual release candidate
 
-- Before release, the Foundation Safe can distribute tokens but no other holder can transfer or
-  burn them.
-- The Foundation Safe can call `enableTransfers()` once.
-- Release is global and irreversible.
-- There is no owner framework, pause, blacklist, tax, rebase, confiscation, distributor registry,
-  individual lock, administrator migration or external mint function.
+The Safe can send fully frozen grants using `distributeLocked(holder, amount)`. At listing, `enableTransfers()` opens general transfers. Each grant stays frozen until the Safe calls `setReleasedBps(holder, releasedBps)` with its cumulative percentage (2500 = 25%). The Foundation manages the timetable off-chain. This candidate needs independent review against v19.
 
-See [`TRANSFER_RESTRICTIONS.md`](TRANSFER_RESTRICTIONS.md) for the operating sequence and
-[`AUDIT_SCOPE.md`](AUDIT_SCOPE.md) for the audit boundary.
+[Safe signing guide and local rehearsal](TRANSFER_RESTRICTIONS.md) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](AUDIT_SCOPE.md)
 
 <a id="sepolia-tibet-test-deployment"></a>
 <a id="production-deployment"></a>
 
 ## Deploy on Sepolia or Ethereum mainnet
+
+**Historical v19 walkthrough.** The pinned tag, hashes, sizes, test count, gas settings and rehearsal records below apply to v19. For the manual candidate use the [local rehearsal](TRANSFER_RESTRICTIONS.md#local-anvil-example).
 
 Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 

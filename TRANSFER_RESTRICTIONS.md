@@ -1,33 +1,62 @@
-# Transfer-restriction model
+# Manual releases per holder
 
-The token has two states controlled by one irreversible boolean.
+The Foundation Safe sends the full grant to the holder’s wallet. It stays frozen until the Safe explicitly releases a percentage for that address. Percentages are cumulative shares of the original grant. Enter 2500 basis points for 25% or 1250 for 12.5%. After listing, other TIBET in the same wallet is spendable. Delegation uses the full balance.
 
-## Distribution phase
+## Foundation signing timetable
 
-`transfersEnabled == false`
+| Holders | Months from listing | Cumulative targets for `setReleasedBps`, in order |
+| --- | --- | --- |
+| Early investors | 0, 3, 6, 9 | 2500, 5000, 7500, 10000 |
+| Founding team | 12, 15, 18, 21, 24, 27, 30, 33 | 1250, 2500, 3750, 5000, 6250, 7500, 8750, 10000 |
 
-- The Foundation Safe holds the initial supply.
-- The Safe can distribute or burn its own tokens.
-- Recipients own their balances and may delegate voting power.
-- Recipients may create approvals and EIP-2612 permits, but the approved spender cannot move tokens.
-- No other address can transfer, `transferFrom`, burn or `burnFrom` tokens, including through a
-  zero-value transfer.
+1. **Distribute.** Call `distributeLocked(holder, amount)` with the signed recipient and amount in base units. Reconcile `GrantDistributed`, `grants(holder)` and the wallet balance. Each grant starts at 0%, including grants delivered after listing. Ordinary `transfer` sends unrestricted tokens.
+2. **List.** Call `enableTransfers()` once to open general transfers. Every grant remains fully frozen. For the investors’ first 25% at listing, put `enableTransfers()` first in a Safe batch, followed by a separate `setReleasedBps(holder, 2500)` call for each early investor. The team requires no release call at listing.
+3. **Release.** In Safe **Apps → Transaction Builder**, enter the token address on the approved chain, load its verified ABI, select `setReleasedBps` and leave the value at **0 ETH**. At investor month three enter the holder’s address and **5000**, bringing them to 50%. Add one call per holder. Compare addresses, current grant percentages and targets against the dated roster before signing. Simulate, execute and reconcile the `ReleaseUpdated` events.
 
-## Released phase
+The Foundation keeps the dates off-chain. Count months from the listing block’s UTC date and time, clamping to the last day of shorter months. Future rounds use the same release call on the agreed dates. Targets have 0.01% precision and release whole token base units, including the last unit at 100%.
 
-The Foundation Safe calls `enableTransfers()` once.
+Only the Safe can increase a grant’s percentage. An omitted address stays at its previous target. A duplicate target reverts and can revert the entire batch. An early or excessive release is irreversible. Each wallet supports one outstanding grant. Before reusing an address after 100%, retire pending instructions for the old grant.
 
-- `transfersEnabled` becomes `true` permanently.
-- Every holder can use standard ERC-20 transfers and burns immediately.
-- Allowances and permits created before release become usable immediately.
-- There is no pause, reversal, administrator migration, distributor registry or individual lock.
+## Safe Transaction Builder examples
 
-## Foundation operating sequence
+These are unsigned previews using the local rehearsal token address and a test holder. Select the approved network and deployed token for an actual distribution. Both calls send **0 ETH**.
 
-1. Deploy the token with the Foundation Safe address.
-2. Distribute tokens from the Safe while general transfers remain disabled.
-3. Reconcile balances and obtain the required Safe approval for release.
-4. Execute `enableTransfers()` through the Safe.
+| Send a fully frozen 1,000 TIBET grant | Release 25% of that same grant |
+| --- | --- |
+| `distributeLocked` takes the holder and `1000000000000000000000` base units (18 decimals). | After listing, `setReleasedBps` takes the holder and `2500` basis points. The grant remains in their wallet. |
+| ![Safe grant form showing distributeLocked and 1,000 TIBET in base units](docs/images/manual-grant.jpg) | ![Safe release form showing setReleasedBps and 2500 basis points](docs/images/manual-release.jpg) |
 
-Different vesting schedules require separate vesting contracts. They are intentionally outside
-the token contract.
+## Local Anvil example
+
+Use a fresh local node to rehearse with test accounts. The commands below impersonate a contract address as the Foundation Safe and exercise the real candidate token. The production multisig requires its usual signatures. In one terminal run `anvil --port 18547 --chain-id 31337 --silent`. In another run these commands from the repository root.
+
+```bash
+export ETH_RPC_URL=http://127.0.0.1:18547
+test "$(cast chain-id)" = 31337 || exit 1
+deployer=$(cast rpc eth_accounts | jq -r '.[0]')
+holder=$(cast rpc eth_accounts | jq -r '.[1]')
+safe=0x0000000000000000000000000000000000001234
+cast rpc anvil_setCode "$safe" 0x00
+cast rpc anvil_setBalance "$safe" 0x8AC7230489E80000
+cast rpc anvil_impersonateAccount "$safe"
+creation=$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)
+args=$(cast abi-encode 'args(address)' "$safe")
+token=$(cast send --unlocked --from "$deployer" --json --create "${creation}${args#0x}" | jq -er .contractAddress)
+safe_call() { cast send --unlocked --from "$safe" --json "$token" "$@"; }
+read_token() { cast call "$token" "$@"; }
+safe_call 'distributeLocked(address,uint128)' "$holder" "$(cast to-wei 1000)"
+safe_call 'enableTransfers()'
+read_token 'lockedBalanceOf(address)(uint256)' "$holder"     # 1000 TIBET in base units
+read_token 'spendableBalanceOf(address)(uint256)' "$holder"  # 0
+safe_call 'setReleasedBps(address,uint16)' "$holder" 2500
+cast send --unlocked --from "$holder" "$token" 'transfer(address,uint256)' "$deployer" "$(cast to-wei 250)"
+safe_call 'transfer(address,uint256)' "$holder" "$(cast to-wei 100)"
+read_token 'spendableBalanceOf(address)(uint256)' "$holder"
+safe_call 'setReleasedBps(address,uint16)' "$holder" 5000
+read_token 'grants(address)(uint128,uint16)' "$holder"
+read_token 'balanceOf(address)(uint256)' "$holder"
+read_token 'lockedBalanceOf(address)(uint256)' "$holder"
+read_token 'spendableBalanceOf(address)(uint256)' "$holder"
+```
+
+The holder spends 250 TIBET and receives 100 separately. Raising the grant to 50% keeps the wallet balance at 850 TIBET, lowers the locked balance to 500 and raises the spendable balance from 100 to 350.

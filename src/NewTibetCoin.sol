@@ -15,12 +15,29 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     address public immutable foundationSafe;
     bool public transfersEnabled;
 
+    struct Grant {
+        uint128 amount;
+        uint16 releasedBps; // Cumulative share released by the Safe. 10,000 = 100%.
+    }
+
+    mapping(address => Grant) public grants;
+
+    error InvalidGrant();
+    error InvalidRelease();
+    error LockedBalance();
     error InvalidFoundationSafe();
     error Unauthorized(address caller);
     error TransfersAlreadyEnabled();
     error TransfersDisabled();
 
     event TransfersEnabled();
+    event GrantDistributed(address indexed holder, uint128 amount);
+    event ReleaseUpdated(address indexed holder, uint16 releasedBps);
+
+    modifier onlyFoundation() {
+        if (_msgSender() != foundationSafe) revert Unauthorized(_msgSender());
+        _;
+    }
 
     constructor(address foundationSafe_)
         ERC20("New Tibet Coin", "TIBET")
@@ -34,21 +51,52 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         _mint(foundationSafe_, INITIAL_SUPPLY);
     }
 
-    /// @notice Permanently enables transfers for every holder.
-    function enableTransfers() external {
-        if (_msgSender() != foundationSafe) revert Unauthorized(_msgSender());
+    /// @notice Permanently opens general transfers.
+    function enableTransfers() external onlyFoundation {
         if (transfersEnabled) revert TransfersAlreadyEnabled();
 
         transfersEnabled = true;
         emit TransfersEnabled();
     }
 
-    /// @dev Before release, only the Foundation Safe can be the source of a balance reduction.
+    /// @notice Deliver a fully frozen grant from the Safe.
+    function distributeLocked(address holder, uint128 amount) external onlyFoundation {
+        bool reserved = holder == foundationSafe || holder == address(this) || holder == address(0);
+        require(!reserved && amount != 0 && lockedBalanceOf(holder) == 0, InvalidGrant());
+        _transfer(foundationSafe, holder, amount);
+        grants[holder] = Grant(amount, 0);
+        emit GrantDistributed(holder, amount);
+    }
+
+    /// @notice Increase the cumulative share of this holder's original grant, in basis points.
+    function setReleasedBps(address holder, uint16 releasedBps) external onlyFoundation {
+        if (!transfersEnabled) revert TransfersDisabled();
+        Grant storage grant = grants[holder];
+        require(grant.amount != 0, InvalidRelease());
+        require(releasedBps > grant.releasedBps && releasedBps <= 10_000, InvalidRelease());
+        grant.releasedBps = releasedBps;
+        emit ReleaseUpdated(holder, releasedBps);
+    }
+
+    function lockedBalanceOf(address holder) public view returns (uint256) {
+        Grant storage grant = grants[holder];
+        uint256 amount = grant.amount;
+        return amount == 0 ? 0 : amount - amount * grant.releasedBps / 10_000;
+    }
+
+    function spendableBalanceOf(address holder) external view returns (uint256) {
+        if (!transfersEnabled && holder != foundationSafe) return 0;
+        return balanceOf(holder) - lockedBalanceOf(holder);
+    }
+
+    /// @dev Only the Safe may distribute before listing. Every holder debit must preserve its floor.
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
-        if (!transfersEnabled && from != address(0) && from != foundationSafe) {
-            revert TransfersDisabled();
+        if (!transfersEnabled) {
+            require(from == address(0) || from == foundationSafe, TransfersDisabled());
         }
         super._update(from, to, value);
+        uint256 floor = lockedBalanceOf(from);
+        require(floor == 0 || balanceOf(from) >= floor, LockedBalance());
     }
 
     function nonces(address owner) public view override(ERC20Permit, Nonces) returns (uint256) {
