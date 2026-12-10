@@ -86,3 +86,28 @@ that deployment and resolve the discrepancy before a replacement.
 
 3. After the receipts confirm, reconcile **every** recipient at the same confirmed block with the approved ledger. Read `allocations(address)(uint32,uint256)` for the ID and principal, `schedules(uint32)(uint16,uint16,uint16,uint16)` for the terms, and `balanceOf`, `lockedBalanceOf` and `spendableBalanceOf` for the actual balances. Match the `AllocationDistributed` and `Transfer` events. Before activation, a scheduled holder's locked amount equals the grant and their spendable balance is zero. Include any separate ordinary purchases or transfers in the total balance. Resolve discrepancies before listing.
 4. At public listing the Foundation Safe calls `enableTransfers()` on the verified token with zero ETH, CALL, calldata `0xaf35c6c7`. Record the receipt, check `transfersEnabledAt()` against the execution block timestamp, and verify investor and team floors. Existing allowances immediately apply to spendable balances. Publish the verified address, audit and deployment and activation receipts.
+
+## Safe walkthrough for a yearly release schedule
+
+This example publishes four yearly releases and assigns 1,000 TIBET to one wallet. With activation on 31 January 2027, 250 TIBET becomes spendable on 31 January in each of 2028, 2029, 2030 and 2031, at the activation time in UTC.
+
+**1. Open Transaction Builder.** In [Safe Wallet](https://app.safe.global/), select the Foundation Safe and the network where the revised TIBET contract was deployed. Choose **Home → Build transaction** in the workspace, or open **Apps → Transaction Builder** from the Safe account. The screenshots show Safe’s demo account. [Safe’s illustrated guide](https://help.safe.global/articles/4180673514-transaction-builder)
+
+![Safe Workspace home with the Build transaction button beside Swap](docs/images/safe-build-transaction.png)
+
+**2. Enter the annual terms.** Paste the verified **TIBET token contract address** into **Enter Address or ENS Name**. Leave **Custom data** off. If the functions do not load, paste the contract ABI from its verified explorer page into **Enter ABI**. Select the `addSchedule` method that shows **four fields**. The two-field version creates quarterly releases.
+
+![Safe Transaction Builder showing the contract address and ABI fields](docs/images/safe-transaction-builder.png)
+
+| Field, in Safe’s display order | Enter | Meaning |
+| --- | ---: | --- |
+| `firstUnlockMonths` | `12` | Wait 12 calendar months for the first release. |
+| `instalments` | `4` | Release the grant in four equal shares. |
+| `startOffsetDays` | `0` | Count from the activation timestamp with zero extra days. |
+| `intervalMonths` | `12` | Wait 12 calendar months between releases. |
+
+**3. Publish and record the ID.** Choose **Add new transaction → Create Batch**. Review the single call to the verified token with **0 ETH** and the arguments **12, 4, 0, 12**. The token call’s data begins with `0x1a93e431`. Choose **Send Batch**, collect the required owner confirmations in **Transactions → Queue**, and execute. In the successful transaction receipt, read `scheduleId` from the token’s `ScheduleAdded` event. Publishing the terms moves no tokens.
+
+**4. Assign the grant.** Build a separate **0 ETH** call to the same token. Choose `distributeLocked`, enter the holder’s wallet as `recipient`, enter `1000000000000000000000` as `amount` (1,000 TIBET in base units), and use the emitted ID as `scheduleId`. Preview the grant, review and execute through the Safe, then check `allocations(recipient)` for that ID and amount. [Distribution checklist](#distribution-and-irreversible-release)
+
+At public listing, the Foundation executes `enableTransfers()` once for all rounds. Publishing a round later still uses that original activation time. Each anniversary releases automatically.
