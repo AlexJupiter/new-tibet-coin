@@ -19,29 +19,20 @@ contract GrantGasTest is Test {
         token.enableTransfers();
     }
 
-    function _send(address from, address to) private {
-        vm.warp(LISTING + 88 days); // Compare with the automatic candidate at its first quarter.
-        vm.prank(from);
-        assertTrue(token.transfer(to, 1 ether));
+    function testOrdinaryTransfers() public {
+        vm.warp(LISTING + 88 days);
+        vm.startPrank(HOLDER);
+        assertTrue(token.transfer(EXISTING, 1 ether));
+        assertTrue(token.transfer(FRESH, 1 ether));
+        vm.stopPrank();
     }
 
-    function testOrdinaryExisting() public {
-        _send(HOLDER, EXISTING);
-    }
-
-    function testOrdinaryFresh() public {
-        _send(HOLDER, FRESH);
-    }
-
-    function testAllocationAndInvestorTransfer() public {
+    function testInvestorGrantAndReleases() public {
         token.distributeLocked(FRESH, 1000 ether);
         token.setReleasedBps(FRESH, 2500);
-        _send(FRESH, EXISTING);
-    }
-
-    function testInvestorRelease() public {
-        token.distributeLocked(FRESH, 1000 ether);
-        token.setReleasedBps(FRESH, 2500);
+        vm.warp(LISTING + 88 days); // Compare both candidates at the first released quarter.
+        vm.prank(FRESH);
+        assertTrue(token.transfer(EXISTING, 1 ether));
         token.setReleasedBps(FRESH, 5000);
     }
 }

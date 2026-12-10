@@ -61,10 +61,8 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     /// @notice Deliver a fully frozen grant from the Safe.
     function distributeLocked(address holder, uint128 amount) external onlyFoundation {
-        if (
-            holder == address(0) || holder == foundationSafe || holder == address(this)
-                || amount == 0 || lockedBalanceOf(holder) != 0
-        ) revert InvalidGrant();
+        bool reserved = holder == foundationSafe || holder == address(this) || holder == address(0);
+        require(!reserved && amount != 0 && lockedBalanceOf(holder) == 0, InvalidGrant());
         _transfer(foundationSafe, holder, amount);
         grants[holder] = Grant(amount, 0);
         emit GrantDistributed(holder, amount);
@@ -74,18 +72,16 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     function setReleasedBps(address holder, uint16 releasedBps) external onlyFoundation {
         if (!transfersEnabled) revert TransfersDisabled();
         Grant storage grant = grants[holder];
-        if (grant.amount == 0 || releasedBps <= grant.releasedBps || releasedBps > 10_000) {
-            revert InvalidRelease();
-        }
+        require(grant.amount != 0, InvalidRelease());
+        require(releasedBps > grant.releasedBps && releasedBps <= 10_000, InvalidRelease());
         grant.releasedBps = releasedBps;
         emit ReleaseUpdated(holder, releasedBps);
     }
 
     function lockedBalanceOf(address holder) public view returns (uint256) {
-        Grant memory grant = grants[holder];
+        Grant storage grant = grants[holder];
         uint256 amount = grant.amount;
-        if (amount == 0) return 0;
-        return amount - amount * grant.releasedBps / 10_000;
+        return amount == 0 ? 0 : amount - amount * grant.releasedBps / 10_000;
     }
 
     function spendableBalanceOf(address holder) external view returns (uint256) {
@@ -95,12 +91,12 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     /// @dev Only the Safe may distribute before listing. Every holder debit must preserve its floor.
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
-        if (!transfersEnabled && from != address(0) && from != foundationSafe) {
-            revert TransfersDisabled();
+        if (!transfersEnabled) {
+            require(from == address(0) || from == foundationSafe, TransfersDisabled());
         }
         super._update(from, to, value);
         uint256 floor = lockedBalanceOf(from);
-        if (floor != 0 && balanceOf(from) < floor) revert LockedBalance();
+        require(floor == 0 || balanceOf(from) >= floor, LockedBalance());
     }
 
     function nonces(address owner) public view override(ERC20Permit, Nonces) returns (uint256) {
