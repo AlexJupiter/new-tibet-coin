@@ -1,6 +1,6 @@
 # New Tibet Coin (`TIBET`)
 
-Fixed-supply ERC-20 with quarterly unlocks for tokens distributed directly to holders.
+Fixed-supply ERC-20 with calendar-based unlock schedules for direct wallet allocations.
 
 ## Contract summary
 
@@ -32,20 +32,20 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 The audit report covers v19. This branch changes token bytecode and requires a fresh review.
 
-## Quarterly allocations
+## Scheduled allocations
 
-The Safe assigns purchased tokens with `distributeLocked`. At public listing, `enableTransfers()` starts every schedule from that block's UTC timestamp. Investor allocations unlock in four quarters starting immediately. Team allocations unlock in eight quarters starting at the first anniversary. The locked balance stays in the original wallet until its scheduled release. The Safe can publish additional schedules for future rounds.
+The Safe assigns purchased tokens with `distributeLocked`. At public listing, `enableTransfers()` starts every schedule from that block's UTC timestamp. Investor allocations unlock in four quarters starting immediately. Team allocations unlock in eight quarters starting at the first anniversary. The locked balance stays in the original wallet until its scheduled release. The Safe can publish future rounds with a day offset from activation and a release interval in calendar months. For example, a round can start 60 days after listing and unlock monthly.
 
-[Contract interface and unlock examples](TRANSFER_RESTRICTIONS.md) · [Candidate rehearsal and review](DEPLOYMENT.md#quarterly-candidate-rehearsal)
+[Contract interface and unlock examples](TRANSFER_RESTRICTIONS.md) · [Candidate rehearsal and review](DEPLOYMENT.md#unlock-schedule-rehearsal)
 
-The walkthrough below records the v19 deployment. Its tag, bytecode, gas figures, test totals and audit evidence belong to that revision. Use the candidate rehearsal instructions above for this branch.
+This walkthrough uses the unlock candidate. The [v19 walkthrough](https://github.com/AlexJupiter/new-tibet-coin/blob/e4deedb5f42ce734bda339320612d3acb40ff95c/README.md#deploy-on-sepolia-or-ethereum-mainnet) and historical Sepolia receipts identify the earlier release.
 
 <a id="sepolia-tibet-test-deployment"></a>
 <a id="production-deployment"></a>
 
 <a id="deploy-on-sepolia-or-ethereum-mainnet"></a>
 
-## V19 deployment walkthrough
+## Candidate deployment walkthrough
 
 Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 
@@ -124,12 +124,7 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 **1a. Download the version to rehearse**
 
-Run the commands below one at a time. Paste these exact values when Terminal asks.
-
-- **Tag:** <code>audit-<wbr>candidate-<wbr>v19</code>
-- **Commit SHA:** <code>50c2b34a<wbr>046ec795<wbr>c1fe87d4<wbr>54d816c2<wbr>3b3527d9</code>
-
-This is the SHA of the tagged rehearsal version. Main’s merge commit has a different SHA. [Passing CI for this exact commit](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/46852332261). Save the tag and full SHA to Notes.
+Use the Foundation-designated annotated candidate tag and its full 40-character commit SHA from passing CI. Save both values. The Sepolia signing rehearsal for the scheduled token is pending. Local testing of the PR can use the exact PR head SHA.
 
 </td>
 <td width="50%" valign="top">
@@ -233,22 +228,22 @@ Run each build and test check below and save its output.
 <table>
 <thead><tr><th>Column</th><th>Expected bytes</th></tr></thead>
 <tbody>
-<tr><td>Runtime Size (B)</td><td>7,929</td></tr>
-<tr><td>Initcode Size (B)</td><td>10,946</td></tr>
+<tr><td>Runtime Size (B)</td><td>10,657</td></tr>
+<tr><td>Initcode Size (B)</td><td>15,126</td></tr>
 </tbody>
 </table>
 <p>Both sizes must match. Stop on a size mismatch, compiler errors or unexpected warnings in <code>src/NewTibetCoin.sol</code>.</p>
 </li>
 <li><p><code>forge test -vvv</code></p>
-<p>Wait for the final summary. Expect <code>17 tests passed, 0 failed, 0 skipped (17 total tests)</code>.</p>
+<p>Wait for the final summary. Expect <code>34 tests passed, 0 failed, 0 skipped (34 total tests)</code>.</p>
 <table>
 <thead><tr><th>Output section</th><th>Expected result</th></tr></thead>
 <tbody>
-<tr><td>Unit and fuzz suite</td><td>16 passed, 0 failed, 0 skipped</td></tr>
+<tr><td>Unit and fuzz suite</td><td>33 passed, 0 failed, 0 skipped</td></tr>
 <tr><td>Invariant suite</td><td>1 passed, 0 failed, 0 skipped</td></tr>
 </tbody>
 </table>
-<p>The four invariant checks each show <code>[PASS]</code> inside one grouped suite. Each fuzz test must show <code>runs: 1000</code>. The invariant group must show <code>runs: 256, calls: 16384</code>. Gas, timings and individual handler call counts vary between runs.</p>
+<p>The five invariant checks each show <code>[PASS]</code> inside one grouped suite. Each fuzz test must show <code>runs: 1000</code>. The invariant group must show <code>runs: 256, calls: 16384</code>. Gas, timings and individual handler call counts vary between runs.</p>
 <p>Save the output. Stop if a test fails, is skipped, or any of these totals differ.</p>
 </li>
 <li><p><code>bash test/deploy-<wbr>preflight.sh</code></p>
@@ -257,7 +252,7 @@ Run each build and test check below and save its output.
 <p>Continue when that line appears and the command finishes. Stop if it reports an error or the final line is missing. The gas estimates and addresses earlier in this local test output can vary.</p>
 </li>
 <li><p><code>slither . --config-file slither.<wbr>config.json</code></p>
-<p>Wait for the analysis summary. Expect <code>0 result(s) found</code>. Stop on any finding or analysis error.</p>
+<p>With Slither 0.11.6, expect five timestamp findings for the activation, allocation and transfer-floor checks, and zero medium or high findings. Stop on any other finding or analysis error.</p>
 </li>
 </ul>
 
@@ -533,8 +528,8 @@ Connect the approved Trezor or Ledger account through MetaMask and select **Ethe
 <p>Record the active fork if the RPC supports this method. If the method is unavailable, record that result.</p></li>
 <li><p><code>scripts/<wbr>deploy.sh --check-only</code></p>
 <p>Prints the network gas estimate, minimum gas limit, Forge gas limit to sign, approved nonce and creation-input hash. Record these values.</p>
-<p>The helper estimates the exact creation input on the target RPC. It retains Forge’s 800% local multiplier, requires at least 15% above the network estimate (rounded up) and stops above a conservative project ceiling of 16,777,216 total gas. This ceiling can be stricter than the active fork’s protocol limit. Continue only if the preflight finishes without an error.</p>
-<p>For this build and the Safe in step 2b, expect <code>Creation input hash: 0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code> on both networks. Stop on a mismatch. Save the fresh pre-signing output from step 4b.</p>
+<p>The helper estimates the exact creation input on the target RPC. It tests the active fork before choosing the multiplier and ceiling. Osaka uses 150% and 16,777,216 gas. Amsterdam uses 850% and 26,000,000 gas. Both require at least 15% above the target RPC estimate (rounded up). Continue only if the preflight finishes without an error.</p>
+<p>For this build and the Safe in step 2b, expect <code>Creation input hash: 0xe46e38ee<wbr>8a9faceb<wbr>b10bb6bc<wbr>c7e35a60<wbr>9e12b5ce<wbr>cb41e10e<wbr>ff9ac34a<wbr>10082f67</code> on both networks. Stop on a mismatch. Save the fresh pre-signing output from step 4b.</p>
 </li>
 </ul>
 
@@ -813,7 +808,7 @@ Use the values in your deployment note. The **Contract Address** from the receip
 
 **Deployment verified. Transfers locked.** Record the token address in the deployment record and Safe address book.
 
-Continue with the [Sepolia-only token exercises](#sepolia-only-token-exercises).
+Complete the [schedule issuance and activation rehearsal](DEPLOYMENT.md#rehearsal-steps) alongside the [Sepolia-only token exercises](#sepolia-only-token-exercises). Execute activation once for both.
 
 </td>
 <td width="50%" valign="top">

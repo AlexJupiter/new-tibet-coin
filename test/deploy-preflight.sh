@@ -9,16 +9,21 @@ export FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000001234
 export EXPECTED_TOKEN_ADDRESS
 EXPECTED_TOKEN_ADDRESS="$(cast compute-address "$DEPLOYER" --nonce 0 | awk '{print $NF}')"
 work="$(mktemp -d)"
-anvil --port 18545 --chain-id "$EXPECTED_CHAIN_ID" --hardfork amsterdam --silent >"$work/anvil.log" 2>&1 &
-node_pid=$!
+start_node() {
+    anvil --port 18545 --chain-id "$EXPECTED_CHAIN_ID" --hardfork "$1" --enable-tx-gas-limit --silent >"$work/anvil.log" 2>&1 &
+    node_pid=$!
+    for attempt in {1..50}; do
+        kill -0 "$node_pid" 2>/dev/null || { cat "$work/anvil.log"; exit 1; }
+        if cast block-number --rpc-url "$RPC_URL" >/dev/null 2>&1; then
+            cast rpc anvil_setCode "$FOUNDATION_SAFE_ADDRESS" 0x00 --rpc-url "$RPC_URL" >/dev/null
+            return
+        fi
+        sleep 0.1
+    done
+    cat "$work/anvil.log"; exit 1
+}
 trap 'kill "$node_pid" 2>/dev/null || true; rm -rf -- "$work"' EXIT
-ready=false
-for attempt in {1..50}; do
-    if cast block-number --rpc-url "$RPC_URL" >/dev/null 2>&1; then ready=true; break; fi
-    sleep 0.1
-done
-[[ "$ready" == true ]] || { cat "$work/anvil.log"; exit 1; }
-cast rpc anvil_setCode "$FOUNDATION_SAFE_ADDRESS" 0x00 --rpc-url "$RPC_URL" >/dev/null
+start_node amsterdam
 scripts/deploy.sh --check-only | tee "$work/success.log"
 grep -q 'Forge gas limit to sign:' "$work/success.log"
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
@@ -33,6 +38,12 @@ NTC_REAL_CAST="$(command -v cast)"
 mkdir "$work/bin"
 cat >"$work/bin/cast" <<'MOCK'
 #!/usr/bin/env bash
+if [[ "$1" == rpc && "$2" == eth_call ]]; then
+    case "${TEST_PROBE:-}" in
+        malformed) echo '"0x"'; exit 0 ;;
+        unavailable) echo 'RPC unavailable' >&2; exit 1 ;;
+    esac
+fi
 if [[ "$1" == keccak && ${FAIL_HASH:-0} == 1 ]]; then exit 1; fi
 if [[ "$1" == to-dec && "$2" == "$NTC_REHEARSAL_GAS_HEX" && -n ${TEST_GAS_LIMIT:-} ]]; then
     printf '%s\n' "$TEST_GAS_LIMIT"
@@ -43,8 +54,13 @@ else
 fi
 MOCK
 chmod +x "$work/bin/cast"
-# Model the schedule-only Amsterdam creation trace plus transaction overhead. The
-# unmodified Forge proposal must clear 15% even when Anvil's RPC estimate is lower.
+# Exercise the higher state-gas estimate independently of Anvil's own estimate.
+for result in malformed unavailable; do
+    if TEST_PROBE="$result" PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/probe.log" 2>&1; then
+        printf 'Preflight accepted an indeterminate fork\n' >&2; exit 1
+    fi
+    grep -Eq 'invalid SLOTNUM response|could not determine the target gas rules' "$work/probe.log"
+done
 TEST_ESTIMATE=18500000 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/state-cost.log"
 grep -q '^Minimum gas limit (15%): 21275000$' "$work/state-cost.log"
 TEST_GAS_LIMIT=26000000 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/ceiling.log"
@@ -52,7 +68,7 @@ grep -q '^Forge gas limit to sign: 26000000$' "$work/ceiling.log"
 if TEST_GAS_LIMIT=26000001 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/excess.log" 2>&1; then
     printf 'Preflight accepted a proposal above the ceiling\n' >&2; exit 1
 fi
-grep -q 'Forge gas limit exceeds 26,000,000' "$work/excess.log"
+grep -q 'Forge gas limit exceeds 26000000' "$work/excess.log"
 if TEST_ESTIMATE="$proposed_gas" PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/insufficient.log" 2>&1; then
     printf 'Preflight accepted insufficient network headroom\n' >&2; exit 1
 fi
@@ -71,5 +87,19 @@ fi
 if EXPECTED_CHAIN_ID=1 scripts/deploy.sh --check-only >"$work/chain.log" 2>&1; then
     printf 'Preflight accepted the wrong chain\n' >&2; exit 1
 fi
+[[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
+kill "$node_pid"
+wait "$node_pid" || true
+export EXPECTED_CHAIN_ID=1
+start_node osaka
+scripts/deploy.sh --check-only >"$work/osaka.log"
+grep -q '^Gas ceiling: 16777216 ' "$work/osaka.log"
+osaka_gas=$(awk '/^Forge gas limit to sign:/ {print $NF}' "$work/osaka.log")
+(( osaka_gas <= 16777216 ))
+NTC_REHEARSAL_GAS_HEX=$(cast to-hex "$osaka_gas")
+if TEST_GAS_LIMIT=16777217 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/fusaka-cap.log" 2>&1; then
+    printf 'Preflight accepted a proposal above the Osaka cap\n' >&2; exit 1
+fi
+grep -q 'Forge gas limit exceeds 16777216' "$work/fusaka-cap.log"
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
 printf 'Deployment preflight integration checks passed; no transaction was sent.\n'

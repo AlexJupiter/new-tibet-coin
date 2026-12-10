@@ -5,24 +5,42 @@ both networks. Keep a separate record for each deployment attempt and each netwo
 record gives Cure53 the rehearsed commit, transaction and verification evidence. The Foundation
 uses the mainnet record to approve and recognise the production deployment.
 
-## Quarterly candidate rehearsal
+## Unlock schedule rehearsal
 
-Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d816c23b3527d9`. Record the full candidate SHA, pinned dependencies, compiler settings, CI and exact creation input. The existing v19 addresses and creation hash identify earlier bytecode. The new schedules require a fresh deployment.
+Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d816c23b3527d9`. Record the full candidate SHA, pinned dependencies, compiler settings, CI and exact creation input. This build has 10,657 bytes of runtime and 15,126 bytes of initcode before constructor arguments. The existing v19 addresses and creation hash identify earlier bytecode. The new schedules require a fresh deployment.
 
 ### Deployment status of the single-contract candidate
 
-The quarterly candidate permits a maximum of **26,000,000 total gas** for the single token creation. The helper uses an 850% Forge multiplier and checks the proposed limit against a fresh estimate from the target RPC. It requires at least 15% headroom, rounded up. Run `scripts/deploy.sh --check-only` for the intended chain, Safe and nonce before signing.
+The helper simulates a read-only `SLOTNUM` call at the latest block. On Ethereum mainnet and Sepolia this opcode and state-gas pricing activate together. A recognized pre-activation opcode error selects the Osaka policy. An unrecognized error stops preflight. The helper also checks the approved network, nonce and creation input. [Upgrade specification](https://eips.ethereum.org/EIPS/eip-7773) · [SLOTNUM](https://eips.ethereum.org/EIPS/eip-7843)
 
-A local Amsterdam trace used 17,641,938 gas inside token creation. The deployment test models a target estimate of 18,500,000 gas including transaction overhead and requires the proposal to cover at least 21,275,000 gas in that scenario. The public Sepolia rehearsal is pending.
+| Target rules | Forge multiplier | Maximum proposed gas |
+| --- | ---: | ---: |
+| Before Amsterdam (Osaka) | 150% | 16,777,216 |
+| Amsterdam | 850% | 26,000,000 |
+
+Both require at least 15% above the current target RPC estimate for the exact creation input, rounded up. Run `scripts/deploy.sh --check-only`; record the actual estimate, proposed gas and input hash. The ceiling is an upper bound on a proposal. Record gas used separately from the mined receipt. The public Sepolia rehearsal for this candidate is pending.
+
+### Holder transfer gas
+
+Isolated Amsterdam traces for a 1 TIBET transfer with no delegation. Figures are gas on the token call, including state gas where applicable. A wallet receipt also includes transaction overhead.
+
+| Sender → recipient | v19 | Candidate | Increase |
+| --- | ---: | ---: | ---: |
+| Ordinary → existing | 49,580 | 51,964 | 2,384 (4.8%) |
+| Ordinary → fresh | 147,500 | 149,884 | 2,384 (1.6%) |
+| Investor during vesting → existing | 49,580¹ | 62,132 | 12,552 (25.3%) |
+| Matured investor → existing | 49,580¹ | 61,666 | 12,086 (24.4%) |
+
+¹ v19 treats the sender as an ordinary holder. A matured record on the candidate still incurs the schedule lookup and calendar calculation. Run `forge test --hardfork amsterdam --isolate --match-contract HolderGasTest -vvvv` and read the gas beside `NewTibetCoin::transfer`. To reproduce v19, copy only `test/HolderGas.t.sol` into a separate checkout of the tag and add `--match-test testOrdinary`.
 
 ### Rehearsal steps
 
 1. Check out the candidate SHA with its pinned submodules. Run `forge fmt --check`, `forge build --sizes`, `forge test -vvv`, and `slither . --config-file slither.config.json`. Run `forge test --match-contract LockSchedulesTest --hardfork amsterdam -vv` for the release examples on the Amsterdam execution model.
-2. Follow the network, Safe, signer, nonce, expected-address and fee checks in the v19 walkthrough with the candidate build. Obtain a fresh estimate for the actual creation input. Record the preflight results for the revised build and compare both operators' independently computed creation hashes before signing.
-3. After a successful Sepolia deployment, verify the token source, immutable Safe, initial supply and balance, zero activation timestamp and the two `ScheduleAdded` events. Read back `schedules(1)` as `(0,4)` and `schedules(2)` as `(12,8)`.
+2. Follow the network, Safe, signer, nonce, expected-address and fee checks in the shared walkthrough. Obtain a fresh estimate for the actual creation input. Record the preflight results for the revised build and compare both operators' independently computed creation hashes before signing.
+3. After a successful Sepolia deployment, verify the token source, immutable Safe, initial supply and balance, zero activation timestamp and the two `ScheduleAdded` events. Read back `schedules(1)` as `(0,4,0,3)` and `schedules(2)` as `(12,8,0,3)`.
 4. Distribute 1,000 test TIBET with each schedule to separate wallets and send an additional 100 by ordinary transfer to the investor. Verify holder balances, pre-activation restrictions and delegation. Confirm that even a spender approved by the holder cannot transfer or burn tokens before activation.
 5. Activate on Sepolia, record the exact block timestamp and verify investor locked/spendable amounts of 750/350 and team amounts of 1,000/0. Exercise ordinary transfers, allowance spends and burns up to the floor. Verify each operation rejects one base unit above the available amount.
-6. On a local fork or in the time-controlled Foundry suite, read the locked and spendable balances one second before and at each quarterly anniversary. Verify the original UTC time, month ends, leap years and release of the final rounding remainder. Real Sepolia block time advances naturally. Record the network or simulation used for each result.
+6. On a local fork or in the time-controlled Foundry suite, read the locked and spendable balances one second before and at each quarterly anniversary. Verify the original UTC time, month ends, leap years and release of the final rounding remainder. Real Sepolia block time advances naturally. Also test a future monthly round with a 60-day shift and a distribution after its first release. Record the network or simulation used for each result.
 
 Obtain fresh contract review and Foundation approval before production. The Foundation adviser confirms the tax treatment of direct distribution.
 
@@ -57,22 +75,14 @@ values with the Foundation's records. Identify RPC providers by name and omit cr
 Complete the record before distribution or announcement. If an immutable value differs, abandon
 that deployment and resolve the discrepancy before a replacement.
 
-## V19 distribution and irreversible release
+## Distribution and irreversible release
 
-Begin production distribution only after the Foundation approves the allocations. Use the
-verified token address in the Safe address book. During distribution:
+1. Each signer compares the approved recipient list with the Safe transaction on the intended chain. Verify the token address, zero ETH, CALL operation, recipient, amount in 18-decimal base units and schedule ID. Decode each inner call in a batch. A plain `transfer` permanently delivers unscheduled tokens. A locked allocation cannot be amended or topped up while active. Use a separate canary address for a trial distribution.
+2. Preview each proposed grant against the target RPC. Set `TOKEN_ADDRESS`, `FOUNDATION_SAFE_ADDRESS`, `EXPECTED_CHAIN_ID`, `RECIPIENT`, `AMOUNT` (base units) and `SCHEDULE_ID` in the environment. Compare the simulated calldata and all four printed schedule terms with the approved round. Confirm the amount immediately spendable from the grant, particularly after activation. Repeat at signing if a boundary has passed. The preview uses a local fork and makes no live change.
 
-- Only the Safe may transfer or burn tokens.
-- Reconcile every recipient and amount against the approved allocation records.
-- Test a recipient's attempted transfer and confirm it reverts with `TransfersDisabled()`.
-- Treat allowances and permits as live commitments: they become usable immediately upon release.
+   ```sh
+   forge script script/PreviewAllocation.s.sol --rpc-url "$RPC_URL"
+   ```
 
-To release, the Safe must call the token's `enableTransfers()` function with zero ETH. The calldata
-is `0xaf35c6c7`. Every signer must verify the token address, zero value, `CALL` operation and calldata.
-
-The release is global and irreversible. Execute it only after allocations are reconciled, exchange
-and communications teams are ready, and the Foundation has completed its approval process.
-
-After execution, record the transaction hash, confirm `transfersEnabled()` returns `true`, and test
-ordinary holder transfers. Publish the final contract address, verified source, audit report,
-deployment transaction, release transaction and operational contacts.
+3. After the receipts confirm, reconcile **every** recipient at the same confirmed block with the approved ledger. Read `allocations(address)(uint32,uint256)` for the ID and principal, `schedules(uint32)(uint16,uint16,uint16,uint16)` for the terms, and `balanceOf`, `lockedBalanceOf` and `spendableBalanceOf` for the actual balances. Match the `AllocationDistributed` and `Transfer` events. Before activation, a scheduled holder's locked amount equals the grant and their spendable balance is zero. Include any separate ordinary purchases or transfers in the total balance. Resolve discrepancies before listing.
+4. At public listing the Foundation Safe calls `enableTransfers()` on the verified token with zero ETH, CALL, calldata `0xaf35c6c7`. Record the receipt, check `transfersEnabledAt()` against the execution block timestamp, and verify investor and team floors. Existing allowances immediately apply to spendable balances. Publish the verified address, audit and deployment and activation receipts.

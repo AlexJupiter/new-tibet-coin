@@ -20,14 +20,18 @@ contract LockSchedulesTest is Test {
 
     function testSchedulePublicationAndActivation() public {
         assertEq(token.scheduleCount(), 2);
-        (uint16 start, uint16 count) = token.schedules(1);
+        (uint16 start, uint16 count, uint16 offset, uint16 interval) = token.schedules(1);
+        assertEq(offset, 0);
+        assertEq(interval, 3);
         assertEq(start, 0);
         assertEq(count, 4);
-        (start, count) = token.schedules(2);
+        (start, count, offset, interval) = token.schedules(2);
+        assertEq(offset, 0);
+        assertEq(interval, 3);
         assertEq(start, 12);
         assertEq(count, 8);
         vm.expectEmit(address(token));
-        emit NewTibetCoin.ScheduleAdded(3, 5, 6);
+        emit NewTibetCoin.ScheduleAdded(3, 5, 6, 0, 3);
         assertEq(token.addSchedule(5, 6), 3);
         assertEq(token.transfersEnabledAt(), 0);
         token.enableTransfers();
@@ -121,6 +125,63 @@ contract LockSchedulesTest is Test {
         assertEq(token.spendableBalanceOf(alice), amount);
     }
 
+    function testMonthlyRoundWithDelayedStartAndLateGrant() public {
+        token.enableTransfers();
+        uint256 start = LISTING + 60 days; // 1 April 2027, 14:37:11 UTC
+        vm.expectEmit(address(token));
+        emit NewTibetCoin.ScheduleAdded(3, 0, 12, 60, 1);
+        uint32 id = token.addSchedule(0, 12, 60, 1);
+        token.distributeLocked(alice, 1201, id);
+        vm.warp(start - 1);
+        assertEq(token.lockedBalanceOf(alice), 1201);
+        vm.warp(start);
+        assertEq(token.spendableBalanceOf(alice), 100);
+        vm.warp(start + 30 days - 1);
+        assertEq(token.spendableBalanceOf(alice), 100);
+        vm.warp(start + 30 days);
+        token.distributeLocked(bob, 1201, id);
+        assertEq(token.lockedBalanceOf(alice), 1001);
+        assertEq(token.lockedBalanceOf(bob), 1001);
+        vm.warp(start + 335 days); // 1 March 2028
+        assertEq(token.lockedBalanceOf(alice), 0);
+    }
+
+    function testDayOffsetBeforeCalendarCliffAndRestoredMonthEnd() public {
+        vm.warp(LISTING - 1 days); // 30 January
+        uint32 id = token.addSchedule(1, 3, 1, 1);
+        token.distributeLocked(alice, 3, id);
+        token.enableTransfers(); // the one-day shift anchors this schedule to 31 January
+        vm.warp(LISTING + 28 days - 1);
+        assertEq(token.lockedBalanceOf(alice), 3);
+        vm.warp(LISTING + 28 days);
+        assertEq(token.lockedBalanceOf(alice), 2);
+        vm.warp(LISTING + 59 days - 1);
+        assertEq(token.lockedBalanceOf(alice), 2);
+        vm.warp(LISTING + 59 days);
+        assertEq(token.lockedBalanceOf(alice), 1);
+        vm.warp(APRIL);
+        assertEq(token.lockedBalanceOf(alice), 0);
+    }
+
+    function testFuzzLockNeverIncreases(
+        uint16 offset,
+        uint16 first,
+        uint16 cadence,
+        uint16 count,
+        uint32 t,
+        uint32 delta
+    ) public {
+        cadence = uint16(bound(uint256(cadence), 1, type(uint16).max));
+        count = uint16(bound(uint256(count), 1, type(uint16).max));
+        uint32 id = token.addSchedule(first, count, offset, cadence);
+        token.distributeLocked(alice, 1001, id);
+        token.enableTransfers();
+        vm.warp(LISTING + uint256(t));
+        uint256 before = token.lockedBalanceOf(alice);
+        vm.warp(LISTING + uint256(t) + delta);
+        assertLe(token.lockedBalanceOf(alice), before);
+    }
+
     function testLeapFebruaryAndCenturyException() public {
         _assertFebruary(1827585431, 1835447831, 1843310231); // Nov 2027 -> Feb 29, May 30
         token = new NewTibetCoin(address(this));
@@ -147,10 +208,14 @@ contract LockSchedulesTest is Test {
         vm.expectRevert(unauthorized);
         token.addSchedule(1, 1);
         vm.expectRevert(unauthorized);
+        token.addSchedule(1, 1, 60, 1);
+        vm.expectRevert(unauthorized);
         token.distributeLocked(alice, 1, 1);
         vm.stopPrank();
         vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);
         token.addSchedule(1, 0);
+        vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);
+        token.addSchedule(0, 4, 0, 0);
         vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);
         token.distributeLocked(alice, 1, 0);
         vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);

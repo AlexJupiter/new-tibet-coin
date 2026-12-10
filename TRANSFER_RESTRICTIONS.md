@@ -1,4 +1,4 @@
-# TIBET quarterly unlocks
+# TIBET unlock schedules
 
 ## Issuance and release
 
@@ -11,9 +11,18 @@ The Safe calls `enableTransfers()` once at the Date of Public Tradability, when 
 | 1 | Early investors | 0, 3, 6, 9 | 25% |
 | 2 | Founding team | 12, 15, 18, 21, 24, 27, 30, 33 | 12.5% |
 
-Each anniversary uses the original UTC day and time. For a 31 January activation at 14:37:11 UTC, the first two quarterly anniversaries are 30 April and 31 July, both at 14:37:11 UTC. The contract handles leap years and Gregorian century exceptions. A release takes effect in the first block at or after the anniversary.
+Each launch anniversary uses the original UTC day and time. For a 31 January activation at 14:37:11 UTC, the first two quarterly anniversaries are 30 April and 31 July, both at 14:37:11 UTC. The contract handles leap years and Gregorian century exceptions. A release takes effect in the first block at or after the anniversary.
 
-The Safe can call `addSchedule(firstUnlockMonths, instalments)` for a new round. Both parameters are unsigned 16-bit integers and the count must be positive. `ScheduleAdded` publishes each unique ID and immutable terms. Late distributions immediately inherit any elapsed releases. A fully matured address may receive a new allocation.
+## Future rounds
+
+The Foundation can publish a round with `addSchedule(firstUnlockMonths, instalments, startOffsetDays, intervalMonths)`. The four unsigned 16-bit integers are also the return values of `schedules(id)`, in that order. Both the count and interval must be positive. The two-argument `addSchedule(firstUnlockMonths, instalments)` publishes a quarterly schedule with zero day offset. Each call emits `ScheduleAdded` with its unique ID and all four immutable terms.
+
+1. Add `startOffsetDays × 86,400` seconds to the activation timestamp to get the schedule's UTC anchor.
+2. Instalment number `i` (starting at zero) falls `firstUnlockMonths + i × intervalMonths` calendar months after that anchor. Each date clamps independently. The final instalment releases the rounding remainder.
+
+For example, the Safe could publish `addSchedule(0, 12, 60, 1)`. Activation on 31 January 2027 at 14:37:11 UTC gives a first release on 1 April 2027, a second on 1 May and a final release on 1 March 2028, all at the same UTC time. Only the investor and team schedules are created at deployment.
+
+A grant issued after its first release is immediately spendable for the elapsed instalments. Once the final anniversary has passed, the entire new grant is immediately spendable. A wallet whose previous allocation has fully matured can receive a new one. [Preview and reconcile distributions](DEPLOYMENT.md#distribution-and-irreversible-release)
 
 ## Holder balances
 

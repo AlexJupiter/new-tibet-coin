@@ -9,13 +9,15 @@ import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 import { UtcCalendar } from "./UtcCalendar.sol";
 
 /// @title New Tibet Coin
-/// @notice Fixed-supply token with global activation and quarterly direct-wallet allocations.
+/// @notice Fixed-supply token with global activation and scheduled direct-wallet allocations.
 contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     uint256 public constant INITIAL_SUPPLY = 13_000_000_000 ether;
 
     struct Schedule {
         uint16 firstUnlockMonths;
         uint16 instalments;
+        uint16 startOffsetDays;
+        uint16 intervalMonths;
     }
 
     struct Allocation {
@@ -40,7 +42,13 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     error LockedBalance();
 
     event TransfersEnabled();
-    event ScheduleAdded(uint32 indexed scheduleId, uint16 firstUnlockMonths, uint16 instalments);
+    event ScheduleAdded(
+        uint32 indexed scheduleId,
+        uint16 firstUnlockMonths,
+        uint16 instalments,
+        uint16 startOffsetDays,
+        uint16 intervalMonths
+    );
     event AllocationDistributed(address indexed holder, uint32 indexed scheduleId, uint256 amount);
 
     modifier onlyFoundation() {
@@ -56,8 +64,8 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
             revert InvalidFoundationSafe();
         }
         foundationSafe = foundationSafe_;
-        _addSchedule(0, 4);
-        _addSchedule(12, 8);
+        _addSchedule(0, 4, 0, 3);
+        _addSchedule(12, 8, 0, 3);
         _mint(foundationSafe_, INITIAL_SUPPLY);
     }
 
@@ -65,6 +73,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         return transfersEnabledAt != 0;
     }
 
+    /// @notice Start all schedules at this block and permanently enable general transfers.
     function enableTransfers() external onlyFoundation {
         if (transfersEnabled()) revert TransfersAlreadyEnabled();
         transfersEnabledAt = block.timestamp;
@@ -76,14 +85,27 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         onlyFoundation
         returns (uint32)
     {
-        return _addSchedule(firstUnlockMonths, instalments);
+        return _addSchedule(firstUnlockMonths, instalments, 0, 3);
     }
 
-    function _addSchedule(uint16 firstMonth, uint16 instalments) private returns (uint32 id) {
-        if (instalments == 0) revert InvalidSchedule();
+    /// @notice Apply the day offset first, then count calendar months from that UTC instant.
+    function addSchedule(
+        uint16 firstUnlockMonths,
+        uint16 instalments,
+        uint16 startOffsetDays,
+        uint16 intervalMonths
+    ) external onlyFoundation returns (uint32) {
+        return _addSchedule(firstUnlockMonths, instalments, startOffsetDays, intervalMonths);
+    }
+
+    function _addSchedule(uint16 firstMonth, uint16 count, uint16 offsetDays, uint16 interval)
+        private
+        returns (uint32 id)
+    {
+        if (count == 0 || interval == 0) revert InvalidSchedule();
         id = ++scheduleCount;
-        schedules[id] = Schedule(firstMonth, instalments);
-        emit ScheduleAdded(id, firstMonth, instalments);
+        schedules[id] = Schedule(firstMonth, count, offsetDays, interval);
+        emit ScheduleAdded(id, firstMonth, count, offsetDays, interval);
     }
 
     function distributeLocked(address recipient, uint256 amount, uint32 scheduleId)
@@ -107,9 +129,11 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         uint256 amount = allocation.originalAmount;
         if (amount == 0 || !transfersEnabled()) return amount;
         Schedule memory terms = schedules[allocation.scheduleId];
-        uint256 months = UtcCalendar.elapsedMonths(transfersEnabledAt, block.timestamp);
+        uint256 start = transfersEnabledAt + uint256(terms.startOffsetDays) * 1 days;
+        if (block.timestamp < start) return amount;
+        uint256 months = UtcCalendar.elapsedMonths(start, block.timestamp);
         if (months < terms.firstUnlockMonths) return amount;
-        uint256 due = 1 + (months - terms.firstUnlockMonths) / 3;
+        uint256 due = 1 + (months - terms.firstUnlockMonths) / terms.intervalMonths;
         // The fixed supply times any uint16 instalment count fits in uint256.
         return due >= terms.instalments ? 0 : amount - amount * due / terms.instalments;
     }
@@ -120,6 +144,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         return balanceOf(holder) - lockedBalanceOf(holder);
     }
 
+    /// @dev Every holder debit, including a burn or allowance spend, must preserve the lock.
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
         if (from == address(0) || from == foundationSafe) return super._update(from, to, value);
         if (!transfersEnabled()) revert TransfersDisabled();
