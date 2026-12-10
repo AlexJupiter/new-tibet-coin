@@ -13,7 +13,7 @@ Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d8
 
 The quarterly candidate permits a maximum of **26,000,000 total gas** for the single token creation. The helper uses an 850% Forge multiplier and checks the proposed limit against a fresh estimate from the target RPC. It requires at least 15% headroom, rounded up. Run `scripts/deploy.sh --check-only` for the intended chain, Safe and nonce before signing.
 
-A local Amsterdam trace used 17,692,254 gas inside token creation. The deployment test models a target estimate of 18,500,000 gas including transaction overhead and requires the proposal to cover at least 21,275,000 gas in that scenario. The public Sepolia rehearsal is pending.
+A local Amsterdam trace used 17,641,938 gas inside token creation. The deployment test models a target estimate of 18,500,000 gas including transaction overhead and requires the proposal to cover at least 21,275,000 gas in that scenario. The public Sepolia rehearsal is pending.
 
 ### Rehearsal steps
 

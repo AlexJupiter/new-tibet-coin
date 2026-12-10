@@ -56,8 +56,8 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
             revert InvalidFoundationSafe();
         }
         foundationSafe = foundationSafe_;
-        _addSchedule(Schedule(0, 4));
-        _addSchedule(Schedule(12, 8));
+        _addSchedule(0, 4);
+        _addSchedule(12, 8);
         _mint(foundationSafe_, INITIAL_SUPPLY);
     }
 
@@ -76,14 +76,14 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         onlyFoundation
         returns (uint32)
     {
-        return _addSchedule(Schedule(firstUnlockMonths, instalments));
+        return _addSchedule(firstUnlockMonths, instalments);
     }
 
-    function _addSchedule(Schedule memory terms) private returns (uint32 id) {
-        if (terms.instalments == 0) revert InvalidSchedule();
+    function _addSchedule(uint16 firstMonth, uint16 instalments) private returns (uint32 id) {
+        if (instalments == 0) revert InvalidSchedule();
         id = ++scheduleCount;
-        schedules[id] = terms;
-        emit ScheduleAdded(id, terms.firstUnlockMonths, terms.instalments);
+        schedules[id] = Schedule(firstMonth, instalments);
+        emit ScheduleAdded(id, firstMonth, instalments);
     }
 
     function distributeLocked(address recipient, uint256 amount, uint32 scheduleId)
@@ -121,10 +121,11 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
-        bool holderDebit = from != address(0) && from != foundationSafe;
-        if (holderDebit && !transfersEnabled()) revert TransfersDisabled();
+        if (from == address(0) || from == foundationSafe) return super._update(from, to, value);
+        if (!transfersEnabled()) revert TransfersDisabled();
         super._update(from, to, value);
-        if (holderDebit && balanceOf(from) < lockedBalanceOf(from)) revert LockedBalance();
+        uint256 locked = lockedBalanceOf(from);
+        if (locked != 0 && balanceOf(from) < locked) revert LockedBalance();
     }
 
     function nonces(address owner) public view override(ERC20Permit, Nonces) returns (uint256) {
