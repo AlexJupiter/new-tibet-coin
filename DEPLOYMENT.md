@@ -1,5 +1,7 @@
 # Production approvals and deployment record
 
+The manual candidate's [operator guide](TRANSFER_RESTRICTIONS.md) covers the Safe fields and local rehearsal. Its preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The records below refer to the v19 release process.
+
 Use the [shared deployment walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) for
 both networks. Keep a separate record for each deployment attempt and each network. The Sepolia
 record gives Cure53 the rehearsed commit, transaction and verification evidence. The Foundation

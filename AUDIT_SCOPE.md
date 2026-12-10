@@ -1,5 +1,11 @@
 # Audit scope
 
+## Manual round candidate
+
+Review the [manual release model](TRANSFER_RESTRICTIONS.md), token, deployment preflight, tests and signing procedure as a separate diff against [the v19 source](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify the only-Safe entry points, atomic listing, immutable denominators, exact monotonic round progress, cumulative rounding and the common debit floor. Include allowance and burn paths and active grant replacement. Review the fork-specific deployment margins. The Safe controls release timing for every participant in a round. A future release can happen early or late.
+
+Cure53 verified fixes on v19. This manual candidate and the [automatic alternative](https://github.com/AlexJupiter/new-tibet-coin/pull/40) each need independent review. The remaining sections record the historical audit scope and assumptions.
+
 ## Frozen version
 
 The frozen code and build baseline is the annotated Git tag `audit-candidate-v10`,
