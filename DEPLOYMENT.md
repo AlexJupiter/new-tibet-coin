@@ -1,13 +1,13 @@
 # Production approvals and deployment record
 
-Use the [shared deployment walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) for
+Use the [shared deployment walkthrough](WALKTHROUGH.md) for
 both networks. Keep a separate record for each deployment attempt and each network. The Sepolia
 record gives Cure53 the rehearsed commit, transaction and verification evidence. The Foundation
 uses the mainnet record to approve and recognise the production deployment.
 
 ## Unlock schedule rehearsal
 
-Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d816c23b3527d9`. Record the full candidate SHA, pinned dependencies, compiler settings, CI and exact creation input. This build has 10,657 bytes of runtime and 15,126 bytes of initcode before constructor arguments. The existing v19 addresses and creation hash identify earlier bytecode. The new schedules require a fresh deployment.
+Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d816c23b3527d9`. Record the full candidate SHA, pinned dependencies, compiler settings, CI and exact creation input. This build has 10,603 bytes of runtime and 15,065 bytes of initcode before constructor arguments. The existing v19 addresses and creation hash identify earlier bytecode. The new schedules require a fresh deployment.
 
 ### Deployment status of the single-contract candidate
 
@@ -59,7 +59,7 @@ Obtain fresh contract review and Foundation approval before production. The Foun
 
 ## Deployment record
 
-During [README steps 1–6](README.md#deploy-on-sepolia-or-ethereum-mainnet), keep the following
+During [walkthrough steps 1–6](WALKTHROUGH.md), keep the following
 values with the Foundation's records. Identify RPC providers by name and omit credentials.
 
 | When | Record |

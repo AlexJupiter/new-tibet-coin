@@ -80,12 +80,8 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         emit TransfersEnabled();
     }
 
-    function addSchedule(uint16 firstUnlockMonths, uint16 instalments)
-        external
-        onlyFoundation
-        returns (uint32)
-    {
-        return _addSchedule(firstUnlockMonths, instalments, 0, 3);
+    function addSchedule(uint16 firstUnlockMonths, uint16 instalments) external returns (uint32) {
+        return addSchedule(firstUnlockMonths, instalments, 0, 3);
     }
 
     /// @notice Apply the day offset first, then count calendar months from that UTC instant.
@@ -94,7 +90,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         uint16 instalments,
         uint16 startOffsetDays,
         uint16 intervalMonths
-    ) external onlyFoundation returns (uint32) {
+    ) public onlyFoundation returns (uint32) {
         return _addSchedule(firstUnlockMonths, instalments, startOffsetDays, intervalMonths);
     }
 

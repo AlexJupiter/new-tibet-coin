@@ -6,7 +6,7 @@ Review the complete candidate commit against `audit-candidate-v19` (`50c2b34a046
 
 - Review `src/NewTibetCoin.sol`, `src/UtcCalendar.sol` and inherited ERC-20, Burnable, Permit, Votes and Nonces behavior. Dependencies are OpenZeppelin v5.6.0 (`56a3de2cea907c9a500d32e70c275f68393b7ba6`) and forge-std v1.11.0 (`8e40513d678f392f398620b3ef2b418648b33e89`).
 - Verify Solidity 0.8.37, Cancun target, optimizer on with 200 runs, via IR off, Foundry 1.8.4 and Slither 0.11.6. Review the pinned submodules, build settings, deployment and preview scripts, tests and CI.
-- Review the target-fork gas policy, nonce and address binding, creation input and hardware-wallet signing path in [the walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) and [the rehearsal and distribution procedure](DEPLOYMENT.md).
+- Review the target-fork gas policy, nonce and address binding, creation input and hardware-wallet signing path in [the walkthrough](WALKTHROUGH.md) and [the rehearsal and distribution procedure](DEPLOYMENT.md).
 
 ## Properties to check
 

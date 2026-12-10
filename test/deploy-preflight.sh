@@ -54,39 +54,28 @@ else
 fi
 MOCK
 chmod +x "$work/bin/cast"
-# Exercise the higher state-gas estimate independently of Anvil's own estimate.
-for result in malformed unavailable; do
-    if TEST_PROBE="$result" PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/probe.log" 2>&1; then
-        printf 'Preflight accepted an indeterminate fork\n' >&2; exit 1
+export PATH="$work/bin:$PATH"
+expect_rejection() {
+    local reason=$1
+    shift
+    if env "$@" scripts/deploy.sh --check-only >"$work/rejection.log" 2>&1; then
+        printf 'Preflight unexpectedly accepted %s\n' "$*" >&2; exit 1
     fi
-    grep -Eq 'invalid SLOTNUM response|could not determine the target gas rules' "$work/probe.log"
-done
-TEST_ESTIMATE=18500000 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/state-cost.log"
+    grep -Eq "$reason" "$work/rejection.log" || { cat "$work/rejection.log" >&2; exit 1; }
+}
+
+expect_rejection 'invalid SLOTNUM response' TEST_PROBE=malformed
+expect_rejection 'could not determine the target gas rules' TEST_PROBE=unavailable
+TEST_ESTIMATE=18500000 scripts/deploy.sh --check-only >"$work/state-cost.log"
 grep -q '^Minimum gas limit (15%): 21275000$' "$work/state-cost.log"
-TEST_GAS_LIMIT=26000000 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/ceiling.log"
+TEST_GAS_LIMIT=26000000 scripts/deploy.sh --check-only >"$work/ceiling.log"
 grep -q '^Forge gas limit to sign: 26000000$' "$work/ceiling.log"
-if TEST_GAS_LIMIT=26000001 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/excess.log" 2>&1; then
-    printf 'Preflight accepted a proposal above the ceiling\n' >&2; exit 1
-fi
-grep -q 'Forge gas limit exceeds 26000000' "$work/excess.log"
-if TEST_ESTIMATE="$proposed_gas" PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/insufficient.log" 2>&1; then
-    printf 'Preflight accepted insufficient network headroom\n' >&2; exit 1
-fi
-grep -q 'less than 15% network headroom' "$work/insufficient.log"
-if FAIL_HASH=1 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/hash.log" 2>&1; then
-    printf 'Preflight accepted a failed creation-input hash\n' >&2; exit 1
-fi
-grep -q 'could not hash creation input' "$work/hash.log"
-if EXPECTED_NONCE=1 scripts/deploy.sh --check-only >"$work/nonce.log" 2>&1; then
-    printf 'Preflight accepted a nonce ahead of the network\n' >&2; exit 1
-fi
-if FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000000000 \
-    scripts/deploy.sh --check-only >"$work/safe.log" 2>&1; then
-    printf 'Preflight bypassed the deployment script assertions\n' >&2; exit 1
-fi
-if EXPECTED_CHAIN_ID=1 scripts/deploy.sh --check-only >"$work/chain.log" 2>&1; then
-    printf 'Preflight accepted the wrong chain\n' >&2; exit 1
-fi
+expect_rejection 'Forge gas limit exceeds 26000000' TEST_GAS_LIMIT=26000001
+expect_rejection 'less than 15% network headroom' TEST_ESTIMATE="$proposed_gas"
+expect_rejection 'could not hash creation input' FAIL_HASH=1
+expect_rejection 'UnexpectedTokenAddress|latest and pending nonces' EXPECTED_NONCE=1
+expect_rejection 'InvalidFoundationSafe' FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000000000
+expect_rejection 'UnexpectedChain' EXPECTED_CHAIN_ID=1
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
 kill "$node_pid"
 wait "$node_pid" || true
@@ -97,9 +86,6 @@ grep -q '^Gas ceiling: 16777216 ' "$work/osaka.log"
 osaka_gas=$(awk '/^Forge gas limit to sign:/ {print $NF}' "$work/osaka.log")
 (( osaka_gas <= 16777216 ))
 NTC_REHEARSAL_GAS_HEX=$(cast to-hex "$osaka_gas")
-if TEST_GAS_LIMIT=16777217 PATH="$work/bin:$PATH" scripts/deploy.sh --check-only >"$work/fusaka-cap.log" 2>&1; then
-    printf 'Preflight accepted a proposal above the Osaka cap\n' >&2; exit 1
-fi
-grep -q 'Forge gas limit exceeds 16777216' "$work/fusaka-cap.log"
+expect_rejection 'Forge gas limit exceeds 16777216' TEST_GAS_LIMIT=16777217
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
 printf 'Deployment preflight integration checks passed; no transaction was sent.\n'

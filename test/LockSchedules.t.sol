@@ -18,6 +18,11 @@ contract LockSchedulesTest is Test {
         vm.warp(LISTING);
     }
 
+    function _assertLockedAt(uint256 timestamp, uint256 expected) private {
+        vm.warp(timestamp);
+        assertEq(token.lockedBalanceOf(alice), expected);
+    }
+
     function testSchedulePublicationAndActivation() public {
         assertEq(token.scheduleCount(), 2);
         (uint16 start, uint16 count, uint16 offset, uint16 interval) = token.schedules(1);
@@ -65,16 +70,11 @@ contract LockSchedulesTest is Test {
         assertTrue(token.transfer(alice, 100 ether));
         assertEq(token.spendableBalanceOf(alice), 100 ether);
         assertEq(token.getVotes(alice), 850 ether);
-        vm.warp(APRIL - 1);
-        assertEq(token.lockedBalanceOf(alice), 750 ether);
-        vm.warp(APRIL);
-        assertEq(token.lockedBalanceOf(alice), 500 ether);
-        vm.warp(JULY - 1);
-        assertEq(token.lockedBalanceOf(alice), 500 ether);
-        vm.warp(JULY);
-        assertEq(token.lockedBalanceOf(alice), 250 ether);
-        vm.warp(OCTOBER);
-        assertEq(token.lockedBalanceOf(alice), 0);
+        _assertLockedAt(APRIL - 1, 750 ether);
+        _assertLockedAt(APRIL, 500 ether);
+        _assertLockedAt(JULY - 1, 500 ether);
+        _assertLockedAt(JULY, 250 ether);
+        _assertLockedAt(OCTOBER, 0);
     }
 
     function _assertFloorBlocksAllSpends() private {
@@ -107,10 +107,8 @@ contract LockSchedulesTest is Test {
         token.distributeLocked(alice, 1001, 2);
         token.enableTransfers();
         for (uint256 i; i < dates.length; ++i) {
-            vm.warp(dates[i] - 1);
-            assertEq(token.lockedBalanceOf(alice), 1001 - 1001 * i / 8);
-            vm.warp(dates[i]);
-            assertEq(token.lockedBalanceOf(alice), 1001 - 1001 * (i + 1) / 8);
+            _assertLockedAt(dates[i] - 1, 1001 - 1001 * i / 8);
+            _assertLockedAt(dates[i], 1001 - 1001 * (i + 1) / 8);
         }
     }
 
@@ -132,8 +130,7 @@ contract LockSchedulesTest is Test {
         emit NewTibetCoin.ScheduleAdded(3, 0, 12, 60, 1);
         uint32 id = token.addSchedule(0, 12, 60, 1);
         token.distributeLocked(alice, 1201, id);
-        vm.warp(start - 1);
-        assertEq(token.lockedBalanceOf(alice), 1201);
+        _assertLockedAt(start - 1, 1201);
         vm.warp(start);
         assertEq(token.spendableBalanceOf(alice), 100);
         vm.warp(start + 30 days - 1);
@@ -142,8 +139,7 @@ contract LockSchedulesTest is Test {
         token.distributeLocked(bob, 1201, id);
         assertEq(token.lockedBalanceOf(alice), 1001);
         assertEq(token.lockedBalanceOf(bob), 1001);
-        vm.warp(start + 335 days); // 1 March 2028
-        assertEq(token.lockedBalanceOf(alice), 0);
+        _assertLockedAt(start + 335 days, 0); // 1 March 2028
     }
 
     function testDayOffsetBeforeCalendarCliffAndRestoredMonthEnd() public {
@@ -151,16 +147,11 @@ contract LockSchedulesTest is Test {
         uint32 id = token.addSchedule(1, 3, 1, 1);
         token.distributeLocked(alice, 3, id);
         token.enableTransfers(); // the one-day shift anchors this schedule to 31 January
-        vm.warp(LISTING + 28 days - 1);
-        assertEq(token.lockedBalanceOf(alice), 3);
-        vm.warp(LISTING + 28 days);
-        assertEq(token.lockedBalanceOf(alice), 2);
-        vm.warp(LISTING + 59 days - 1);
-        assertEq(token.lockedBalanceOf(alice), 2);
-        vm.warp(LISTING + 59 days);
-        assertEq(token.lockedBalanceOf(alice), 1);
-        vm.warp(APRIL);
-        assertEq(token.lockedBalanceOf(alice), 0);
+        _assertLockedAt(LISTING + 28 days - 1, 3);
+        _assertLockedAt(LISTING + 28 days, 2);
+        _assertLockedAt(LISTING + 59 days - 1, 2);
+        _assertLockedAt(LISTING + 59 days, 1);
+        _assertLockedAt(APRIL, 0);
     }
 
     function testFuzzLockNeverIncreases(
@@ -192,14 +183,10 @@ contract LockSchedulesTest is Test {
         vm.warp(start);
         token.distributeLocked(alice, 4, 1);
         token.enableTransfers();
-        vm.warp(feb - 1);
-        assertEq(token.lockedBalanceOf(alice), 3);
-        vm.warp(feb);
-        assertEq(token.lockedBalanceOf(alice), 2);
-        vm.warp(may - 1);
-        assertEq(token.lockedBalanceOf(alice), 2);
-        vm.warp(may);
-        assertEq(token.lockedBalanceOf(alice), 1);
+        _assertLockedAt(feb - 1, 3);
+        _assertLockedAt(feb, 2);
+        _assertLockedAt(may - 1, 2);
+        _assertLockedAt(may, 1);
     }
 
     function testOnlySafeMayIssueAndInputsAreValidated() public {
