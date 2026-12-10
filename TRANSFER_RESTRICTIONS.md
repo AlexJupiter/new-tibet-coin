@@ -17,6 +17,15 @@ The Foundation keeps the dates off-chain. Count months from the listing block’
 
 Only the Safe can increase a grant’s percentage. An omitted address stays at its previous target. A duplicate target reverts and can revert the entire batch. An early or excessive release is irreversible. Each wallet supports one outstanding grant. Before reusing an address after 100%, retire pending instructions for the old grant.
 
+## Safe Transaction Builder examples
+
+These are unsigned previews using the local rehearsal token address and a test holder. Select the approved network and deployed token for an actual distribution. Both calls send **0 ETH**.
+
+| Send a fully frozen 1,000 TIBET grant | Release 25% of that same grant |
+| --- | --- |
+| `distributeLocked` takes the holder and `1000000000000000000000` base units (18 decimals). | After listing, `setReleasedBps` takes the holder and `2500` basis points. The grant remains in their wallet. |
+| ![Safe grant form showing distributeLocked and 1,000 TIBET in base units](docs/images/manual-grant.jpg) | ![Safe release form showing setReleasedBps and 2500 basis points](docs/images/manual-release.jpg) |
+
 ## Local Anvil example
 
 Use a fresh local node to rehearse with test accounts. The commands below impersonate a contract address as the Foundation Safe and exercise the real candidate token. The production multisig requires its usual signatures. In one terminal run `anvil --port 18547 --chain-id 31337 --silent`. In another run these commands from the repository root.
