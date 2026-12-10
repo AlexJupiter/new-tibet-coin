@@ -26,7 +26,7 @@ contract RoundGasTest is Test {
     }
 
     function _send(address from, address to) private {
-        vm.warp(LISTING + 89 days);
+        vm.warp(LISTING + 88 days); // 29 April: both candidates have released exactly 1/4.
         vm.prank(from);
         assertTrue(token.transfer(to, 1 ether));
     }
