@@ -77,13 +77,40 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         emit TransfersEnabled();
     }
 
-    /// @notice Publish equal instalments timed from the global activation timestamp.
-    function addSchedule(uint32 firstDelaySeconds, uint32 intervalSeconds, uint16 instalments)
-        external
-        onlyFoundation
-        returns (uint32)
-    {
-        return _addSchedule(firstDelaySeconds, intervalSeconds, instalments);
+    /// @notice Enter whole or fractional days from activation. Durations round to the nearest second.
+    function addSchedule(
+        string calldata daysAfterActivation,
+        string calldata daysBetweenReleases,
+        uint16 instalments
+    ) external onlyFoundation returns (uint32) {
+        return _addSchedule(
+            _secondsFromDays(daysAfterActivation),
+            _secondsFromDays(daysBetweenReleases),
+            instalments
+        );
+    }
+
+    function _secondsFromDays(string calldata input) private pure returns (uint32) {
+        bytes calldata text = bytes(input);
+        require(text.length != 0 && text.length <= 24, InvalidSchedule());
+        uint256 digits;
+        uint256 scale; // Zero until the decimal point, then ten per fractional place.
+        for (uint256 i; i < text.length; ++i) {
+            bytes1 c = text[i];
+            if (c == ".") {
+                require(scale == 0 && i != 0 && i + 1 < text.length, InvalidSchedule());
+                scale = 1;
+            } else {
+                require(c >= "0" && c <= "9", InvalidSchedule());
+                digits = digits * 10 + (uint8(c) - uint8(bytes1("0")));
+                scale *= 10;
+            }
+        }
+        require(scale <= 1e18, InvalidSchedule());
+        if (scale == 0) scale = 1;
+        uint256 duration = (digits * 1 days + scale / 2) / scale;
+        require(duration <= type(uint32).max && (duration != 0 || digits == 0), InvalidSchedule());
+        return uint32(duration);
     }
 
     function _addSchedule(uint32 firstDelay, uint32 interval, uint16 count)

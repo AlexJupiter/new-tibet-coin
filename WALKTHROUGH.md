@@ -46,8 +46,8 @@ Compare the build results before deploying.
 | `forge --version` | Foundry 1.8.4 |
 | `cast --version` | Foundry 1.8.4 |
 | `forge fmt --check` | Formatting passes. |
-| `forge build --sizes` | Solidity 0.8.37, Cancun, optimizer 200 runs, via IR off. Token runtime 9,883 bytes and initcode 13,738 bytes before constructor arguments. |
-| `forge test -vvv` | 33 tests pass, including fuzz tests at 1,000 runs and the invariant group at 256 runs / 16,384 calls. |
+| `forge build --sizes` | Solidity 0.8.37, Cancun, optimizer 200 runs, via IR off. Token runtime 10,534 bytes and initcode 14,389 bytes before constructor arguments. |
+| `forge test -vvv` | 35 tests pass, including fuzz tests at 1,000 runs and the invariant group at 256 runs / 16,384 calls. |
 | `bash test/deploy-preflight.sh` | Both fork preflights pass and the script confirms no transaction was sent. |
 | `slither . --config-file slither.config.json` | Review the timestamp findings. Expect zero medium or high findings. |
 
@@ -135,7 +135,7 @@ cast rpc eth_config --rpc-url "$RPC_URL"
 scripts/deploy.sh --check-only
 ```
 
-For the Safe in step 2 and this exact build, the creation-input hash is `0x580633cce2ae70ae260fc4d9dcba0da4fc60e3c828bac735a33ec70298b65739`. Stop on any mismatch. The helper also enforces the [fork ceiling and 15% headroom](DEPLOYMENT.md#deployment-status-of-the-single-contract-candidate).
+For the Safe in step 2 and this exact build, the creation-input hash is `0x79afe4c733f0378b0c0879c9112270f5767b45b165f0ea174ae6778f5cbae1ac`. Stop on any mismatch. The helper also enforces the [fork ceiling and 15% headroom](DEPLOYMENT.md#deployment-status-of-the-single-contract-candidate).
 
 When both operators are ready, run this command **once**. It repeats [the live Safe checks](#check-the-live-safe) before opening the signing flow.
 

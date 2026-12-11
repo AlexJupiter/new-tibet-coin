@@ -11,7 +11,7 @@ The Safe distributes purchased TIBET directly to holders with `distributeLocked`
 | Early investors | 25% at listing | 25% on days 90, 180 and 270 |
 | Founding team | 12.5% on day 365 | 12.5% every 90 days through day 995 |
 
-Each day is 86,400 seconds from activation. Future rounds can choose a first delay, interval and instalment count. An ordinary holder can spend their full balance after listing. A scheduled holder can spend their unlocked share plus any independent purchases. Wallets can read the amount available to transfer or burn with `spendableBalanceOf(holder)`. [Interface and examples](TRANSFER_RESTRICTIONS.md) · [Transfer gas versus v19](DEPLOYMENT.md#holder-transfer-gas)
+Each day is 86,400 seconds from activation. In Safe the Foundation enters the days after activation, the days between releases and the instalment count. Both day fields accept decimals, so the same call can use `30` days in production or `0.00347222` days (five minutes) on Sepolia. An ordinary holder can spend their full balance after listing. A scheduled holder can spend their unlocked share plus any independent purchases. Wallets can read the amount available to transfer or burn with `spendableBalanceOf(holder)`. [Interface and examples](TRANSFER_RESTRICTIONS.md) · [Transfer gas versus v19](DEPLOYMENT.md#holder-transfer-gas)
 
 ## Audit status
 

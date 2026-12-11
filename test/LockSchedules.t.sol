@@ -32,7 +32,7 @@ contract LockSchedulesTest is Test {
         assertEq(count, 8);
         vm.expectEmit(address(token));
         emit NewTibetCoin.ScheduleAdded(3, 60 days, 30 days, 6);
-        assertEq(token.addSchedule(60 days, 30 days, 6), 3);
+        assertEq(token.addSchedule("60", "30", 6), 3);
         assertEq(token.transfersEnabledAt(), 0);
         token.enableTransfers();
         assertEq(token.transfersEnabledAt(), LISTING);
@@ -104,7 +104,7 @@ contract LockSchedulesTest is Test {
         uint256 amount = bound(uint256(amountSeed), 1, token.INITIAL_SUPPLY());
         token.enableTransfers();
         vm.warp(LISTING + 90 days);
-        uint32 id = token.addSchedule(0, 90 days, 4);
+        uint32 id = token.addSchedule("0", "90", 4);
         token.distributeLocked(alice, amount, id);
         assertEq(token.lockedBalanceOf(alice), amount - amount * 2 / 4);
         vm.warp(LISTING + 270 days);
@@ -113,9 +113,13 @@ contract LockSchedulesTest is Test {
 
     function testOneMonthInFiveMinutes() public {
         // Scale a fixed 30-day month to five minutes: each production day is ten seconds.
-        uint32 investor = token.addSchedule(0, 900, 4);
-        uint32 team = token.addSchedule(3650, 900, 8);
-        uint32 monthly = token.addSchedule(0, 300, 4);
+        uint32 investor = token.addSchedule("0", "0.01041667", 4);
+        uint32 team = token.addSchedule("0.04224537", "0.01041667", 8);
+        uint32 monthly = token.addSchedule("0.00347222", "0.00347222", 4);
+        (uint32 first, uint32 interval, uint16 count) = token.schedules(monthly);
+        assertEq(first, 300);
+        assertEq(interval, 300);
+        assertEq(count, 4);
         address carol = makeAddr("Carol");
         token.distributeLocked(alice, 1000 ether, investor);
         token.distributeLocked(bob, 1000 ether, team);
@@ -127,13 +131,13 @@ contract LockSchedulesTest is Test {
         assertEq(token.spendableBalanceOf(alice), 250 ether);
         assertEq(token.spendableBalanceOf(bob), 0);
         vm.warp(start + 5 minutes - 1);
-        assertEq(token.spendableBalanceOf(carol), 250 ether);
+        assertEq(token.spendableBalanceOf(carol), 0);
         vm.startPrank(carol);
         vm.expectRevert(NewTibetCoin.LockedBalance.selector);
-        token.transfer(address(this), 251 ether);
+        token.transfer(address(this), 250 ether);
         vm.warp(start + 5 minutes);
-        assertEq(token.spendableBalanceOf(carol), 500 ether);
-        assertTrue(token.transfer(address(this), 251 ether));
+        assertEq(token.spendableBalanceOf(carol), 250 ether);
+        assertTrue(token.transfer(address(this), 250 ether));
         vm.stopPrank();
 
         for (uint256 i = 1; i < 4; ++i) {
@@ -155,7 +159,7 @@ contract LockSchedulesTest is Test {
         uint256 start = LISTING + 60 days; // 1 April 2027, 14:37:11 UTC
         vm.expectEmit(address(token));
         emit NewTibetCoin.ScheduleAdded(3, 60 days, 30 days, 12);
-        uint32 id = token.addSchedule(60 days, 30 days, 12);
+        uint32 id = token.addSchedule("60", "30", 12);
         token.distributeLocked(alice, 1201, id);
         _assertLockedAt(start - 1, 1201);
         vm.warp(start);
@@ -171,7 +175,7 @@ contract LockSchedulesTest is Test {
     }
 
     function testFour365DayReleasesAcrossLeapDay() public {
-        uint32 id = token.addSchedule(365 days, 365 days, 4);
+        uint32 id = token.addSchedule("365", "365", 4);
         token.distributeLocked(alice, 1000, id);
         token.enableTransfers();
         _assertLockedAt(LISTING + 365 days, 750);
@@ -182,7 +186,7 @@ contract LockSchedulesTest is Test {
     }
 
     function testSingleReleaseWithLateGrantAfterMaturity() public {
-        uint32 id = token.addSchedule(61, 1, 1);
+        uint32 id = token.addSchedule("0.00070602", "0.00001157", 1);
         token.distributeLocked(alice, 1, id);
         token.enableTransfers();
         _assertLockedAt(LISTING + 60, 1);
@@ -192,6 +196,49 @@ contract LockSchedulesTest is Test {
         assertEq(token.spendableBalanceOf(bob), 1001);
     }
 
+    // Six decimal places of a day have enough precision to round-trip every whole second.
+    function _decimalDays(uint32 duration) private pure returns (string memory) {
+        uint256 millionths = (uint256(duration) * 1_000_000 + 12 hours) / 1 days;
+        bytes memory fraction = bytes(vm.toString(1_000_000 + millionths % 1_000_000));
+        fraction[0] = ".";
+        return string.concat(vm.toString(millionths / 1_000_000), string(fraction));
+    }
+
+    function testDecimalDayInputsAndRounding() public {
+        uint32 id = token.addSchedule("1.5", "0.00015625", 4); // 13.5 seconds rounds up.
+        (uint32 delay, uint32 interval,) = token.schedules(id);
+        assertEq(delay, 36 hours);
+        assertEq(interval, 14);
+        id = token.addSchedule("0.0000", _decimalDays(type(uint32).max), 1);
+        (delay, interval,) = token.schedules(id);
+        assertEq(delay, 0);
+        assertEq(interval, type(uint32).max);
+    }
+
+    function testInvalidDecimalDaysCannotPublish() public {
+        string[12] memory bad = [
+            "",
+            ".5",
+            "1.",
+            "1.2.3",
+            "-1",
+            "1e2",
+            " 2",
+            "2,5",
+            "0.000001",
+            "0.1234567890123456789",
+            "49711",
+            "1234567890123456789012345"
+        ];
+        for (uint256 i; i < bad.length; ++i) {
+            vm.expectRevert();
+            token.addSchedule(bad[i], "1", 1);
+            vm.expectRevert();
+            token.addSchedule("0", bad[i], 1);
+        }
+        assertEq(token.scheduleCount(), 2);
+    }
+
     function testFuzzReleaseBoundaries(uint32 delay, uint32 interval, uint16 count, uint16 index)
         public
     {
@@ -199,7 +246,9 @@ contract LockSchedulesTest is Test {
         count = uint16(bound(uint256(count), 1, type(uint16).max));
         index = uint16(bound(uint256(index), 0, count - 1));
         uint256 amount = 1001;
-        token.distributeLocked(alice, amount, token.addSchedule(delay, interval, count));
+        token.distributeLocked(
+            alice, amount, token.addSchedule(_decimalDays(delay), _decimalDays(interval), count)
+        );
         token.enableTransfers();
         uint256 boundary = LISTING + delay + uint256(index) * interval;
         if (boundary > LISTING) _assertLockedAt(boundary - 1, amount - amount * index / count);
@@ -213,14 +262,14 @@ contract LockSchedulesTest is Test {
         vm.startPrank(bob);
         bytes memory unauthorized = abi.encodeWithSelector(NewTibetCoin.Unauthorized.selector, bob);
         vm.expectRevert(unauthorized);
-        token.addSchedule(1, 1, 1);
+        token.addSchedule("1", "1", 1);
         vm.expectRevert(unauthorized);
         token.distributeLocked(alice, 1, 1);
         vm.stopPrank();
         vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);
-        token.addSchedule(1, 1, 0);
+        token.addSchedule("1", "1", 0);
         vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);
-        token.addSchedule(0, 0, 4);
+        token.addSchedule("0", "0", 4);
         vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);
         token.distributeLocked(alice, 1, 0);
         vm.expectRevert(NewTibetCoin.InvalidSchedule.selector);

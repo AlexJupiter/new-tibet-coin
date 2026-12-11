@@ -15,13 +15,15 @@ A day is exactly 86,400 seconds. Tokens become spendable in the first block at o
 
 ## Future rounds
 
-The Foundation calls `addSchedule(firstDelaySeconds, intervalSeconds, instalments)`. The first delay can be zero. The interval and instalment count must be positive. The two durations are unsigned 32-bit seconds and the count is an unsigned 16-bit integer. The public getter `schedules(id)` and the `ScheduleAdded` event report those immutable terms in the same order.
+In Safe Transaction Builder choose `addSchedule(daysAfterActivation, daysBetweenReleases, instalments)`. Enter **days** in the first two fields, for example `30` or `0.00347222`. Type the values directly without quotation marks. The first delay can be zero. The interval and instalment count must be positive.
+
+The day fields accept ordinary decimal text with digits on both sides of any point, up to 18 fractional places and 24 characters in total. The contract converts each duration once to the nearest whole second (half rounds up). It rejects a positive duration that rounds to zero or a duration above the uint32 range after rounding. `schedules(id)` and `ScheduleAdded` report the resulting **seconds** and the instalment count.
 
 Instalment number `i` (starting at zero) becomes due at `transfersEnabledAt + firstDelaySeconds + i × intervalSeconds`. The final instalment releases the rounding remainder.
 
-- **Every 30 days after day 60.** `addSchedule(5184000, 2592000, 12)` releases one twelfth on days 60 through 390, every 30 days.
-- **Every 365 days.** `addSchedule(31536000, 31536000, 4)` releases 25% on days 365, 730, 1,095 and 1,460.
-- **One release on day 90.** `addSchedule(7776000, 1, 1)` releases 100% on day 90. With only one instalment the interval is never used.
+- **Every 30 days after day 60.** `addSchedule("60", "30", 12)` releases one twelfth on days 60 through 390, every 30 days.
+- **Every 365 days.** `addSchedule("365", "365", 4)` releases 25% on days 365, 730, 1,095 and 1,460.
+- **One release on day 90.** `addSchedule("90", "1", 1)` releases 100% on day 90. With only one instalment the interval is never used.
 
 A grant issued after its first release is immediately spendable for the elapsed instalments. Once the final instalment is due, the entire new grant is immediately spendable. A wallet whose previous allocation has fully matured can receive a new one. [Preview and reconcile distributions](DEPLOYMENT.md#distribution-and-irreversible-release)
 

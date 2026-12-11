@@ -7,7 +7,7 @@ uses the mainnet record to approve and recognise the production deployment.
 
 ## Unlock schedule rehearsal
 
-Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d816c23b3527d9`. Record the full candidate SHA, pinned dependencies, compiler settings, CI and exact creation input. This build has 9,883 bytes of runtime and 13,738 bytes of initcode before constructor arguments. The existing v19 addresses and creation hash identify earlier bytecode. The new schedules require a fresh deployment.
+Compare the revision with `audit-candidate-v19` at `50c2b34a046ec795c1fe87d454d816c23b3527d9`. Record the full candidate SHA, pinned dependencies, compiler settings, CI and exact creation input. This build has 10,534 bytes of runtime and 14,389 bytes of initcode before constructor arguments. The existing v19 addresses and creation hash identify earlier bytecode. The new schedules require a fresh deployment.
 
 ### Deployment status of the single-contract candidate
 
@@ -26,10 +26,10 @@ Isolated Amsterdam traces for a 1 TIBET transfer with no delegation. Figures are
 
 | Sender → recipient | v19 | Candidate | Increase |
 | --- | ---: | ---: | ---: |
-| Ordinary → existing | 49,580 | 51,942 | 2,362 (4.8%) |
-| Ordinary → fresh | 147,500 | 149,862 | 2,362 (1.6%) |
-| Investor during vesting → existing | 49,580¹ | 57,438 | 7,858 (15.8%) |
-| Matured investor → existing | 49,580¹ | 56,972 | 7,392 (14.9%) |
+| Ordinary → existing | 49,580 | 51,964 | 2,384 (4.8%) |
+| Ordinary → fresh | 147,500 | 149,884 | 2,384 (1.6%) |
+| Investor during vesting → existing | 49,580¹ | 57,460 | 7,880 (15.9%) |
+| Matured investor → existing | 49,580¹ | 56,994 | 7,414 (15.0%) |
 
 ¹ v19 treats the sender as an ordinary holder. A matured record on the candidate still incurs the schedule lookup and elapsed-time calculation. Run `forge test --hardfork amsterdam --isolate --match-contract HolderGasTest -vvvv` and read the gas beside `NewTibetCoin::transfer`. To reproduce v19, copy only `test/HolderGas.t.sol` into a separate checkout of the tag and add `--match-test testOrdinary`.
 
@@ -90,14 +90,29 @@ that deployment and resolve the discrepancy before a replacement.
 ## Safe walkthrough for a 365-day release schedule
 
 1. In Safe Wallet, choose **Apps → Transaction Builder** on the deployment network. Paste the approved fixed-duration token address. Load the verified ABI and select `addSchedule`.
-2. To release four equal instalments at 365-day intervals, enter the following decimal integers. The first release is on day 365 from global activation.
+2. To release four equal instalments at 365-day intervals, type the following day values and count directly in Safe. The first release is on day 365 from global activation.
 
    | Safe field | Value |
    | --- | ---: |
-   | `firstDelaySeconds` | 31536000 |
-   | `intervalSeconds` | 31536000 |
+   | `daysAfterActivation` | 365 |
+   | `daysBetweenReleases` | 365 |
    | `instalments` | 4 |
 
 3. Choose **Add new transaction → Create Batch**. Check the token address, zero ETH and all three decoded values. After execution read the new ID from `ScheduleAdded` and verify the getter. To assign 1,000 TIBET, make a separate `distributeLocked` call with the holder, `1000000000000000000000` base units and that ID. [Distribution checklist](#distribution-and-irreversible-release)
+
+### Sepolia rehearsal with five-minute test months
+
+Use a fresh, unactivated deployment of this revision on Ethereum Sepolia. In **Safe → Apps → Transaction Builder**, open the token and select the same `addSchedule` method used in production. Enter the following **day values** directly, without quotes. One test month represents 30 production days.
+
+| Schedule | `daysAfterActivation` | `daysBetweenReleases` | `instalments` | Expected unlocks from activation |
+| --- | ---: | ---: | ---: | --- |
+| 30-day round, production | 30 | 30 | 4 | 25% on days 30, 60, 90, 120 |
+| Same round, Sepolia | 0.00347222 | 0.00347222 | 4 | 25% at 5, 10, 15, 20 minutes |
+| Early investors, production | 0 | 90 | 4 | 25% at listing, then every 90 days |
+| Same investor terms, Sepolia | 0 | 0.01041667 | 4 | 25% at listing, then every 15 minutes |
+| Founding team, production | 365 | 90 | 8 | 12.5% from day 365, then every 90 days |
+| Same team terms, Sepolia | 0.04224537 | 0.01041667 | 8 | 12.5% from 1 h 00 min 50 s, then every 15 minutes |
+
+Read the new ID from `ScheduleAdded`. For the five-minute round, verify `schedules(id)` returns `(300, 300, 4)` in seconds and instalments. Assign the schedule with `distributeLocked` before calling `enableTransfers()`. For a fresh holder with 1,000 TIBET, `spendableBalanceOf` shows zero before five minutes, then 250, 500, 750 and 1,000 TIBET in base units. Read each balance on a block at or after the boundary. All schedules share the time recorded by `transfersEnabledAt()`.
 
 The [earlier Sepolia recording and screenshots](https://github.com/AlexJupiter/new-tibet-coin/blob/a74fe6548404afa4d70f28cf7c4e8a754e676e21/DEPLOYMENT.md#safe-walkthrough-for-a-yearly-release-schedule) document the superseded four-field calendar ABI. Use the three fields above when rehearsing this build.
