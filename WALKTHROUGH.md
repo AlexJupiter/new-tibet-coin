@@ -47,7 +47,7 @@ Compare the build results before deploying.
 | `cast --version` | Foundry 1.8.4 |
 | `forge fmt --check` | Formatting passes. |
 | `forge build --sizes` | Solidity 0.8.37, Cancun, optimizer 200 runs, via IR off. Token runtime 9,883 bytes and initcode 13,738 bytes before constructor arguments. |
-| `forge test -vvv` | 32 tests pass, including fuzz tests at 1,000 runs and the invariant group at 256 runs / 16,384 calls. |
+| `forge test -vvv` | 33 tests pass, including fuzz tests at 1,000 runs and the invariant group at 256 runs / 16,384 calls. |
 | `bash test/deploy-preflight.sh` | Both fork preflights pass and the script confirms no transaction was sent. |
 | `slither . --config-file slither.config.json` | Review the timestamp findings. Expect zero medium or high findings. |
 

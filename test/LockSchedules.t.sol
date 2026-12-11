@@ -111,6 +111,45 @@ contract LockSchedulesTest is Test {
         assertEq(token.spendableBalanceOf(alice), amount);
     }
 
+    function testOneMonthInFiveMinutes() public {
+        // Scale a fixed 30-day month to five minutes: each production day is ten seconds.
+        uint32 investor = token.addSchedule(0, 900, 4);
+        uint32 team = token.addSchedule(3650, 900, 8);
+        uint32 monthly = token.addSchedule(0, 300, 4);
+        address carol = makeAddr("Carol");
+        token.distributeLocked(alice, 1000 ether, investor);
+        token.distributeLocked(bob, 1000 ether, team);
+        token.distributeLocked(carol, 1000 ether, monthly);
+        assertEq(token.spendableBalanceOf(alice), 0);
+        token.enableTransfers();
+        uint256 start = token.transfersEnabledAt();
+
+        assertEq(token.spendableBalanceOf(alice), 250 ether);
+        assertEq(token.spendableBalanceOf(bob), 0);
+        vm.warp(start + 5 minutes - 1);
+        assertEq(token.spendableBalanceOf(carol), 250 ether);
+        vm.startPrank(carol);
+        vm.expectRevert(NewTibetCoin.LockedBalance.selector);
+        token.transfer(address(this), 251 ether);
+        vm.warp(start + 5 minutes);
+        assertEq(token.spendableBalanceOf(carol), 500 ether);
+        assertTrue(token.transfer(address(this), 251 ether));
+        vm.stopPrank();
+
+        for (uint256 i = 1; i < 4; ++i) {
+            uint256 boundary = start + i * 15 minutes;
+            _assertLockedAt(boundary - 1, (4 - i) * 250 ether);
+            _assertLockedAt(boundary, (3 - i) * 250 ether);
+        }
+        for (uint256 i; i < 8; ++i) {
+            uint256 boundary = start + 3650 + i * 15 minutes;
+            vm.warp(boundary - 1);
+            assertEq(token.spendableBalanceOf(bob), i * 125 ether);
+            vm.warp(boundary);
+            assertEq(token.spendableBalanceOf(bob), (i + 1) * 125 ether);
+        }
+    }
+
     function testThirtyDayRoundWithDelayedStartAndLateGrant() public {
         token.enableTransfers();
         uint256 start = LISTING + 60 days; // 1 April 2027, 14:37:11 UTC
