@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.37;
 
+import { CommonBase } from "forge-std/Base.sol";
 import { StdInvariant } from "forge-std/StdInvariant.sol";
 import { Test } from "forge-std/Test.sol";
 import { ERC20Burnable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
@@ -22,7 +23,7 @@ contract TokenActor {
     }
 }
 
-contract NewTibetCoinHandler {
+contract NewTibetCoinHandler is CommonBase {
     NewTibetCoin public token;
     TokenActor[3] internal actors;
 
@@ -103,6 +104,15 @@ contract NewTibetCoinHandler {
         actor.burnToken(_amount(amountSeed, balance));
     }
 
+    function distributeScheduled(uint256 seed, uint256 amountSeed, bool team) external {
+        uint256 amount = _amount(amountSeed, token.balanceOf(address(this)));
+        if (amount != 0) token.distributeLocked(actorAddress(seed), amount, team ? 2 : 1);
+    }
+
+    function advanceTime(uint32 secondsSeed) external {
+        vm.warp(block.timestamp + (secondsSeed % 180 days));
+    }
+
     function actorAddress(uint256 seed) public view returns (address) {
         return address(actors[seed % actors.length]);
     }
@@ -121,7 +131,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         token = new NewTibetCoin(address(handler));
         handler.initialize(token);
 
-        bytes4[] memory selectors = new bytes4[](7);
+        bytes4[] memory selectors = new bytes4[](9);
         selectors[0] = handler.distribute.selector;
         selectors[1] = handler.burnFromFoundation.selector;
         selectors[2] = handler.attemptLockedTransfer.selector;
@@ -129,6 +139,9 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         selectors[4] = handler.enableTransfers.selector;
         selectors[5] = handler.transferAfterRelease.selector;
         selectors[6] = handler.burnAfterRelease.selector;
+
+        selectors[7] = handler.distributeScheduled.selector;
+        selectors[8] = handler.advanceTime.selector;
 
         targetContract(address(handler));
         targetSelector(FuzzSelector({ addr: address(handler), selectors: selectors }));
@@ -140,6 +153,18 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
 
     function invariant_LockedHoldersNeverReduceTheirBalances() public view {
         assertFalse(handler.lockedBalanceReductionObserved());
+    }
+
+    function invariant_EveryScheduledFloorIsBacked() public view {
+        for (uint256 i; i < 3; ++i) {
+            address holder = handler.actorAddress(i);
+            uint256 balance = token.balanceOf(holder);
+            uint256 locked = token.lockedBalanceOf(holder);
+            assertLe(locked, balance);
+            assertEq(
+                token.spendableBalanceOf(holder), token.transfersEnabled() ? balance - locked : 0
+            );
+        }
     }
 
     function invariant_ReleaseNeverReverses() public view {

@@ -29,9 +29,19 @@ contract DeployNewTibetCoin is Script {
             token.foundationSafe() != foundationSafe
                 || token.totalSupply() != token.INITIAL_SUPPLY()
                 || token.balanceOf(foundationSafe) != token.INITIAL_SUPPLY()
-                || token.transfersEnabled()
+                || token.transfersEnabled() || token.scheduleCount() != 2
+                || !_launchSchedule(token, 1, 0, 4) || !_launchSchedule(token, 2, 365 days, 8)
         ) {
             revert DeploymentInvariantFailed();
         }
+    }
+
+    function _launchSchedule(NewTibetCoin token, uint32 id, uint32 first, uint16 instalments)
+        private
+        view
+        returns (bool)
+    {
+        (uint32 delay, uint32 interval, uint16 count) = token.schedules(id);
+        return delay == first && interval == 90 days && count == instalments;
     }
 }
