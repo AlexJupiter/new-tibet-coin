@@ -66,12 +66,13 @@ expect_rejection() {
 
 expect_rejection 'invalid SLOTNUM response' TEST_PROBE=malformed
 expect_rejection 'could not determine the target gas rules' TEST_PROBE=unavailable
-TEST_ESTIMATE=18500000 scripts/deploy.sh --check-only >"$work/state-cost.log"
-grep -q '^Minimum gas limit (15%): 21275000$' "$work/state-cost.log"
+max_estimate=$((proposed_gas * 100 / 115))
+TEST_ESTIMATE="$max_estimate" scripts/deploy.sh --check-only >"$work/state-cost.log"
+grep -q "^Minimum gas limit (15%): $(( (max_estimate * 115 + 99) / 100 ))$" "$work/state-cost.log"
 TEST_GAS_LIMIT=26000000 scripts/deploy.sh --check-only >"$work/ceiling.log"
 grep -q '^Forge gas limit to sign: 26000000$' "$work/ceiling.log"
 expect_rejection 'Forge gas limit exceeds 26000000' TEST_GAS_LIMIT=26000001
-expect_rejection 'less than 15% network headroom' TEST_ESTIMATE="$proposed_gas"
+expect_rejection 'less than 15% network headroom' TEST_ESTIMATE="$((max_estimate + 1))"
 expect_rejection 'could not hash creation input' FAIL_HASH=1
 expect_rejection 'UnexpectedTokenAddress|latest and pending nonces' EXPECTED_NONCE=1
 expect_rejection 'InvalidFoundationSafe' FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000000000

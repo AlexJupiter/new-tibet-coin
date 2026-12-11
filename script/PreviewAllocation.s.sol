@@ -19,11 +19,10 @@ contract PreviewAllocation is Script {
         console2.log("Safe", safe);
         console2.log("Recipient", recipient);
         console2.log("Schedule ID", id);
-        (uint16 first, uint16 count, uint16 offset, uint16 interval) = token.schedules(uint32(id));
-        console2.log("Start offset in days", offset);
-        console2.log("First release month", first);
+        (uint32 first, uint32 interval, uint16 count) = token.schedules(uint32(id));
+        console2.log("First release delay (seconds)", first);
+        console2.log("Interval (seconds)", interval);
         console2.log("Instalments", count);
-        console2.log("Months between releases", interval);
         console2.log("Principal (base units)", amount);
         console2.logBytes(abi.encodeCall(token.distributeLocked, (recipient, amount, uint32(id))));
         vm.prank(safe);

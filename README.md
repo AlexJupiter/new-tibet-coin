@@ -8,10 +8,10 @@ The Safe distributes purchased TIBET directly to holders with `distributeLocked`
 
 | Allocation | First release | Further releases |
 | --- | --- | --- |
-| Early investors | 25% at listing | 25% at months 3, 6 and 9 |
-| Founding team | 12.5% at month 12 | 12.5% every three months through month 33 |
+| Early investors | 25% at listing | 25% on days 90, 180 and 270 |
+| Founding team | 12.5% on day 365 | 12.5% every 90 days through day 995 |
 
-Future rounds can start a chosen number of days after activation and release at an interval in calendar months. An ordinary holder can spend their full balance after listing. A scheduled holder can spend their unlocked share plus any independent purchases. Wallets can read the amount available to transfer or burn with `spendableBalanceOf(holder)`. [Interface and examples](TRANSFER_RESTRICTIONS.md) · [Transfer gas versus v19](DEPLOYMENT.md#holder-transfer-gas)
+Each day is 86,400 seconds from activation. Future rounds can choose a first delay, interval and instalment count. An ordinary holder can spend their full balance after listing. A scheduled holder can spend their unlocked share plus any independent purchases. Wallets can read the amount available to transfer or burn with `spendableBalanceOf(holder)`. [Interface and examples](TRANSFER_RESTRICTIONS.md) · [Transfer gas versus v19](DEPLOYMENT.md#holder-transfer-gas)
 
 ## Audit status
 
@@ -29,7 +29,7 @@ forge build --sizes
 forge test
 ```
 
-The tests advance the local block timestamp to exercise monthly and quarterly releases, leap years and month ends. [Calendar reference tests](test/CalendarReference.t.sol)
+The tests advance block time to just before and exactly at releases for launch and custom schedules. [Schedule tests](test/LockSchedules.t.sol)
 
 <a id="1-check-out-the-recorded-revision-and-test-it"></a>
 <a id="sepolia-only-token-exercises"></a>

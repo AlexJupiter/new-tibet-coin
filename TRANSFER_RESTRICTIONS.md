@@ -6,23 +6,24 @@ Only the immutable Foundation Safe can publish additional schedules or distribut
 
 The Safe calls `enableTransfers()` once at the Date of Public Tradability, when public exchange trading begins. Its block timestamp becomes `transfersEnabledAt` and is the shared UTC anchor for **every** schedule. Before that transaction, the Safe can distribute or burn its balance. Other holders can approve allowances and delegate votes. The token enforces a zero spendable balance for these holders until activation.
 
-| ID | Holders | Release months from activation | Share per instalment |
+| ID | Holders | Days from activation | Share of original grant |
 | --- | --- | --- | --- |
-| 1 | Early investors | 0, 3, 6, 9 | 25% |
-| 2 | Founding team | 12, 15, 18, 21, 24, 27, 30, 33 | 12.5% |
+| 1 | Early investors | 0, 90, 180, 270 | 25% |
+| 2 | Founding team | 365, 455, 545, 635, 725, 815, 905, 995 | 12.5% |
 
-Each launch anniversary uses the original UTC day and time. For a 31 January activation at 14:37:11 UTC, the first two quarterly anniversaries are 30 April and 31 July, both at 14:37:11 UTC. The contract handles leap years and Gregorian century exceptions. A release takes effect in the first block at or after the anniversary.
+A day is exactly 86,400 seconds. Tokens become spendable in the first block at or after the boundary. With activation on 31 January 2027 at 14:37:11 UTC, the investor's final release is 28 October 2027 and the team's is 22 October 2029, both at 14:37:11 UTC. Before distribution, confirm that the agreed terms specify these fixed durations and the same listing trigger.
 
 ## Future rounds
 
-The Foundation can publish a round with `addSchedule(firstUnlockMonths, instalments, startOffsetDays, intervalMonths)`. The four unsigned 16-bit integers are also the return values of `schedules(id)`, in that order. Both the count and interval must be positive. The two-argument `addSchedule(firstUnlockMonths, instalments)` publishes a quarterly schedule with zero day offset. Each call emits `ScheduleAdded` with its unique ID and all four immutable terms.
+The Foundation calls `addSchedule(firstDelaySeconds, intervalSeconds, instalments)`. The first delay can be zero. The interval and instalment count must be positive. The two durations are unsigned 32-bit seconds and the count is an unsigned 16-bit integer. The public getter `schedules(id)` and the `ScheduleAdded` event report those immutable terms in the same order.
 
-1. Add `startOffsetDays × 86,400` seconds to the activation timestamp to get the schedule's UTC anchor.
-2. Instalment number `i` (starting at zero) falls `firstUnlockMonths + i × intervalMonths` calendar months after that anchor. Each date clamps independently. The final instalment releases the rounding remainder.
+Instalment number `i` (starting at zero) becomes due at `transfersEnabledAt + firstDelaySeconds + i × intervalSeconds`. The final instalment releases the rounding remainder.
 
-For example, the Safe could publish `addSchedule(0, 12, 60, 1)`. Activation on 31 January 2027 at 14:37:11 UTC gives a first release on 1 April 2027, a second on 1 May and a final release on 1 March 2028, all at the same UTC time. Only the investor and team schedules are created at deployment.
+- **Every 30 days after day 60.** `addSchedule(5184000, 2592000, 12)` releases one twelfth on days 60 through 390, every 30 days.
+- **Every 365 days.** `addSchedule(31536000, 31536000, 4)` releases 25% on days 365, 730, 1,095 and 1,460.
+- **One release on day 90.** `addSchedule(7776000, 1, 1)` releases 100% on day 90. With only one instalment the interval is never used.
 
-A grant issued after its first release is immediately spendable for the elapsed instalments. Once the final anniversary has passed, the entire new grant is immediately spendable. A wallet whose previous allocation has fully matured can receive a new one. [Preview and reconcile distributions](DEPLOYMENT.md#distribution-and-irreversible-release)
+A grant issued after its first release is immediately spendable for the elapsed instalments. Once the final instalment is due, the entire new grant is immediately spendable. A wallet whose previous allocation has fully matured can receive a new one. [Preview and reconcile distributions](DEPLOYMENT.md#distribution-and-irreversible-release)
 
 ## Holder balances
 
@@ -33,7 +34,7 @@ A grant issued after its first release is immediately spendable for the elapsed 
 
 ERC-20 transfers, burns and allowance spending enforce the same floor. Approvals and permits can exceed the spendable balance. Voting power tracks the full delegated balance, including tokens under lock.
 
-An investor receiving 1,000 TIBET can spend 250 at activation. After spending those tokens, the holder has 750 locked. At the three-month anniversary, another 250 becomes spendable. A separate purchase of 100 TIBET after activation adds 100 to the spendable balance.
+An investor receiving 1,000 TIBET can spend 250 at activation. After spending those tokens, the holder has 750 locked. On day 90, another 250 becomes spendable. A separate purchase of 100 TIBET after activation adds 100 to the spendable balance.
 
 ## Staking and Foundation sign-off
 

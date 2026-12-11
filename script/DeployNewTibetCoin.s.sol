@@ -30,18 +30,18 @@ contract DeployNewTibetCoin is Script {
                 || token.totalSupply() != token.INITIAL_SUPPLY()
                 || token.balanceOf(foundationSafe) != token.INITIAL_SUPPLY()
                 || token.transfersEnabled() || token.scheduleCount() != 2
-                || !_launchSchedule(token, 1, 0, 4) || !_launchSchedule(token, 2, 12, 8)
+                || !_launchSchedule(token, 1, 0, 4) || !_launchSchedule(token, 2, 365 days, 8)
         ) {
             revert DeploymentInvariantFailed();
         }
     }
 
-    function _launchSchedule(NewTibetCoin token, uint32 id, uint16 first, uint16 instalments)
+    function _launchSchedule(NewTibetCoin token, uint32 id, uint32 first, uint16 instalments)
         private
         view
         returns (bool)
     {
-        (uint16 month, uint16 count, uint16 offset, uint16 interval) = token.schedules(id);
-        return month == first && count == instalments && offset == 0 && interval == 3;
+        (uint32 delay, uint32 interval, uint16 count) = token.schedules(id);
+        return delay == first && interval == 90 days && count == instalments;
     }
 }

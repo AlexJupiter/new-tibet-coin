@@ -4,7 +4,7 @@ Review the complete candidate commit against `audit-candidate-v19` (`50c2b34a046
 
 ## Code and configuration
 
-- Review `src/NewTibetCoin.sol`, `src/UtcCalendar.sol` and inherited ERC-20, Burnable, Permit, Votes and Nonces behavior. Dependencies are OpenZeppelin v5.6.0 (`56a3de2cea907c9a500d32e70c275f68393b7ba6`) and forge-std v1.11.0 (`8e40513d678f392f398620b3ef2b418648b33e89`).
+- Review `src/NewTibetCoin.sol` and inherited ERC-20, Burnable, Permit, Votes and Nonces behavior. Dependencies are OpenZeppelin v5.6.0 (`56a3de2cea907c9a500d32e70c275f68393b7ba6`) and forge-std v1.11.0 (`8e40513d678f392f398620b3ef2b418648b33e89`).
 - Verify Solidity 0.8.37, Cancun target, optimizer on with 200 runs, via IR off, Foundry 1.8.4 and Slither 0.11.6. Review the pinned submodules, build settings, deployment and preview scripts, tests and CI.
 - Review the target-fork gas policy, nonce and address binding, creation input and hardware-wallet signing path in [the walkthrough](WALKTHROUGH.md) and [the rehearsal and distribution procedure](DEPLOYMENT.md).
 
@@ -13,7 +13,7 @@ Review the complete candidate commit against `audit-candidate-v19` (`50c2b34a046
 1. The constructor mints the entire 13 billion TIBET once to an immutable address with deployed code. Only burns can reduce supply. Operators independently authenticate the receiving Safe and its configuration.
 2. Before listing only the Safe may transfer or burn its balance. Only the Safe may activate transfers, once, at the execution block's timestamp. The Safe cannot later pause transfers or adjust activation.
 3. Only the Safe publishes immutable schedules or distributes its own tokens under one. A holder can receive one active allocation at a time. Independent balances, subsequent purchases and the voting units of a locked holder are preserved. Ordinary Safe transfers deliver unscheduled tokens.
-4. The launch schedules release at months 0/3/6/9 and 12/15/18/21/24/27/30/33. Future schedules first shift activation by whole UTC days. Measure each calendar anniversary from that shifted anchor at the original time of day, clamping to the target month's final day. Check leap years, month-end recovery, field limits and late issuance.
+4. Launch schedules release on days 0/90/180/270 and every 90 days from day 365 through day 995. Future schedules specify a delay and interval in seconds from the same activation timestamp. Check zero delay, positive count and interval, the second either side of each boundary, maximum field values, rounding and late issuance.
 5. The remaining lock is monotonic for each allocation. Cumulative rounding releases every base unit by maturity. Transfers, allowance spends and burns, including by the Safe as spender, preserve the floor. Permit and delegation cannot bypass it. Vote checkpoints and total supply stay consistent.
 6. Reconcile every irreversible distribution and verify the exact activation calldata. Rehearse the reviewed artifact on public Sepolia before production approval.
 
