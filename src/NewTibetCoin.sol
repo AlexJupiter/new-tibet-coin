@@ -93,8 +93,8 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     function _secondsFromDays(string calldata input) private pure returns (uint32) {
         bytes calldata text = bytes(input);
         require(text.length != 0 && text.length <= 24, InvalidSchedule());
-        uint256 digits;
-        uint256 scale; // Zero until the decimal point, then ten per fractional place.
+        uint256 digits = 0;
+        uint256 scale = 0; // After the point, multiply by ten for each fractional digit.
         for (uint256 i; i < text.length; ++i) {
             bytes1 c = text[i];
             if (c == ".") {
