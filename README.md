@@ -36,6 +36,8 @@ The Safe can send fully frozen grants using `distributeLocked(holder, amount)`. 
 
 Before or after listing, the holder can approve the Safe for the exact locked balance. The Safe can then call [`moveLockedGrant(from, to)`](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) to move the remaining lock and its release history together. The Safe chooses the destination. Unlocked tokens stay in the original wallet.
 
+A holder can instead call [`returnLockedGrant()`](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) to send the full locked remainder back to the existing Foundation Safe before or after listing. This ends the grant. The Safe can immediately redistribute the tokens.
+
 [Safe signing guide and local rehearsal](TRANSFER_RESTRICTIONS.md) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](AUDIT_SCOPE.md)
 
 <a id="sepolia-tibet-test-deployment"></a>

@@ -21,6 +21,10 @@ contract TokenActor {
         TOKEN.approve(msg.sender, amount);
     }
 
+    function returnGrant() external {
+        TOKEN.returnLockedGrant();
+    }
+
     function burnToken(uint256 amount) external {
         ERC20Burnable(address(TOKEN)).burn(amount);
     }
@@ -121,6 +125,16 @@ contract NewTibetCoinHandler {
         delete expectedBps[from];
     }
 
+    function returnGrant(uint256 actorSeed) external {
+        TokenActor actor = actors[actorSeed % actors.length];
+        address holder = address(actor);
+        if (token.lockedBalanceOf(holder) == 0) return;
+
+        actor.returnGrant();
+        delete originalAmount[holder];
+        delete expectedBps[holder];
+    }
+
     function transferAfterRelease(uint256 actorSeed, uint256 recipientSeed, uint256 amountSeed)
         external
     {
@@ -160,7 +174,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         token = new NewTibetCoin(address(handler));
         handler.initialize(token);
 
-        bytes4[] memory selectors = new bytes4[](10);
+        bytes4[] memory selectors = new bytes4[](11);
         selectors[0] = handler.distribute.selector;
         selectors[1] = handler.burnFromFoundation.selector;
         selectors[2] = handler.attemptLockedTransfer.selector;
@@ -172,6 +186,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         selectors[7] = handler.grant.selector;
         selectors[8] = handler.advanceGrant.selector;
         selectors[9] = handler.moveGrant.selector;
+        selectors[10] = handler.returnGrant.selector;
         targetContract(address(handler));
         targetSelector(FuzzSelector({ addr: address(handler), selectors: selectors }));
     }

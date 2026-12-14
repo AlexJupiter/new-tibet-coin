@@ -232,6 +232,80 @@ contract ManualGrantsTest is Test {
         token.moveLockedGrant(BOB, ALICE);
     }
 
+    function testReturnBeforeListingGoesOnlyToSafeAndCanBeRedistributed() public {
+        uint128 amount = 1_000_000 ether;
+        token.distributeLocked(ALICE, amount);
+        assertTrue(token.transfer(ALICE, 12 ether));
+        vm.prank(ALICE);
+        token.delegate(ALICE);
+
+        vm.expectEmit(address(token));
+        emit NewTibetCoin.LockedGrantReturned(ALICE, amount);
+        vm.prank(ALICE);
+        token.returnLockedGrant();
+
+        assertFalse(token.transfersEnabled());
+        assertEq(token.balanceOf(ALICE), 12 ether);
+        assertEq(token.getVotes(ALICE), 12 ether);
+        assertEq(token.spendableBalanceOf(ALICE), 0);
+        assertEq(token.lockedBalanceOf(ALICE), 0);
+        assertEq(token.lockedBalanceOf(address(this)), 0);
+        assertEq(token.balanceOf(address(this)), token.INITIAL_SUPPLY() - 12 ether);
+        assertEq(token.totalSupply(), token.INITIAL_SUPPLY());
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        vm.prank(ALICE);
+        token.returnLockedGrant();
+
+        token.distributeLocked(BOB, amount);
+        token.enableTransfers();
+        assertEq(token.spendableBalanceOf(ALICE), 12 ether);
+        assertEq(token.lockedBalanceOf(BOB), amount);
+        assertEq(token.spendableBalanceOf(BOB), 0);
+    }
+
+    function testReturnAfterListingKeepsReleasedTokensAndPurchases() public {
+        token.distributeLocked(ALICE, 1000 ether);
+        token.enableTransfers();
+        token.setReleasedBps(ALICE, 2500);
+        vm.prank(ALICE);
+        assertTrue(token.transfer(BOB, 100 ether));
+        assertTrue(token.transfer(ALICE, 10 ether));
+        uint256 treasury = token.balanceOf(address(this));
+
+        vm.prank(ALICE);
+        token.returnLockedGrant();
+
+        (uint128 original, uint16 bps) = token.grants(ALICE);
+        assertEq(original, 0);
+        assertEq(bps, 0);
+        assertEq(token.balanceOf(ALICE), 160 ether);
+        assertEq(token.spendableBalanceOf(ALICE), 160 ether);
+        assertEq(token.spendableBalanceOf(address(this)), treasury + 750 ether);
+        vm.expectRevert(NewTibetCoin.InvalidRelease.selector);
+        token.setReleasedBps(ALICE, 5000);
+        token.distributeLocked(ALICE, 750 ether);
+        assertEq(token.lockedBalanceOf(ALICE), 750 ether);
+        assertEq(token.spendableBalanceOf(ALICE), 160 ether);
+    }
+
+    function testReturnRequiresCallersOwnOutstandingLock() public {
+        token.distributeLocked(ALICE, 100);
+        vm.prank(ALICE);
+        token.approve(address(this), 100);
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        token.returnLockedGrant();
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        token.moveLockedGrant(ALICE, address(this));
+        assertEq(token.lockedBalanceOf(ALICE), 100);
+
+        token.enableTransfers();
+        token.setReleasedBps(ALICE, 10_000);
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        vm.prank(ALICE);
+        token.returnLockedGrant();
+        assertEq(token.balanceOf(ALICE), 100);
+    }
+
     function testListingOnlyOpensGeneralTransfers() public {
         assertTrue(token.transfer(ALICE, 7));
         token.distributeLocked(ALICE, 13);

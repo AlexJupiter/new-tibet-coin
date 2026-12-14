@@ -27,6 +27,14 @@ Before or after listing, the Foundation Safe can move the full remaining lock di
 
 For a 1,000 TIBET grant at 25% released, approve 750 TIBET. The new address receives 750 locked TIBET and inherits the original 1,000 grant at 25%. Raising the new address to 50% releases another 250. Any independently acquired or already released tokens stay at the source.
 
+## Return a grant to the Foundation Safe
+
+Before or after listing, the holder can call `returnLockedGrant()` on the token from the wallet holding the grant. It takes no arguments, allowance or Foundation countersignature. The only destination is the existing `foundationSafe()`. A return ends the grant and gives the Safe immediate control of the returned tokens. Use [a grant move](#move-a-locked-grant) if the original lock should continue at another address.
+
+For a 1,000 TIBET grant at 25% released, the holder returns 750 TIBET. The wallet keeps any unspent released tokens and independent purchases. The return leaves existing ERC-20 allowances unchanged. Revoke any outstanding approvals you no longer want.
+
+Reconcile `LockedGrantReturned` and `Transfer`, remove the old grant from the release roster and retire pending release calls. The Safe can immediately issue a fresh grant with `distributeLocked`. Its release percentage starts at zero.
+
 ## Safe Transaction Builder examples
 
 These are unsigned previews using the local rehearsal token address and a test holder. Select the approved network and deployed token for an actual distribution. Both calls send **0 ETH**.
