@@ -1,0 +1,65 @@
+name: Sepolia unlock test
+on:
+  push:
+    branches: [sepolia-unlocktest-v20]
+permissions:
+  contents: read
+jobs:
+  sepolia:
+    if: github.repository == 'AlexJupiter/new-tibet-coin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      EXPECTED_CHAIN_ID: "11155111"
+      FOUNDATION_SAFE_ADDRESS: "0x407A99ABbd7Ada3456944200d697aF7b0cf5443e"
+      DEPLOYER: "0x539C8d0fE3eEF8439c0f2C284fA64192eBaD4Ae1"
+      INPUT_HASH: "0x005db68439f958e0cec3d32e5b1e5f7d6278cfb01c26e9701e3f99a331c85e9a"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.8.4
+      - name: Check Sepolia Safe, deployer and fees
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in https://ethereum-sepolia-rpc.publicnode.com https://sepolia.drpc.org https://ethereum-sepolia.publicnode.com https://eth-sepolia.api.onfinality.io/public; do
+            echo "Checking $url"
+            if [[ "$(cast chain-id -r "$url" --rpc-timeout 10)" == 11155111 ]] && [[ "$(cast code "$FOUNDATION_SAFE_ADDRESS" -r "$url")" == 0x?* ]]; then
+              export ETH_RPC_URL="$url"
+              break
+            fi
+          done
+          : "${ETH_RPC_URL:?Sepolia unavailable}"
+          echo "RPC_URL=$ETH_RPC_URL" >> "$GITHUB_ENV"
+          echo "Safe version $(cast call "$FOUNDATION_SAFE_ADDRESS" 'VERSION()(string)')"
+          threshold=$(cast call "$FOUNDATION_SAFE_ADDRESS" 'getThreshold()(uint256)')
+          owners=$(cast call "$FOUNDATION_SAFE_ADDRESS" 'getOwners()(address[])' --json | jq '.[0] | length')
+          echo "Threshold $threshold of $owners"
+          (( threshold >= 1 && threshold <= owners ))
+          nonce=$(cast nonce "$DEPLOYER" --block latest)
+          pending=$(cast nonce "$DEPLOYER" --block pending)
+          token=$(cast compute-address "$DEPLOYER" --nonce "$nonce" | awk '{print $NF}')
+          echo "Block $(cast block-number) / balance wei $(cast balance "$DEPLOYER") / nonce $nonce / pending $pending / predicted $token"
+          echo "Base fee $(cast base-fee) / gas price $(cast gas-price) / tip $(cast rpc eth_maxPriorityFeePerGas)"
+          test "$pending" = "$nonce"
+          test "$(cast code "$DEPLOYER")" = 0x
+          test "$(cast code "$token")" = 0x
+          echo "EXPECTED_NONCE=$nonce" >> "$GITHUB_ENV"
+          echo "EXPECTED_TOKEN_ADDRESS=$token" >> "$GITHUB_ENV"
+      - name: Simulate only and check creation input
+        shell: bash
+        run: |
+          set -euo pipefail
+          forge build --sizes > "$RUNNER_TEMP/build.log"
+          grep -E '\| NewTibetCoin +' "$RUNNER_TEMP/build.log"
+          code=$(jq -r .bytecode.object out/NewTibetCoin.sol/NewTibetCoin.json)
+          arg=$(cast abi-encode 'deploy(address)' "$FOUNDATION_SAFE_ADDRESS")
+          creation="${code}${arg#0x}"
+          echo "Built creation hash $(cast keccak "$creation")"
+          test "$(cast keccak "$creation")" = "$INPUT_HASH"
+          bash scripts/deploy.sh --check-only | tee "$RUNNER_TEMP/check.log"
+          grep -Fx "Creation input hash: $INPUT_HASH" "$RUNNER_TEMP/check.log"
