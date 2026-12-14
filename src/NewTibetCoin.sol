@@ -24,6 +24,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     error InvalidGrant();
     error InvalidRelease();
+    error InvalidMoveApproval();
     error LockedBalance();
     error InvalidFoundationSafe();
     error Unauthorized(address caller);
@@ -32,6 +33,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     event TransfersEnabled();
     event GrantDistributed(address indexed holder, uint128 amount);
+    event LockedGrantMoved(address indexed from, address indexed to, uint256 amount);
     event ReleaseUpdated(address indexed holder, uint16 releasedBps);
 
     modifier onlyFoundation() {
@@ -61,11 +63,30 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     /// @notice Deliver a fully frozen grant from the Safe.
     function distributeLocked(address holder, uint128 amount) external onlyFoundation {
-        bool reserved = holder == foundationSafe || holder == address(this) || holder == address(0);
-        require(!reserved && amount != 0 && lockedBalanceOf(holder) == 0, InvalidGrant());
+        _checkGrant(holder, amount);
         _transfer(foundationSafe, holder, amount);
         grants[holder] = Grant(amount, 0);
         emit GrantDistributed(holder, amount);
+    }
+
+    /// @notice Move the entire locked remainder with an exact allowance to the Safe.
+    /// @dev The holder trusts the Safe to choose the destination. The release basis stays intact.
+    function moveLockedGrant(address from, address to) external onlyFoundation {
+        uint256 locked = lockedBalanceOf(from);
+        _checkGrant(to, locked);
+        require(allowance(from, foundationSafe) == locked, InvalidMoveApproval());
+
+        _approve(from, foundationSafe, 0);
+        grants[to] = grants[from];
+        delete grants[from];
+        // Only this move may cross the listing gate. Keep ERC20 balances and votes in sync.
+        super._update(from, to, locked);
+        emit LockedGrantMoved(from, to, locked);
+    }
+
+    function _checkGrant(address holder, uint256 amount) private view {
+        bool reserved = holder == foundationSafe || holder == address(this) || holder == address(0);
+        require(!reserved && amount != 0 && lockedBalanceOf(holder) == 0, InvalidGrant());
     }
 
     /// @notice Increase the cumulative share of this holder's original grant, in basis points.
@@ -89,7 +110,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         return balanceOf(holder) - lockedBalanceOf(holder);
     }
 
-    /// @dev Only the Safe may distribute before listing. Every holder debit must preserve its floor.
+    /// @dev Ordinary transfers and burns must respect both the listing gate and the grant floor.
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
         if (!transfersEnabled) {
             require(from == address(0) || from == foundationSafe, TransfersDisabled());

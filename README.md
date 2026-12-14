@@ -34,6 +34,8 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 The Safe can send fully frozen grants using `distributeLocked(holder, amount)`. At listing, `enableTransfers()` opens general transfers. Each grant stays frozen until the Safe calls `setReleasedBps(holder, releasedBps)` with its cumulative percentage (2500 = 25%). The Foundation manages the timetable off-chain. This candidate needs independent review against v19.
 
+Before or after listing, the holder can approve the Safe for the exact locked balance. The Safe can then call [`moveLockedGrant(from, to)`](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) to move the remaining lock and its release history together. The Safe chooses the destination. Unlocked tokens stay in the original wallet.
+
 [Safe signing guide and local rehearsal](TRANSFER_RESTRICTIONS.md) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](AUDIT_SCOPE.md)
 
 <a id="sepolia-tibet-test-deployment"></a>

@@ -17,6 +17,16 @@ The Foundation keeps the dates off-chain. Count months from the listing block’
 
 Only the Safe can increase a grant’s percentage. An omitted address stays at its previous target. A duplicate target reverts and can revert the entire batch. An early or excessive release is irreversible. Each wallet supports one outstanding grant. Before reusing an address after 100%, retire pending instructions for the old grant.
 
+## Move a locked grant
+
+Before or after listing, the Foundation Safe can move the full remaining lock directly between wallets. The destination must have no outstanding lock and cannot be the zero address, the token or the Foundation Safe. A contract recipient needs a way to manage the tokens. A transfer alone does not register a stake.
+
+1. The holder and signers confirm the destination separately. Read `lockedBalanceOf(from)`. The holder calls `approve(foundationSafe, lockedAmount)` for exactly that many base units. Clear an existing allowance before replacing it. This is a normal ERC-20 allowance. The Safe chooses the destination and can also spend unlocked funds after listing. The holder can revoke an unused allowance with `approve(foundationSafe, 0)`.
+2. In Safe Transaction Builder, call `moveLockedGrant(from, to)` with **0 ETH**. Check the addresses, grant and current allowance before signing. A mismatch reverts, including if a release changed the remaining amount. The move clears the allowance, transfers only the locked balance and moves the grant in one transaction. No unlock or transfer through the treasury is needed.
+3. Reconcile `LockedGrantMoved`, `Transfer`, both balances and both grant records. Update the release roster to use the new address. Retire pending calls for the old address before reusing it.
+
+For a 1,000 TIBET grant at 25% released, approve 750 TIBET. The new address receives 750 locked TIBET and inherits the original 1,000 grant at 25%. Raising the new address to 50% releases another 250. Any independently acquired or already released tokens stay at the source.
+
 ## Safe Transaction Builder examples
 
 These are unsigned previews using the local rehearsal token address and a test holder. Select the approved network and deployed token for an actual distribution. Both calls send **0 ETH**.

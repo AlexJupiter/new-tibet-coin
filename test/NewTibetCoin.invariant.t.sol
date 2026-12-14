@@ -17,6 +17,10 @@ contract TokenActor {
         require(TOKEN.transfer(to, amount), "transfer failed");
     }
 
+    function approveMove(uint256 amount) external {
+        TOKEN.approve(msg.sender, amount);
+    }
+
     function burnToken(uint256 amount) external {
         ERC20Burnable(address(TOKEN)).burn(amount);
     }
@@ -102,6 +106,21 @@ contract NewTibetCoinHandler {
         expectedBps[holder] = next;
     }
 
+    function moveGrant(uint256 fromSeed, uint256 toSeed) external {
+        TokenActor actor = actors[fromSeed % actors.length];
+        address from = address(actor);
+        address to = actorAddress(toSeed);
+        uint256 locked = token.lockedBalanceOf(from);
+        if (locked == 0 || token.lockedBalanceOf(to) != 0) return;
+
+        actor.approveMove(locked);
+        token.moveLockedGrant(from, to);
+        originalAmount[to] = originalAmount[from];
+        expectedBps[to] = expectedBps[from];
+        delete originalAmount[from];
+        delete expectedBps[from];
+    }
+
     function transferAfterRelease(uint256 actorSeed, uint256 recipientSeed, uint256 amountSeed)
         external
     {
@@ -141,7 +160,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         token = new NewTibetCoin(address(handler));
         handler.initialize(token);
 
-        bytes4[] memory selectors = new bytes4[](9);
+        bytes4[] memory selectors = new bytes4[](10);
         selectors[0] = handler.distribute.selector;
         selectors[1] = handler.burnFromFoundation.selector;
         selectors[2] = handler.attemptLockedTransfer.selector;
@@ -152,6 +171,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
 
         selectors[7] = handler.grant.selector;
         selectors[8] = handler.advanceGrant.selector;
+        selectors[9] = handler.moveGrant.selector;
         targetContract(address(handler));
         targetSelector(FuzzSelector({ addr: address(handler), selectors: selectors }));
     }
@@ -160,7 +180,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         assertLe(token.totalSupply(), token.INITIAL_SUPPLY());
     }
 
-    function invariant_LockedHoldersNeverReduceTheirBalances() public view {
+    function invariant_OrdinaryDebitsStayBlockedBeforeListing() public view {
         assertFalse(handler.lockedBalanceReductionObserved());
     }
 

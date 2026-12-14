@@ -4,6 +4,10 @@
 
 Review the [per-holder grant model](TRANSFER_RESTRICTIONS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
 
+Review `moveLockedGrant` and the tests in `test/ManualGrants.t.sol` and `test/NewTibetCoin.invariant.t.sol`. This is the only exception to the pre-listing holder debit rule. Check that only the Safe can move the entire positive remainder to an eligible address, consuming an exact allowance. The move calls the inherited `_update` directly to preserve balances and votes. Verify that the original amount and cumulative release move together, the source grant clears, and neither wallet gains spendable tokens.
+
+An ERC-20 approval or permit authorises the Safe as spender. It does not bind the destination, a grant ID or the purpose of the spend. Check existing allowances, pending permits and queued releases when changing or reusing an address.
+
 Cure53 verified fixes on v19. This manual candidate and the [automatic alternative](https://github.com/AlexJupiter/new-tibet-coin/pull/40) each need independent review. The remaining sections record the historical audit scope and assumptions.
 
 ## Frozen version

@@ -43,10 +43,10 @@ that deployment and resolve the discrepancy before a replacement.
 Begin production distribution only after the Foundation approves the allocations. Use the
 verified token address in the Safe address book. During distribution:
 
-- Only the Safe may transfer or burn tokens.
+- Only the Safe may transfer or burn its own tokens before listing. The manual candidate also permits [holder-approved grant moves](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) by the Safe.
 - Reconcile every recipient and amount against the approved allocation records.
 - Test a recipient's attempted transfer and confirm it reverts with `TransfersDisabled()`.
-- Treat allowances and permits as live commitments: they become usable immediately upon release.
+- Check allowances and permits. Exact Safe allowances can authorise a grant move before listing. Ordinary spending remains subject to the release and grant limits.
 
 To release, the Safe must call the token's `enableTransfers()` function with zero ETH. The calldata
 is `0xaf35c6c7`. Every signer must verify the token address, zero value, `CALL` operation and calldata.
