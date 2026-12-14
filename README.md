@@ -5,16 +5,16 @@
 | Deployment | Value |
 | --- | --- |
 | Network | Sepolia · chain ID `11155111` |
-| Token | [`0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57`](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57) |
-| Test Safe | [`0x407A99ABbd7Ada3456944200d697aF7b0cf5443e`](https://sepolia.etherscan.io/address/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e) |
+| Token Contract | [`0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57`](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57) |
+| Foundation Multisig (test Safe) | [`0x407A99ABbd7Ada3456944200d697aF7b0cf5443e`](https://sepolia.etherscan.io/address/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e) |
 | Initial balance | 13,000,000,000 TIBETunlocktest in the Safe, 18 decimals |
 | Initial state | General transfers disabled |
 | Mint | [Block 12,338,192](https://sepolia.etherscan.io/tx/0x57c02ca759796a95c193d7acbd8b14946b45bde0716f44be283fd1341d552451) |
-| Verification | [Sourcify exact match](https://sourcify.dev/server/verify-ui/jobs/46ff4705-1fc5-4ef1-9d9b-37c58c1ceca1) · [Receipt and state checks](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/49385045793) |
+| Verification | [Etherscan source](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57#code) · [Sourcify exact match](https://sourcify.dev/server/verify-ui/jobs/46ff4705-1fc5-4ef1-9d9b-37c58c1ceca1) · [Receipt and state checks](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/49385045793) |
 
 Use the **test token address above** for the [Sepolia exercises](#sepolia-only-token-exercises). If Safe Transaction Builder needs a custom ABI, paste the [test contract ABI](deployments/TIBETunlocktest.abi.json). Complete the locked-state exercises before calling `enableTransfers()`. That call is irreversible on this deployment.
 
-The original v20 guide follows for reference. Its deployment addresses, hashes and approval process refer to the unmodified candidate.
+The build and deployment instructions below refer to the unmodified v20 candidate. For this already deployed test token, start at [step 7](#7-prepare-the-test-accounts-while-transfers-are-disabled) or [the grant exercise](#10a-rehearse-a-locked-grant-before-listing).
 
 ---
 
@@ -36,7 +36,7 @@ Fixed-supply ERC-20 with direct-wallet grants released individually by the [New 
 | Symbol | `TIBET` (release candidate) |
 | Decimals | 18 |
 | Initial supply | 13,000,000,000 TIBET |
-| Initial holder | Constructor-supplied Foundation Safe |
+| Initial holder | Foundation Multisig (the Safe passed to the constructor) |
 | Future minting | None |
 | Upgradeability | None |
 | Extensions | Burnable, EIP-2612 Permit, ERC20Votes |
@@ -60,53 +60,36 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 Review [the changes since v19](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v19...audit-candidate-v20) with the [candidate audit scope](AUDIT_SCOPE.md#manual-per-holder-candidate). The [deployment record](DEPLOYMENT.md) lists what to verify.
 
-A holder receives the entire allocation in their own wallet and can delegate votes on the full balance. They never need to claim. The Safe signs each release on the agreed date. Opening transfers leaves every grant locked at its current level.
+A holder receives the entire allocation in their own wallet and can delegate votes on the full balance. They never need to claim. The Foundation Multisig signs each release on the agreed date. Opening transfers leaves every grant locked at its current level.
 
 ### One grant, two wallets
 
-Alice receives **1,000 TIBET**. In this example, `GrantDistributed` gives her grant ID **1**. Read the actual ID from that event and the third field of `grants(holder)`. Enter it as a plain integer. Only token amounts use 18 decimals.
+The **Foundation Multisig** is the Foundation Safe named in the deployment instructions. In this example, one **Grant Receiver** controls two wallets. The first address receives the initial grant. The second address receives the remaining locked tokens if the receiver asks to move them.
 
-| Action | Alice’s wallet | Dedicated custody wallet |
+| Action | Grant Receiver’s First Address | Grant Receiver’s Second Address |
 | --- | --- | --- |
-| Safe calls `distributeLocked(Alice, 1000 × 10¹⁸)` | 1,000 locked | Empty |
-| Safe calls `enableTransfers()` on its own | 1,000 locked | Empty |
-| Safe calls `setReleasedBps(Alice, 1, 2500)` | 250 spendable, 750 locked | Empty |
-| Alice requests custody and the Safe calls `moveLockedGrant(Alice, custody, 1)` | 250 spendable | 750 locked |
-| At month 3, Safe calls `setReleasedBps(custody, 1, 5000)` | 250 spendable | 250 spendable, 500 locked |
+| The Foundation Multisig [issues 1,000 TIBET](#issue-the-grant). | 1,000 locked | Empty |
+| The Foundation Multisig [opens transfers](#open-transfers). | 1,000 locked | Empty |
+| The Foundation Multisig [releases 25%](#release-25-at-the-first-address). | 250 spendable, 750 locked | Empty |
+| The receiver [requests a move](#request-a-move) from the first address. | 250 spendable, 750 locked | Empty |
+| The Foundation Multisig [executes the move](#execute-the-move). | 250 spendable | 750 locked |
+| At month 3, the Foundation Multisig [raises the cumulative release to 50%](#raise-the-release-to-50-at-the-second-address). | 250 spendable | 250 spendable, 500 locked |
 
-The target is cumulative. A [move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) preserves the original amount, percentage and ID. A new allocation to a reused address gets a different ID, so queued moves and releases for its predecessor revert. If a proposal becomes stale, [check its Safe nonce before replacing it](DEPLOYMENT.md#resolve-a-stale-safe-transaction).
+The token assigns a [grant ID](#find-the-grant-id-on-etherscan) when the distribution succeeds. A [move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) preserves that ID, the original amount and the release percentage. Reissuing a returned grant creates a new ID. Queued moves and releases for the old ID will fail. [Check the Safe nonce before replacing a stale proposal](DEPLOYMENT.md#resolve-a-stale-safe-transaction).
 
-| At listing · 25% at Alice’s address | Month 3 · 50% at the new address |
+| At listing · 25% at the first address | Month 3 · 50% at the second address |
 | --- | --- |
-| ![Safe form with Alice, grant ID 1 and 2500 basis points](docs/images/manual-release.svg) | ![Safe form with the custody address, grant ID 1 and 5000 basis points](docs/images/manual-custody-release.svg) |
+| ![Release form with the grant receiver’s first address, grant ID 1 and 2500 basis points](docs/images/manual-release.svg) | ![Release form with the grant receiver’s second address, grant ID 1 and 5000 basis points](docs/images/manual-custody-release.svg) |
 
-*Unsigned form illustrations based on Safe Transaction Builder and the compiled ABI. Use the verified token on the approved network and check all three inputs.*
+*These forms use example ID `1`. After the move, change `holder` to the Grant Receiver’s Second Address and `releasedBps` from `2500` to `5000`. Keep the same grant ID.*
 
-<details>
-<summary>Safe examples for the original allocation and the move</summary>
-
-These are unsigned examples with local test addresses. **To Address** is the token in both forms. In the illustrated move form, **to** is the dedicated wallet Alice requested and **grantId** is the ID from her original allocation. These calls occur at different steps.
-
-| Distribute the 1,000 TIBET grant | Move its remaining lock after Alice’s request |
-| --- | --- |
-| ![Safe distribution screenshot with the amount in base units](docs/images/manual-grant.jpg) | ![Illustrated move from Alice to custody for grant ID 1](docs/images/manual-move.svg) |
-
-</details>
-
-<details>
-<summary>How the holder requests a move</summary>
-
-If Alice holds the grant in her own Safe, she selects the token in **To Address** and enters the dedicated custody wallet in **to**. A holder using an ordinary wallet can use the [verified contract form](TRANSFER_RESTRICTIONS.md#move-a-locked-grant). Submit one request from the grant wallet. The Foundation checks it before signing its separate move.
-
-![Illustrated requestGrantMove on the holder’s Safe](docs/images/manual-request-safe.svg)
-
-</details>
+The [Sepolia exercises](#10a-rehearse-a-locked-grant-before-listing) add a return and reissue before listing. Use the new ID for the second grant.
 
 ### What signers and holders control
 
-- **Destination checks.** Before a distribution or move, [verify control and segregation](TRANSFER_RESTRICTIONS.md#verify-the-destination). The lock applies to the whole address. Shared pools and exchange deposits can leave someone else’s tokens frozen. The contract cannot verify beneficial ownership. The Foundation [cannot recover a mistaken grant on its own](TRANSFER_RESTRICTIONS.md#if-a-grant-goes-to-the-wrong-address), even before listing.
-- **Move.** Before or after listing, the holder calls `requestGrantMove(to)`. Only the Safe can execute `moveLockedGrant(from, to, grantId)` for that destination and the current grant. The holder may replace the request or call `cancelGrantMove()`. A release, move or return clears it. When a move and release are both due, [move first, then release at the new address](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) with the same ID. ERC-20 approvals and permits stay separate.
-- **Return.** The holder can [return the entire lock](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) to the existing Safe with `returnLockedGrant(expectedAmount)`. The grant ends. Reissuing 750 starts at 0% on a new basis, so 50% would release 375.
+- **Receiving wallet.** Before sending or moving a grant, [confirm who controls the wallet](TRANSFER_RESTRICTIONS.md#verify-the-destination) and that it holds funds for just that person. The lock applies to the whole address. Using an exchange deposit address or a shared pool could freeze someone else’s tokens. The Foundation [cannot recover a mistaken grant on its own](TRANSFER_RESTRICTIONS.md#if-a-grant-goes-to-the-wrong-address), even before listing.
+- **Move.** Before or after listing, the holder calls `requestGrantMove(to)`. Only the Foundation Multisig can execute `moveLockedGrant(from, to, grantId)` for that destination and the current grant. The holder may replace the request or call `cancelGrantMove()`. A release, move or return clears it. When a move and release are both due, [move first, then release at the new address](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) with the same ID. ERC-20 approvals and permits stay separate.
+- **Return.** The holder can [return the entire lock](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) to the Foundation Multisig with `returnLockedGrant(expectedAmount)`. The grant ends. Reissuing 750 starts at 0% on a new basis, so 50% would release 375.
 - **Timing.** The Foundation keeps the timetable off-chain. A quorum can release early or omit someone. Permanent loss of quorum can leave grants locked indefinitely.
 
 Track each allocation by its indexed `grantId` in `GrantDistributed`, `ReleaseUpdated`, `LockedGrantMoved` and `LockedGrantReturned`. A move keeps the ID. A return records it one last time before any new allocation.
@@ -926,29 +909,34 @@ End the deployment here. The Foundation separately approves [production distribu
 
 ## Sepolia-only token exercises
 
-Run steps 7–12 only on the verified v20 Sepolia deployment. Replace `<DEPLOYED TOKEN CONTRACT ADDRESS>`
-with the Sepolia token approved in step 3 and verified in steps 5–6. Confirm Sepolia in MetaMask
-and the Safe interface before every transaction. These exercises burn test tokens and permanently
-enable transfers on the test token.
+Use **TIBETunlocktest** on Sepolia (chain ID `11155111`). Replace `<DEPLOYED TOKEN CONTRACT ADDRESS>` with `0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57`. The **Foundation Multisig** in these tests is the [test Safe](https://sepolia.etherscan.io/address/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e). The exercises burn test tokens and permanently enable transfers. Check the current state before repeating a step.
+
+[Read Contract](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57#readContract) · [Write Contract](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57#writeContract) · [Safe ABI](deployments/TIBETunlocktest.abi.json)
+
+| Stage | What to test |
+| --- | --- |
+| [7–10 · Set up the wallets](#7-prepare-the-test-accounts-while-transfers-are-disabled) | Check transfers, burns, permits and voting while transfers are disabled. |
+| [10a · Test a locked grant](#10a-rehearse-a-locked-grant-before-listing) | Issue 1,000 TIBET, cancel a request, move the grant, return it and record the new ID after reissue. |
+| [11 · Open transfers](#11-release-transfers-and-repeat-the-restricted-operations) | Check the grant stays locked, release 25% and repeat the ordinary holder tests. |
+| [12 · Move the remaining lock](#12-move-a-partially-released-grant-and-exercise-the-safe-queue) | Move 750 TIBET, raise the release to 50%, return 500 and test the Safe queue. |
 
 ### 7. Prepare the test accounts while transfers are disabled
 
-The token starts with transfers disabled. Enabling transfers is irreversible. Complete
-steps 7–10, including the pre-listing grant exercise in step 10a, before calling `enableTransfers()`.
+Complete steps 7–10a before calling `enableTransfers()`. Opening transfers is irreversible.
 
-Use five distinct test wallets controlled by the testers. Fund them with Sepolia ETH for gas. Keep the first three wallets separate from the grant exercise.
+Use five distinct test wallets in addition to the **Foundation Multisig**. Fund the signing wallets with Sepolia ETH for gas. Keep the ordinary transfer tests separate from the grant tests.
 
-- **Token holder:** receives tokens from the Safe and signs the permit and delegation.
-- **Permit spender:** receives the permit and attempts `transferFrom`.
-- **Second recipient:** receives tokens only after release.
-- **Grant wallet A** receives a locked allocation.
-- **Grant wallet B** accepts a move of that lock. Both A and B must start with zero TIBET and no existing grant.
+| Test wallet | Purpose |
+| --- | --- |
+| **Token Holder** | Receives 10 TIBET from the Foundation Multisig and signs the permit and delegation. |
+| **Permit Spender** | Uses the permit to try `transferFrom`. |
+| **Transfer Recipient** | Receives ordinary transfers after listing. |
+| **Grant Receiver’s First Address** | Receives 1,000 locked TIBET, requests the move and can cancel it. |
+| **Grant Receiver’s Second Address** | Receives the locked tokens when the Foundation Multisig executes the move. Signs the return. |
 
-Do not use the Safe itself as the permit signer. A Safe contract cannot produce a normal EOA
-EIP-2612 signature; it uses ordinary `approve` transactions instead.
+Use a regular wallet for the Token Holder. The permit test requires an EIP-2612 signature from that wallet.
 
-From the Sepolia Safe, send exactly 10 `TIBET` to the token holder. Safe displays may accept
-`10` tokens, while raw contract calls use `10000000000000000000` base units. Confirm:
+From the **Foundation Multisig** on Sepolia, send exactly 10 TIBET to the Token Holder. Enter `10` if Safe asks for whole tokens or `10000000000000000000` for a raw contract call. Check the balance with the following command.
 
 ```sh
 cast call "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'balanceOf(address)(uint256)' \
@@ -970,15 +958,14 @@ Attempt a direct transfer of one token from the holder:
 
 ```sh
 cast send "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'transfer(address,uint256)' \
-  "<SECOND RECIPIENT ADDRESS>" 1000000000000000000 \
+  "<TRANSFER RECIPIENT ADDRESS>" 1000000000000000000 \
   --rpc-url "https://ethereum-sepolia-rpc.publicnode.com" \
   --browser \
   --from "<TOKEN HOLDER ADDRESS>"
 ```
 
-The call must revert while transfers are disabled. MetaMask may refuse to submit it after gas
-estimation detects the revert; that is expected. Recheck both balances and confirm that neither
-changed.
+The call must revert while transfers are disabled. MetaMask may stop it before submission.
+Run the `balanceOf` command above with each address. Expect 10 TIBET for the holder and zero for the transfer recipient.
 
 ### 8. Test burning while transfers are disabled
 
@@ -995,10 +982,10 @@ cast send "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'burn(uint256)' \
 This must revert because an ordinary holder cannot reduce its balance while locked. Confirm that
 the holder still owns 10 tokens and that `totalSupply()` has not changed.
 
-Now prove that the Foundation Safe can burn its own tokens during the locked distribution phase:
+Next, test the Foundation Multisig’s ability to burn its own tokens while transfers are disabled.
 
-1. Open the Sepolia Safe and choose **New transaction → Transaction Builder**.
-2. Enter the deployed token address.
+1. Open the **Foundation Multisig** on Sepolia and choose **New transaction → Transaction Builder**.
+2. In **To Address**, paste the **Token Contract** address.
 3. Select `burn(uint256)`.
 4. Enter `1000000000000000000`, meaning exactly one token.
 5. Obtain the required Safe approvals and execute the transaction.
@@ -1131,18 +1118,20 @@ cast call "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'nonces(address)(uint256)' \
 Expect the permit nonce recorded before signing plus exactly one.
 
 
+<a id="permit-spender-transfer"></a>
+
 From the permit spender, attempt to use that allowance while transfers are still disabled:
 
 ```sh
 cast send "<DEPLOYED TOKEN CONTRACT ADDRESS>" \
   'transferFrom(address,address,uint256)' \
-  "<TOKEN HOLDER ADDRESS>" "<SECOND RECIPIENT ADDRESS>" 1000000000000000000 \
+  "<TOKEN HOLDER ADDRESS>" "<TRANSFER RECIPIENT ADDRESS>" 1000000000000000000 \
   --rpc-url "https://ethereum-sepolia-rpc.publicnode.com" \
   --browser \
   --from "<PERMIT SPENDER ADDRESS>"
 ```
 
-This must revert. Confirm that the holder still has 10 tokens, the recipient has zero, and the
+This must revert. Confirm that the holder still has 10 tokens, the transfer recipient has zero, and the
 one-token allowance remains available. This proves that permit cannot bypass the transfer lock.
 
 ### 10. Test voting while transfers are disabled
@@ -1187,52 +1176,181 @@ Expect at least `1`. Delegation must leave balances and the transfer lock unchan
 
 ### 10a. Rehearse a locked grant before listing
 
-Use the [signing guide](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) and the v20 ABI. All grant calls target the verified token and send **0 ETH**. The Foundation acts through the Sepolia Safe. A and B submit their own holder calls. The letters below stand for full wallet addresses. Recheck chain ID `11155111` before signing.
+#### Which address goes where?
 
-1. **Issue.** The Safe calls `distributeLocked(A, 1000000000000000000000)` for 1,000 TIBET. Record the ID from `GrantDistributed`. Match it to the third field of `grants(A)`. Confirm 1,000 locked and zero spendable.
-2. **Cancel.** A calls `requestGrantMove(B)`. Check `pendingGrantMove(A)` equals B. A calls `cancelGrantMove()`. Check the request is zero and balances are unchanged.
-3. **Move.** A requests B again. The Safe verifies both addresses and calls `moveLockedGrant(A, B, grantId)`. Confirm A has no grant and B has the same ID, original amount, 0% released and 1,000 locked. General transfers must still be disabled.
-4. **Return.** B calls `returnLockedGrant(1000000000000000000000)`. Check the ID in `LockedGrantReturned`, both empty grant records and the return of 1,000 TIBET to the Safe.
-5. **Reissue.** The Safe distributes 1,000 locked TIBET to A again. Record the **new ID** for steps 11–12. Discard the earlier ID. Leave A fully locked and B empty.
+[Read Contract](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57#readContract) · [Write Contract](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57#writeContract) · [Foundation Multisig on Sepolia](https://app.safe.global/home?safe=sep:0x407A99ABbd7Ada3456944200d697aF7b0cf5443e)
 
-To read either grant, set the two addresses below. Replace the placeholders and repeat the four wallet reads with B as needed. Amounts are in base units. The grant fields are original amount, cumulative basis points and ID.
+Save these four addresses before starting. The grant receiver needs two empty wallets they can sign from, separate from the ordinary test accounts in [step 7](#7-prepare-the-test-accounts-while-transfers-are-disabled).
+
+| Address | Where to use it |
+| --- | --- |
+| **Foundation Multisig** | Open this Safe to issue the grant, execute a move or release tokens. Check that the token’s `foundationSafe()` returns this address. |
+| **Token Contract** | Open this address on Sepolia Etherscan. In Safe Transaction Builder, paste it in the top **To Address** field for every token call. |
+| **Grant Receiver’s First Address** | Enter this as `holder` when issuing the grant. Sign the request or cancellation from this wallet. Enter it as `from` when executing the move. |
+| **Grant Receiver’s Second Address** | Enter this as `to (address)` in both move forms. After the move, use it as `holder` for releases and connect this wallet to return the lock. |
+
+> **Use your own addresses.** The screenshots show example addresses from different deployments. Never copy addresses from them. Avoid exchange deposit addresses and pooled wallets. For another tester’s wallet, [confirm the address and who controls it](TRANSFER_RESTRICTIONS.md#verify-the-destination).
+
+**On Sepolia Etherscan**, open the **Token Contract** and select **Contract → Read Contract**. Expand `balanceOf`, paste the Grant Receiver’s First Address and click **Query**. Repeat with the second address. Expect `0` for both. Repeat the check using `grants`. Both should return three zeros.
+
+**In Safe**, use these steps for each transaction until the [queue test](#test-the-safe-queue).
+
+1. Open the Safe specified for the action. Choose **New transaction → Transaction Builder**. Enter the **Token Contract** in **To Address**. If Safe asks for the ABI, paste the output of `jq '.abi' out/NewTibetCoin.sol/NewTibetCoin.json` from the matching build.
+2. Choose the function under **Contract Method Selector**, fill in the fields shown below and select **Add new transaction**.
+3. Check the token address against your deployment record. Check the method, inputs, **Sepolia** (chain ID `11155111`) and **0 ETH**. [Simulate the transaction](DEPLOYMENT.md#verify-safe-transactions). Stop if it fails or any value differs. Otherwise collect signatures, execute and wait for confirmation.
+
+<details>
+<summary>Check either grant receiver address in Terminal</summary>
+
+Replace both placeholders. Run the checks with the Grant Receiver’s First Address, then repeat with the second address. The three values from `grants` are the original amount in base units, cumulative release in basis points and grant ID, in that order.
 
 ```sh
 TOKEN_ADDRESS="<DEPLOYED TOKEN CONTRACT ADDRESS>"
-GRANT_WALLET="<GRANT WALLET A OR B>"
+GRANT_WALLET="<GRANT RECEIVER ADDRESS TO CHECK>"
 SEPOLIA_RPC="https://ethereum-sepolia-rpc.publicnode.com"
 cast chain-id --rpc-url "$SEPOLIA_RPC"
 cast call "$TOKEN_ADDRESS" 'grants(address)(uint128,uint16,uint64)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
 cast call "$TOKEN_ADDRESS" 'balanceOf(address)(uint256)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
 cast call "$TOKEN_ADDRESS" 'lockedBalanceOf(address)(uint256)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
 cast call "$TOKEN_ADDRESS" 'spendableBalanceOf(address)(uint256)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
+cast call "$TOKEN_ADDRESS" 'pendingGrantMove(address)(address)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
+cast call "$TOKEN_ADDRESS" 'transfersEnabled()(bool)' --rpc-url "$SEPOLIA_RPC"
 ```
 
 Expect chain ID `11155111`. Stop if the network, token, recipient, ID or amounts differ from the approved test record.
 
+</details>
+
+#### Issue the grant
+
+On Etherscan, open **Read Contract → transfersEnabled**. Continue only if it shows `false`.
+
+In the **Foundation Multisig**, select `distributeLocked`. An ordinary transfer would leave the tokens unrestricted at listing. **The token assigns the grant ID automatically when the distribution succeeds.** The form asks for two inputs.
+
+| Field | What to enter |
+| --- | --- |
+| `holder` | **Grant Receiver’s First Address**. Compare the full address with the one shown in that wallet. |
+| `amount` | `1000000000000000000000` (1,000 TIBET in base units) |
+
+![Foundation Multisig issuing 1,000 locked TIBET to the grant receiver’s first address](docs/images/manual-grant.jpg)
+
+#### Find the grant ID on Etherscan
+
+1. Wait for the **Foundation Multisig** to execute the distribution successfully. A queued proposal has no grant ID yet.
+2. Open the **Token Contract** on Sepolia Etherscan and select **Contract → Read Contract → grants**.
+3. Paste the **Grant Receiver’s First Address**, the same address you entered in `holder`. Click **Query**. This read requires no signature or gas.
+4. Record the **third result**, `grantId`. Enter it as a plain integer when the Foundation Multisig calls `moveLockedGrant` or `setReleasedBps`.
+
+![Etherscan grants query for a test wallet showing 1,000 TIBET, 0 basis points released and grantId 1 as the third result](docs/images/manual-grant-id.webp)
+
+Here, `amount` is 1,000 TIBET, `releasedBps` is `0` and **`grantId` is `1`**. IDs increase across all holders, so yours may differ. An ID of `0` means no grant. If you see it, stop and compare the token and holder addresses with the executed Safe transaction.
+
+**Check the balances.** In **Read Contract**, query `lockedBalanceOf` and `spendableBalanceOf` with the Grant Receiver’s First Address. Expect `1000000000000000000000` locked and `0` spendable.
+
+**Check the receipt.** Open the transaction hash on Sepolia Etherscan and select **Logs**. Find `GrantDistributed` and compare the holder, ID and amount. This event appears automatically when the grant is issued.
+
+#### Request a move
+
+**The Grant Receiver’s First Address signs the request. Paste the Grant Receiver’s Second Address into `to (address)`.** Entering the Foundation Multisig or the Token Contract here will cause the request to fail.
+
+First, copy the second address from its wallet. On the token’s **Read Contract** tab, paste it into `lockedBalanceOf` and click **Query**. Continue only if the result is `0`. Choose the instructions below for the wallet that currently holds the grant.
+
+**Regular wallet · Etherscan**
+
+1. Open [Write Contract on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57#writeContract) and select **Connect to Web3**.
+2. Connect the **Grant Receiver’s First Address**. Check the connected address before signing.
+3. Expand `requestGrantMove`. Paste the **Grant Receiver’s Second Address** in **to (address)**. Do not select **Self**.
+4. Choose **Write** and confirm in the first wallet. The form needs no amount or grant ID.
+
+![Etherscan requestGrantMove with the grant receiver’s second address in the only input, to (address)](docs/images/manual-request.svg)
+
+**If the first address is itself a Safe · Transaction Builder**
+
+Open the **grant receiver’s own Safe** at the first address. Use these fields, then sign and execute the request.
+
+| Field | What to enter |
+| --- | --- |
+| **To Address** at the top | **Token Contract** |
+| **Contract Method Selector** | `requestGrantMove` |
+| **to (address)** below the method | **Grant Receiver’s Second Address** |
+
+![Grant receiver’s Safe calling the token contract with the second address in the requestGrantMove to field](docs/images/manual-request-safe.svg)
+
+**Check the request.** Under **Read Contract → pendingGrantMove**, paste the **Grant Receiver’s First Address** and click **Query**. The result must match the **Grant Receiver’s Second Address** in full. The receipt shows `GrantMoveRequested`. The tokens stay at the first address until the Foundation Multisig executes the move.
+
+#### Cancel and request again
+
+1. From the **Grant Receiver’s First Address**, select `cancelGrantMove` in the same interface. It takes no inputs. Sign and wait for confirmation.
+2. Query `pendingGrantMove` with the first address. Expect `0x0000000000000000000000000000000000000000`. The first address still holds the grant. Neither balance changes.
+3. [Request the move again](#request-a-move). Leave it active. Confirm that querying `pendingGrantMove` with the first address returns the second address again.
+
+#### Execute the move
+
+Switch to the **Foundation Multisig**. In **Transaction Builder**, paste the **Token Contract** in **To Address** and select `moveLockedGrant`.
+
+| Input | What to enter | Where to check it |
+| --- | --- | --- |
+| `from` | **Grant Receiver’s First Address** | The `holder` in the executed distribution |
+| `to` | **Grant Receiver’s Second Address** | Query `pendingGrantMove` with the first address. Compare the result with the second wallet’s full address. |
+| `grantId` | The current grant ID | Query `grants` with the first address. Use the third result. |
+
+Query `lockedBalanceOf` with the **Grant Receiver’s Second Address** once more. If the result is `0` and all three inputs match, [execute the move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) as a separate transaction. Otherwise stop.
+
+![Foundation Multisig calling moveLockedGrant from the grant receiver’s first address to the second address with example grant ID 1](docs/images/manual-move.svg)
+
+**After the move**, query `grants` with both addresses. The first should return three zeros. The second should show the original amount, `0` released and the same grant ID. Query `pendingGrantMove` with the first address and expect the zero address. Check that `LockedGrantMoved` shows that ID and 1,000 TIBET and that `transfersEnabled()` is still `false`.
+
+#### Return and reissue
+
+1. Query `lockedBalanceOf` with the **Grant Receiver’s Second Address**. Connect that wallet to **Write Contract** or open its own Safe. Select `returnLockedGrant`, enter the full result (`1000000000000000000000`) in **expectedAmount** and execute. The token sends the lock directly to the Foundation Multisig.
+2. Check the receipt for `LockedGrantReturned` with the same ID and a `Transfer` of 1,000 TIBET to the Foundation Multisig. Query `grants` with each receiver address. Both should return three zeros.
+3. In the **Foundation Multisig**, [issue 1,000 locked TIBET to the Grant Receiver’s First Address again](#issue-the-grant). Expect 1,000 locked at the first address, zero at the second and `transfersEnabled()` still `false`.
+
+> **Record the new grant ID for steps 11 and 12.** [Query `grants` again](#find-the-grant-id-on-etherscan) with the **Grant Receiver’s First Address**. If the original ID was `1` and the reissue gives `2`, enter `2` wherever the illustrations show `1`. A move keeps the ID. A return ends the grant.
+
 ### 11. Release transfers and repeat the restricted operations
 
-Only after every locked-state test above has passed:
+#### Open transfers
 
-1. Propose `enableTransfers()` **on its own** from the Sepolia Safe. Verify a direct `CALL` to the token, zero ETH and exactly `0xaf35c6c7` in calldata. Keep investor releases separate.
-2. Obtain the required Safe approvals and execute once. Confirm Safe execution success and the token’s `TransfersEnabled` event.
-3. Check the transfer state.
+**Finish steps 7–10a first.** Opening transfers is irreversible. In the **Foundation Multisig**, select `enableTransfers` with no inputs. The proposal must contain only one `CALL` to the token, with 0 ETH and exactly `0xaf35c6c7` in the data field. Keep the grant release separate.
+
+![Safe Transaction Builder showing enableTransfers selected with no arguments](docs/images/manual-listing.svg)
+
+Execute once. Wait for Safe to show success and find `TransfersEnabled` in the transaction logs. On Etherscan, open **Read Contract → transfersEnabled** or run this command.
 
 ```sh
 cast call "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'transfersEnabled()(bool)' \
   --rpc-url "https://ethereum-sepolia-rpc.publicnode.com"
 ```
 
-Expect `true`. Check A still has 1,000 locked and zero spendable. In a separate transaction the Safe calls `setReleasedBps(A, grantId, 2500)` using the **new ID from step 10a**. Check `ReleaseUpdated`, 750 locked and 250 spendable at A. Leave those tokens untouched for step 12.
+**Expect `true`.** Query `lockedBalanceOf` and `spendableBalanceOf` with the **Grant Receiver’s First Address**. It should still have 1,000 locked and zero spendable.
 
-Repeat the permit spender's `transferFrom` command from Step 9. It must now succeed, reducing the
+#### Release 25% at the first address
+
+In a separate **Foundation Multisig** transaction, select `setReleasedBps`.
+
+| Input | What to enter |
+| --- | --- |
+| `holder` | **Grant Receiver’s First Address** |
+| `grantId` | The [new ID after reissue](#return-and-reissue) |
+| `releasedBps` | `2500` (25%) |
+
+![Release at the grant receiver’s first address with 2500 basis points. Replace example ID 1 with the reissued ID.](docs/images/manual-release.svg)
+
+After execution, query `grants` with the **Grant Receiver’s First Address**. The second result should be `2500` and the third should be the reissued ID. Check the same address, ID and percentage in `ReleaseUpdated`. The first address holds **250 spendable and 750 locked**. Leave both grant receiver wallets untouched until step 12.
+
+#### Repeat the ordinary holder tests
+
+Switch back to the permit spender, token holder and transfer recipient from step 7.
+
+Repeat the [permit spender’s `transferFrom` command from step 9](#permit-spender-transfer). It must now succeed, reducing the
 holder's balance and votes from 10 tokens to 9 and consuming the one-token allowance.
 
 Send one additional token directly from the holder:
 
 ```sh
 cast send "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'transfer(address,uint256)' \
-  "<SECOND RECIPIENT ADDRESS>" 1000000000000000000 \
+  "<TRANSFER RECIPIENT ADDRESS>" 1000000000000000000 \
   --rpc-url "https://ethereum-sepolia-rpc.publicnode.com" \
   --browser \
   --from "<TOKEN HOLDER ADDRESS>"
@@ -1297,18 +1415,59 @@ delegation transaction, release transaction and successful post-release transfer
 
 ### 12. Move a partially released grant and exercise the Safe queue
 
-Continue with the same A, B and grant ID. Use the [Safe transaction checks](DEPLOYMENT.md#verify-safe-transactions) for every proposal. These accelerated release targets are for Sepolia only.
+Use the same two grant receiver addresses and the [reissued grant ID](#return-and-reissue). Follow the [Safe transaction checks](DEPLOYMENT.md#verify-safe-transactions) for each proposal. On Sepolia you can simulate the month-three release immediately.
 
-| Action | A after confirmation | B after confirmation |
+#### Move the remaining 750 TIBET
+
+1. Connect the **Grant Receiver’s First Address**. [Request a move](#request-a-move) with the **Grant Receiver’s Second Address** in `to (address)`. Leave the request active. Query `pendingGrantMove` with the first address and check that it returns the second address.
+2. In the **Foundation Multisig**, [execute the move](#execute-the-move) with the **Grant Receiver’s First Address** in `from`, the **Grant Receiver’s Second Address** in `to` and the ID from the 25% release in `grantId`. Move first because a release clears the pending request.
+3. Check `LockedGrantMoved` in the receipt for that ID and 750 TIBET. The first address keeps 250 spendable tokens.
+
+On Etherscan, use the **Grant Receiver’s Second Address** for both queries.
+
+| Read Contract | Expected result |
+| --- | --- |
+| `grants` | `1000000000000000000000`, `2500`, same ID. The original amount and release percentage carry over. |
+| `lockedBalanceOf` | `750000000000000000000` (the remaining 750 TIBET) |
+
+#### Raise the release to 50% at the second address
+
+In the **Foundation Multisig**, select `setReleasedBps` again. The second address now holds the grant.
+
+| Input | What to enter |
+| --- | --- |
+| `holder` | **Grant Receiver’s Second Address** |
+| `grantId` | The same ID used for the move |
+| `releasedBps` | `5000` (50% of the original 1,000 TIBET) |
+
+![Release at the grant receiver’s second address with 5000 basis points. Replace example ID 1 with the ID from the move.](docs/images/manual-custody-release.svg)
+
+In the receipt, check `ReleaseUpdated` for the second address, the same grant ID and `5000`. Query `spendableBalanceOf` and `lockedBalanceOf` with the **Grant Receiver’s Second Address**. Expect **250 spendable and 500 locked**. The first address keeps its 250 spendable tokens.
+
+#### Return the remaining 500 TIBET
+
+1. Connect the **Grant Receiver’s Second Address**. Select `returnLockedGrant`. In **expectedAmount**, enter the full `lockedBalanceOf` result for this address (`500000000000000000000`) and execute.
+2. Check the receipt for `LockedGrantReturned` with the same ID and a `Transfer` of 500 TIBET to the Foundation Multisig.
+3. Query `grants` with each grant receiver address. Both should return three zeros. `totalSupply()` should still match step 11.
+
+| Checkpoint | Grant Receiver’s First Address | Grant Receiver’s Second Address |
 | --- | --- | --- |
-| A calls `requestGrantMove(B)` | 250 spendable, 750 locked | Empty |
-| Safe calls `moveLockedGrant(A, B, grantId)` | 250 spendable, no grant | 750 locked, same ID, 25% released |
-| Safe calls `setReleasedBps(B, grantId, 5000)` | 250 spendable | 250 spendable, 500 locked |
-| B calls `returnLockedGrant(500000000000000000000)` | 250 spendable | 250 spendable, no grant |
+| After the 25% release and request | 250 spendable, 750 locked | Empty |
+| After the move | 250 spendable | 750 locked |
+| After the 50% release | 250 spendable | 250 spendable, 500 locked |
+| After the return | 250 spendable | 250 spendable |
 
-Match both indexed event IDs to the reissued grant. Confirm the Safe received the remaining 500 and that total supply still reflects only the two burns. Each percentage applies to the original 1,000. When a move and a release are pending, move first. A successful release clears any pending request.
+#### Test the Safe queue
 
-Finally, issue two small **fresh** test grants to A and B and follow the [two-holder queue drill](DEPLOYMENT.md#resolve-a-stale-safe-transaction). Check the new IDs against the receipts and account for the 250 already spendable at each wallet. Record the cancellation, successful release, resulting balances and Safe nonces. Add the deployment to the rehearsal record only once the results are reconciled.
+This test shows how to [cancel a stale release](DEPLOYMENT.md#resolve-a-stale-safe-transaction) so the next one can go ahead. Each address starts with 250 spendable TIBET.
+
+1. In the **Foundation Multisig**, call `distributeLocked` twice. Enter the **Grant Receiver’s First Address** in `holder` for the first grant and the **Grant Receiver’s Second Address** for the second. Enter `100000000000000000000` (100 TIBET) in `amount` for each. [Look up and record each new ID](#find-the-grant-id-on-etherscan) using its own holder address.
+2. Queue two separate `setReleasedBps` proposals in the **Foundation Multisig**. Use the first address and its new ID, then the second address and its new ID. Set `releasedBps` to `2500` for both. Check that the second proposal’s Safe nonce is one higher than the first. Leave both unexecuted.
+3. From the **Grant Receiver’s First Address**, call `returnLockedGrant(100000000000000000000)`. Query `grants` with that address and expect three zeros. The first proposal now refers to a grant that has ended.
+4. In the **Foundation Multisig**, open the first proposal, select **Reject** and choose on-chain cancellation. Sign and execute the cancellation at the first proposal’s nonce. Wait until the Safe’s next nonce equals the second proposal’s nonce.
+5. Check that `grants` still returns three zeros for the first address. Query `grants` with the **Grant Receiver’s Second Address**. Execute the second proposal only if its `holder` matches that address and its `grantId` matches the third result.
+
+**Check the final balances.** The Grant Receiver’s First Address has 250 spendable and no grant. The Grant Receiver’s Second Address has 275 spendable and 75 locked. Record the transaction hashes, Safe nonces, grant IDs and balances before adding the run to the rehearsal record.
 
 ## Recent Sepolia deployment attempts
 
