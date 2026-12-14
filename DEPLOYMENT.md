@@ -1,6 +1,6 @@
 # Production approvals and deployment record
 
-The manual candidate's [operator guide](TRANSFER_RESTRICTIONS.md) covers the Safe fields and local rehearsal. Its preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The records below refer to the v19 release process.
+The manual candidate's [operator guide](TRANSFER_RESTRICTIONS.md) covers the Safe fields and local rehearsal. Its preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The v19 walkthrough and recorded hashes are historical. Rehearse the reviewed manual build separately.
 
 Use the [shared deployment walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) for
 both networks. Keep a separate record for each deployment attempt and each network. The Sepolia
@@ -19,6 +19,8 @@ uses the mainnet record to approve and recognise the production deployment.
   3-of-5 threshold. Confirm the official proxy and implementation, modules, guard, fallback
   handler, spending permissions and pending queue. Check hardware-wallet and backup arrangements.
   Save the approvals before broadcasting. The token permanently binds the receiving Safe.
+- Rehearse signer replacement while quorum remains and test the agreed recovery procedure on a test Safe. Record how the Foundation will maintain signing access throughout the schedule. If quorum becomes unrecoverable, outstanding grants can remain locked indefinitely. Signers can also release early or omit a holder.
+- Run `scripts/deploy.sh --check-only` with the intended provider and approved deployment inputs before signing. If the gas probe cannot identify the network rules, stop and verify the provider response. Never guess a gas ceiling.
 
 ## Deployment record
 
@@ -46,14 +48,14 @@ verified token address in the Safe address book. During distribution:
 - Only the Safe may transfer or burn its own tokens before listing. The manual candidate also permits [holder-approved grant moves](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) by the Safe and [voluntary returns](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) by holders to that same Safe.
 - Reconcile every recipient and amount against the approved allocation records.
 - Test a recipient's attempted transfer and confirm it reverts with `TransfersDisabled()`.
-- Check allowances and permits. Exact Safe allowances can authorise a grant move before listing. Ordinary spending remains subject to the release and grant limits.
+- Reconcile pending destination requests with holders. ERC-20 allowances and permits are independent of grant moves. Ordinary spends remain subject to the listing gate and locked balance.
 
-To release, the Safe must call the token's `enableTransfers()` function with zero ETH. The calldata
+Call `enableTransfers()` in a standalone Safe transaction with zero ETH. The calldata
 is `0xaf35c6c7`. Every signer must verify the token address, zero value, `CALL` operation and calldata.
 
 The release is global and irreversible. Execute it only after allocations are reconciled, exchange
 and communications teams are ready, and the Foundation has completed its approval process.
 
 After execution, record the transaction hash, confirm `transfersEnabled()` returns `true`, and test
-ordinary holder transfers. Publish the final contract address, verified source, audit report,
+ordinary holder transfers. Immediately execute the [first investor releases](TRANSFER_RESTRICTIONS.md#foundation-signing-timetable) separately. Unrestricted balances can already move during this interval. Reconcile the roster and confirm all due releases before opening Foundation-controlled liquidity or trading. Publish the final contract address, verified source, audit report,
 deployment transaction, release transaction and operational contacts.

@@ -10,8 +10,9 @@ The Foundation Safe sends the full grant to the holder’s wallet. It stays froz
 | Founding team | 12, 15, 18, 21, 24, 27, 30, 33 | 1250, 2500, 3750, 5000, 6250, 7500, 8750, 10000 |
 
 1. **Distribute.** Call `distributeLocked(holder, amount)` with the signed recipient and amount in base units. Reconcile `GrantDistributed`, `grants(holder)` and the wallet balance. Each grant starts at 0%, including grants delivered after listing. Ordinary `transfer` sends unrestricted tokens.
-2. **List.** Call `enableTransfers()` once to open general transfers. Every grant remains fully frozen. For the investors’ first 25% at listing, put `enableTransfers()` first in a Safe batch, followed by a separate `setReleasedBps(holder, 2500)` call for each early investor. The team requires no release call at listing.
-3. **Release.** In Safe **Apps → Transaction Builder**, enter the token address on the approved chain, load its verified ABI, select `setReleasedBps` and leave the value at **0 ETH**. At investor month three enter the holder’s address and **5000**, bringing them to 50%. Add one call per holder. Compare addresses, current grant percentages and targets against the dated roster before signing. Simulate, execute and reconcile the `ReleaseUpdated` events.
+2. **Open transfers separately.** The Safe calls `enableTransfers()` once, with 0 ETH, in a standalone transaction. Confirm `TransfersEnabled` and `transfersEnabled() == true`. This opens unrestricted balances immediately. Grants remain frozen. Keep the first releases ready and coordinate the gap with the exchange and liquidity teams.
+3. **Release the first 25%.** Immediately after confirmation, recheck each early investor against the current roster. In Safe **Apps → Transaction Builder**, target the verified token, select `setReleasedBps`, enter the holder’s address and **2500**, and send **0 ETH**. Use a separate transaction per investor at listing. Simulate, sign and execute. Confirm each `ReleaseUpdated`, `lockedBalanceOf` and `spendableBalanceOf` before opening any trading or liquidity the Foundation controls. The team gets no release at listing.
+4. **Continue the schedule.** At investor month three use **5000** for 50% cumulative. Check the current grant, due date and target immediately before signing and again before execution. A move or return can invalidate a queued release. If a call is stale, retire it and reconcile the roster before signing its replacement. Later releases may use small batches if signers accept that one stale call can revert the whole batch.
 
 The Foundation keeps the dates off-chain. Count months from the listing block’s UTC date and time, clamping to the last day of shorter months. Future rounds use the same release call on the agreed dates. Targets have 0.01% precision and release whole token base units, including the last unit at 100%.
 
@@ -19,21 +20,31 @@ Only the Safe can increase a grant’s percentage. An omitted address stays at i
 
 ## Move a locked grant
 
-Before or after listing, the Foundation Safe can move the full remaining lock directly between wallets. The destination must have no outstanding lock and cannot be the zero address, the token or the Foundation Safe. A contract recipient needs a way to manage the tokens. A transfer alone does not register a stake.
+A move keeps the original release schedule. The holder chooses the destination and the Foundation accepts it on-chain. Only the entire remaining lock can move, before or after listing. Existing ERC-20 allowances are independent. Neither `approve` nor `permit` authorises a grant move.
 
-1. The holder and signers confirm the destination separately. Read `lockedBalanceOf(from)`. The holder calls `approve(foundationSafe, lockedAmount)` for exactly that many base units. Clear an existing allowance before replacing it. This is a normal ERC-20 allowance. The Safe chooses the destination and can also spend unlocked funds after listing. The holder can revoke an unused allowance with `approve(foundationSafe, 0)`.
-2. In Safe Transaction Builder, call `moveLockedGrant(from, to)` with **0 ETH**. Check the addresses, grant and current allowance before signing. A mismatch reverts, including if a release changed the remaining amount. The move clears the allowance, transfers only the locked balance and moves the grant in one transaction. No unlock or transfer through the treasury is needed.
-3. Reconcile `LockedGrantMoved`, `Transfer`, both balances and both grant records. Update the release roster to use the new address. Retire pending calls for the old address before reusing it.
+1. **Confirm the recipient.** Use a dedicated address with no outstanding lock. Exclude the holder, zero address, token contract and Foundation Safe. A shared address can hold only one active grant. Confirm the provider can credit the incoming tokens and let the holder withdraw as they unlock. A move never calls `stake()` or `deposit()`.
+2. **Request from the grant wallet.** Check the chain, token, `grants(holder)` and `lockedBalanceOf(holder)`. On the verified token’s **Write Contract** tab, call `requestGrantMove(to)` with the full custody or staking address, sending **0 ETH**. Confirm `GrantMoveRequested` and `pendingGrantMove(holder)`. No tokens move or spending rights change. Send the request hash and destination to the Foundation via a known channel.
 
-For a 1,000 TIBET grant at 25% released, approve 750 TIBET. The new address receives 750 locked TIBET and inherits the original 1,000 grant at 25%. Raising the new address to 50% releases another 250. Any independently acquired or already released tokens stay at the source.
+   ![Unsigned form example showing the destination as the only requestGrantMove input](docs/images/manual-request.svg)
+
+3. **Change or cancel.** The holder can replace the destination by requesting again or call `cancelGrantMove()` before execution. A successful move, return or percentage increase clears the pending request, even if the rounded balance stays the same. A cancellation must be confirmed before the move to prevent it. A later grant needs fresh consent.
+4. **Verify and execute from the Foundation Safe.** Confirm the live grant details, request hash, chain and full destination with the holder. Check `pendingGrantMove(from) == to`, the positive locked amount and `lockedBalanceOf(to) == 0`. If a release cleared the request, ask for a new one. In Transaction Builder target the token, select `moveLockedGrant(from, to)`, enter the grant wallet and the requested destination, and send **0 ETH**. Simulate and check the inputs again before execution.
+
+   ![Unsigned Foundation Safe example with the source wallet and requested address](docs/images/manual-move.jpg)
+
+5. **Reconcile.** Verify `PendingGrantMoveCleared`, `LockedGrantMoved`, `Transfer`, both balances and grant records. The source grant and request must be empty. Update the release roster, retire pending calls for the old address and give the holder the transaction hash. An unrelated allowance stays in force until spent or revoked.
+
+For a 1,000 TIBET grant at 25% released, the destination receives 750 locked TIBET and inherits the original 1,000 grant at 25%. Raising the destination to 50% releases another 250. Purchases and unspent releases stay in the source wallet.
 
 ## Return a grant to the Foundation Safe
 
-Before or after listing, the holder can call `returnLockedGrant()` on the token from the wallet holding the grant. It takes no arguments, allowance or Foundation countersignature. The only destination is the existing `foundationSafe()`. A return ends the grant and gives the Safe immediate control of the returned tokens. Use [a grant move](#move-a-locked-grant) if the original lock should continue at another address.
+**A return ends the grant.** Only the holder can send the entire locked remainder to the existing `foundationSafe()`, before or after listing. The Safe can immediately redistribute those tokens. Use [a move](#move-a-locked-grant) to keep the original release terms.
 
-For a 1,000 TIBET grant at 25% released, the holder returns 750 TIBET. The wallet keeps any unspent released tokens and independent purchases. The return leaves existing ERC-20 allowances unchanged. Revoke any outstanding approvals you no longer want.
+1. From the grant wallet, verify the token, network and Safe. Read `lockedBalanceOf(holder)` in base units. For 750 TIBET the exact value is `750000000000000000000`.
+2. Call `returnLockedGrant(expectedAmount)` with that positive value and **0 ETH**. A mismatch reverts. Recheck the grant if anything has changed. No approval or Safe countersignature is required.
+3. Verify `LockedGrantReturned`, `Transfer` and the cleared grant and move request. Unspent releases, independent purchases and ERC-20 allowances stay in place. Remove the grant from the roster and retire pending release calls before reusing the address.
 
-Reconcile `LockedGrantReturned` and `Transfer`, remove the old grant from the release roster and retire pending release calls. The Safe can immediately issue a fresh grant with `distributeLocked`. Its release percentage starts at zero.
+A fresh `distributeLocked` starts at 0% with a new original amount. Reissuing 750 from a 1,000 grant after its first 25% release means **5000 now releases 375**, exceeding the old 250 instalment by 125. Exactly one third cannot be expressed in whole basis points. Agree a fresh schedule for a new grant.
 
 ## Safe Transaction Builder examples
 
@@ -74,7 +85,22 @@ safe_call 'setReleasedBps(address,uint16)' "$holder" 5000
 read_token 'grants(address)(uint128,uint16)' "$holder"
 read_token 'balanceOf(address)(uint256)' "$holder"
 read_token 'lockedBalanceOf(address)(uint256)' "$holder"
-read_token 'spendableBalanceOf(address)(uint256)' "$holder"
+read_token 'spendableBalanceOf(address)(uint256)' "$holder"  # 350 TIBET
+
+# Use a second local wallet. The holder requests the exact destination.
+destination=$(cast rpc eth_accounts | jq -r '.[2]')
+holder_call() { cast send --unlocked --from "$holder" --json "$token" "$@"; }
+holder_call 'requestGrantMove(address)' "$destination"
+read_token 'pendingGrantMove(address)(address)' "$holder"   # destination
+holder_call 'cancelGrantMove()'
+read_token 'pendingGrantMove(address)(address)' "$holder"   # zero
+holder_call 'requestGrantMove(address)' "$destination"
+safe_call 'moveLockedGrant(address,address)' "$holder" "$destination"
+read_token 'lockedBalanceOf(address)(uint256)' "$destination"  # 500 TIBET
+read_token 'balanceOf(address)(uint256)' "$holder"             # 350 TIBET
+cast send --unlocked --from "$destination" --json "$token" \
+  'returnLockedGrant(uint256)' "$(cast to-wei 500)"
+read_token 'lockedBalanceOf(address)(uint256)' "$destination"  # zero
 ```
 
 The holder spends 250 TIBET and receives 100 separately. Raising the grant to 50% keeps the wallet balance at 850 TIBET, lowers the locked balance to 500 and raises the spendable balance from 100 to 350.

@@ -21,10 +21,11 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     mapping(address => Grant) public grants;
+    mapping(address => address) public pendingGrantMove;
 
     error InvalidGrant();
     error InvalidRelease();
-    error InvalidMoveApproval();
+    error InvalidMoveRequest();
     error LockedBalance();
     error InvalidFoundationSafe();
     error Unauthorized(address caller);
@@ -33,6 +34,8 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     event TransfersEnabled();
     event GrantDistributed(address indexed holder, uint128 amount);
+    event GrantMoveRequested(address indexed holder, address indexed to, uint256 amount);
+    event PendingGrantMoveCleared(address indexed holder, address indexed to);
     event LockedGrantMoved(address indexed from, address indexed to, uint256 amount);
     event LockedGrantReturned(address indexed holder, uint256 amount);
     event ReleaseUpdated(address indexed holder, uint16 releasedBps);
@@ -70,14 +73,37 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         emit GrantDistributed(holder, amount);
     }
 
-    /// @notice Move the entire locked remainder with an exact allowance to the Safe.
-    /// @dev The holder trusts the Safe to choose the destination. The release basis stays intact.
+    /// @notice Request or replace a move of your entire lock without granting spending rights.
+    function requestGrantMove(address to) external {
+        address holder = _msgSender();
+        uint256 locked = lockedBalanceOf(holder);
+        _checkGrant(to, locked);
+        pendingGrantMove[holder] = to;
+        emit GrantMoveRequested(holder, to, locked);
+    }
+
+    /// @notice Withdraw your pending request before the Safe executes it.
+    function cancelGrantMove() external {
+        address holder = _msgSender();
+        require(pendingGrantMove[holder] != address(0), InvalidMoveRequest());
+        _clearGrantMove(holder);
+    }
+
+    function _clearGrantMove(address holder) private {
+        address to = pendingGrantMove[holder];
+        if (to != address(0)) {
+            delete pendingGrantMove[holder];
+            emit PendingGrantMoveCleared(holder, to);
+        }
+    }
+
+    /// @notice Accept the holder's chosen destination and preserve the original release basis.
     function moveLockedGrant(address from, address to) external onlyFoundation {
         uint256 locked = lockedBalanceOf(from);
         _checkGrant(to, locked);
-        require(allowance(from, foundationSafe) == locked, InvalidMoveApproval());
+        require(pendingGrantMove[from] == to, InvalidMoveRequest());
 
-        _approve(from, foundationSafe, 0);
+        _clearGrantMove(from);
         grants[to] = grants[from];
         delete grants[from];
         // Move the lock even before listing, keeping ERC20 balances and votes in sync.
@@ -86,11 +112,13 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     /// @notice Return the caller's entire locked remainder to the Foundation Safe for reuse.
-    function returnLockedGrant() external {
+    /// @param expectedAmount Exact locked balance in base units. Partial returns are invalid.
+    function returnLockedGrant(uint256 expectedAmount) external {
         address holder = _msgSender();
         uint256 locked = lockedBalanceOf(holder);
-        require(locked != 0, InvalidGrant());
+        require(locked != 0 && locked == expectedAmount, InvalidGrant());
 
+        _clearGrantMove(holder);
         delete grants[holder];
         // Like a grant move, this works before listing. The Safe receives no lock.
         super._update(holder, foundationSafe, locked);
@@ -108,6 +136,8 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         Grant storage grant = grants[holder];
         require(grant.amount != 0, InvalidRelease());
         require(releasedBps > grant.releasedBps && releasedBps <= 10_000, InvalidRelease());
+        // Invalidate consent even if rounding leaves the locked amount unchanged.
+        _clearGrantMove(holder);
         grant.releasedBps = releasedBps;
         emit ReleaseUpdated(holder, releasedBps);
     }

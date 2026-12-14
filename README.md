@@ -34,9 +34,9 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 The Safe can send fully frozen grants using `distributeLocked(holder, amount)`. At listing, `enableTransfers()` opens general transfers. Each grant stays frozen until the Safe calls `setReleasedBps(holder, releasedBps)` with its cumulative percentage (2500 = 25%). The Foundation manages the timetable off-chain. This candidate needs independent review against v19.
 
-Before or after listing, the holder can approve the Safe for the exact locked balance. The Safe can then call [`moveLockedGrant(from, to)`](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) to move the remaining lock and its release history together. The Safe chooses the destination. Unlocked tokens stay in the original wallet.
+Before or after listing the holder chooses a destination with `requestGrantMove(to)`. The Safe can [move the remaining lock](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) only to that address with `moveLockedGrant(from, to)`. Unlocked balances stay in the original wallet. The holder can replace the request or call `cancelGrantMove()`. A release, move or return clears the request. ERC-20 spending approvals and permits are independent.
 
-A holder can instead call [`returnLockedGrant()`](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) to send the full locked remainder back to the existing Foundation Safe before or after listing. This ends the grant. The Safe can immediately redistribute the tokens.
+A holder can instead call [`returnLockedGrant(expectedAmount)`](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) with the exact locked remainder in base units. This ends the grant and sends the remainder to the existing Foundation Safe for immediate redistribution. A fresh grant starts at 0%.
 
 [Safe signing guide and local rehearsal](TRANSFER_RESTRICTIONS.md) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](AUDIT_SCOPE.md)
 

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="692" height="213" viewBox="0 0 692 213" role="img" aria-labelledby="title description">
+  <title id="title">Unsigned requestGrantMove example</title>
+  <desc id="description">A holder enters the destination 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC in the only field, to.</desc>
+  <rect width="692" height="213" fill="#fff"/>
+  <rect x="10" y="10" width="672" height="193" rx="8" fill="#f7f8fa" stroke="#dce1e6"/>
+  <path d="M11 57V18Q11 11 18 11H674Q681 11 681 18V57Z" fill="#fff"/>
+  <path d="M10 57H682" stroke="#dce1e6"/>
+  <g fill="#18212a" font-family="Arial, Helvetica, sans-serif" font-size="14">
+    <text x="26" y="39" font-weight="bold">11. requestGrantMove</text>
+    <text x="192" y="39" fill="#59646d">(0x3fe6ba71)</text>
+    <rect x="294" y="22" width="30" height="24" rx="5" fill="#f9fafb" stroke="#dce1e6"/>
+    <text x="309" y="38" font-size="12" text-anchor="middle">to</text>
+    <text x="665" y="39" font-size="12" fill="#566575" text-anchor="end">Unsigned example</text>
+    <text x="26" y="86">to (address)</text>
+    <rect x="118" y="70" width="58" height="21" rx="4" fill="#fff" stroke="#e1e6eb"/>
+    <text x="147" y="84" font-size="11" fill="#52606d" text-anchor="middle">address</text>
+    <rect x="26" y="98" width="640" height="37" rx="6" fill="#fff" stroke="#cdd3da"/>
+    <text x="39" y="122">0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC</text>
+    <text x="604" y="122" fill="#657180">×</text>
+    <rect x="623" y="103" width="38" height="27" rx="5" fill="#fff" stroke="#dce1e6"/>
+    <text x="642" y="121" font-size="12" text-anchor="middle">Self</text>
+    <rect x="26" y="148" width="65" height="37" rx="6" fill="#087ab9"/>
+    <text x="58" y="171" font-size="13" text-anchor="middle" fill="#fff">Write</text>
+    <rect x="100" y="148" width="83" height="37" rx="6" fill="#fff" stroke="#cdd3da"/>
+    <text x="141" y="171" font-size="13" text-anchor="middle">Simulate</text>
+  </g>
+</svg>
