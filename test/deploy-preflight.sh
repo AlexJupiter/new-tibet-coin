@@ -55,12 +55,14 @@ mine_creation() {
 # transaction in Geth's offline state transition tool with the same sender and Safe stub.
 check_amsterdam() {
     local tx=$1 code=$2 limit=$3 used minimum
-    # Geth also calls the withdrawal and consolidation queues at block end.
-    # STOP implements an empty response for both in this isolated, request-free block.
+    # Geth calls the withdrawal, consolidation, builder deposit and builder exit queues
+    # after the transaction. STOP returns empty lists for this request-free block.
     jq -n --argjson tx "$tx" --arg safe "$FOUNDATION_SAFE_ADDRESS" --arg sender "$DEPLOYER" '{
         alloc: {($sender): {balance:"0x21e19e0c9bab2400000"}, ($safe): {balance:"0x0",code:"0x00"},
             "0x00000961ef480eb55e80d19ad83579a64c007002": {balance:"0x0",code:"0x00"},
-            "0x0000bbddc7ce488642fb579f8b00f3a590007251": {balance:"0x0",code:"0x00"}},
+            "0x0000bbddc7ce488642fb579f8b00f3a590007251": {balance:"0x0",code:"0x00"},
+            "0x0000bff46984e3725691fa540a8c7589300d8282": {balance:"0x0",code:"0x00"},
+            "0x000064d678505ad48f8ccb093bc65613800e8282": {balance:"0x0",code:"0x00"}},
         env: {currentCoinbase:"0x0000000000000000000000000000000000000000",
             currentGasLimit:"0x3938700",currentNumber:"0x1",currentTimestamp:"0x69a00000",
             currentRandom:"0x1",currentBaseFee:"0x1",currentExcessBlobGas:"0x0",
