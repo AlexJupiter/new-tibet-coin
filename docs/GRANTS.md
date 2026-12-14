@@ -69,7 +69,14 @@ RC20 accepts one outstanding lock per address. A second `distributeLocked` to th
 
 Track each allocation by its indexed `grantId` in `GrantDistributed`, `ReleaseUpdated`, `LockedGrantMoved` and `LockedGrantReturned`. A move keeps the ID. A return records it one last time before any new allocation.
 
-[Foundation signing guide](FOUNDATION.md) · [Local rehearsal](SETUP.md#local-anvil-example) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](../AUDIT_SCOPE.md)
+[Foundation signing guide](FOUNDATION.md) · [Local rehearsal](SETUP.md#local-anvil-example) · [RC20 audit scope](../AUDIT_SCOPE.md#manual-per-holder-candidate)
+
+<details>
+<summary>Earlier design experiments outside RC20</summary>
+
+[Automatic release schedules (#40)](https://github.com/AlexJupiter/new-tibet-coin/pull/40) and [multiple active grants per address (#44)](https://github.com/AlexJupiter/new-tibet-coin/pull/44) were explored separately. Either design would need its own review before adoption.
+
+</details>
 
 ---
 

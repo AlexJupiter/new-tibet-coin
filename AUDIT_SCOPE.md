@@ -4,6 +4,8 @@
 
 ## Manual per-holder candidate
 
+**Review [`audit-candidate-v20`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20) at [`debb3ae0`](https://github.com/AlexJupiter/new-tibet-coin/commit/debb3ae09dc0dbcffedd094cfa39c426ad904799).** RC20 uses manual releases and allows one active lock per address. The experiments with [automatic schedules (#40)](https://github.com/AlexJupiter/new-tibet-coin/pull/40) and [multiple active grants per address (#44)](https://github.com/AlexJupiter/new-tibet-coin/pull/44) are outside this review.
+
 Review the [per-holder grant model](docs/GRANTS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
 
 Review the movement and return paths against `test/ManualGrants.t.sol`, `test/NewTibetCoin.t.sol` and `test/NewTibetCoin.invariant.t.sol`.
@@ -17,7 +19,7 @@ Review the movement and return paths against `test/ManualGrants.t.sol`, `test/Ne
 - Check the [deployment tests](test/deploy-preflight.sh) against the exact creation input and proposed limit. Review the Anvil receipts, independent Amsterdam Geth replay, runtime equality and gas headroom. Test stubs do not validate hardware signing, live RPC rules or the production Safe.
 - Check the standalone listing transaction and subsequent releases against the live roster. A returned grant can invalidate a queued release. Review Safe quorum, signer replacement and recovery arrangements over the whole schedule.
 
-Cure53 verified fixes on v19. This manual candidate and the [automatic alternative](https://github.com/AlexJupiter/new-tibet-coin/pull/40) each need independent review. The remaining sections record the historical audit scope and assumptions.
+Cure53 verified fixes on v19. RC20 still needs independent review. The remaining sections record the historical audit scope and assumptions.
 
 ## Frozen version
 
