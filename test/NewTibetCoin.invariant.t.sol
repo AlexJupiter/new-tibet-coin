@@ -15,11 +15,17 @@ contract NewTibetCoinHandler is CommonBase {
 
     bool public forbiddenDebit;
     bool public releaseObserved;
-    uint64 internal lastId;
-    mapping(address => uint64) public expectedId;
-    mapping(address => uint128) public originalAmount;
-    mapping(address => uint16) public expectedBps;
-    mapping(address => address) public requested;
+
+    // Independent per-ID model. Only the test enumerates grants to recompute holder totals.
+    struct ModelGrant {
+        address holder;
+        uint128 amount;
+        uint16 bps;
+        address requested;
+    }
+
+    uint64 public lastId;
+    mapping(uint64 => ModelGrant) public model;
     mapping(address => uint256) public expectedAllowance;
 
     function initialize(NewTibetCoin token_) external {
@@ -98,64 +104,65 @@ contract NewTibetCoinHandler is CommonBase {
     function grant(uint256 actorSeed, uint256 amountSeed) external {
         address holder = actorAddress(actorSeed);
         uint128 amount = uint128(_amount(amountSeed, token.balanceOf(address(this))));
-        if (amount == 0 || token.lockedBalanceOf(holder) != 0) return;
+        if (amount == 0) return;
         token.distributeLocked(holder, amount);
-        expectedId[holder] = ++lastId;
-        originalAmount[holder] = amount;
-        expectedBps[holder] = 0;
+        model[++lastId] = ModelGrant(holder, amount, 0, address(0));
     }
 
-    function advanceGrant(uint256 actorSeed, uint16 bpsSeed) external {
-        address holder = actorAddress(actorSeed);
-        uint16 previous = expectedBps[holder];
-        if (!releaseObserved || originalAmount[holder] == 0 || previous == 10_000) return;
-        uint16 next = previous + 1 + bpsSeed % (10_000 - previous);
-        token.setReleasedBps(holder, expectedId[holder], next);
-        expectedBps[holder] = next;
-        delete requested[holder];
+    function _id(uint256 seed) private view returns (uint64) {
+        return lastId == 0 ? 0 : uint64(seed % lastId + 1);
     }
 
-    function requestMove(uint256 fromSeed, uint256 toSeed) external {
-        address from = actorAddress(fromSeed);
+    function advanceGrant(uint256 seed, uint16 bpsSeed) external {
+        uint64 id = _id(seed);
+        ModelGrant storage g = model[id];
+        if (!releaseObserved || g.amount == 0) return;
+        uint16 next = bpsSeed % 4 == 0 ? 10_000 : g.bps + 1 + bpsSeed % (10_000 - g.bps);
+        token.setReleasedBps(g.holder, id, next);
+        if (next == 10_000) {
+            delete model[id];
+        } else {
+            g.bps = next;
+            delete g.requested;
+        }
+    }
+
+    function requestMove(uint256 seed, uint256 toSeed) external {
+        uint64 id = _id(seed);
+        ModelGrant storage g = model[id];
         address to = actorAddress(toSeed);
-        if (token.lockedBalanceOf(from) == 0 || token.lockedBalanceOf(to) != 0) return;
-        vm.prank(from);
-        token.requestGrantMove(to);
-        requested[from] = to;
+        if (g.amount == 0 || g.holder == to) return;
+        vm.prank(g.holder);
+        token.requestGrantMove(id, to);
+        g.requested = to;
     }
 
-    function cancelMove(uint256 actorSeed) external {
-        address from = actorAddress(actorSeed);
-        if (requested[from] == address(0)) return;
-        vm.prank(from);
-        token.cancelGrantMove();
-        delete requested[from];
+    function cancelMove(uint256 seed) external {
+        uint64 id = _id(seed);
+        ModelGrant storage g = model[id];
+        if (g.requested == address(0)) return;
+        vm.prank(g.holder);
+        token.cancelGrantMove(id);
+        delete g.requested;
     }
 
-    function moveGrant(uint256 fromSeed) external {
-        address from = actorAddress(fromSeed);
-        address to = requested[from];
-        if (to == address(0) || token.lockedBalanceOf(to) != 0) return;
-        token.moveLockedGrant(from, to, expectedId[from]);
-        expectedId[to] = expectedId[from];
-        delete expectedId[from];
-        originalAmount[to] = originalAmount[from];
-        expectedBps[to] = expectedBps[from];
-        delete originalAmount[from];
-        delete expectedBps[from];
-        delete requested[from];
+    function moveGrant(uint256 seed) external {
+        uint64 id = _id(seed);
+        ModelGrant storage g = model[id];
+        if (g.requested == address(0)) return;
+        token.moveLockedGrant(g.holder, g.requested, id);
+        g.holder = g.requested;
+        delete g.requested;
     }
 
-    function returnGrant(uint256 actorSeed) external {
-        address holder = actorAddress(actorSeed);
-        uint256 locked = token.lockedBalanceOf(holder);
-        if (locked == 0) return;
-        vm.prank(holder);
-        token.returnLockedGrant(locked);
-        delete expectedId[holder];
-        delete originalAmount[holder];
-        delete expectedBps[holder];
-        delete requested[holder];
+    function returnGrant(uint256 seed) external {
+        uint64 id = _id(seed);
+        ModelGrant storage g = model[id];
+        if (g.amount == 0) return;
+        uint256 locked = (uint256(g.amount) * (10_000 - g.bps) + 9999) / 10_000;
+        vm.prank(g.holder);
+        token.returnLockedGrant(id, locked);
+        delete model[id];
     }
 
     function actorAddress(uint256 seed) public view returns (address) {
@@ -207,19 +214,36 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
     }
 
     function invariant_GrantProgressAndHolderFloors() public view {
+        uint256[3] memory floors;
+        address[3] memory actors;
         for (uint256 i; i < 3; ++i) {
-            address who = handler.actorAddress(i);
-            (uint128 amount, uint16 bps, uint64 grantId) = token.grants(who);
-            assertEq(grantId, handler.expectedId(who));
-            assertEq(token.pendingGrantMove(who), handler.requested(who));
-            assertEq(token.allowance(who, address(handler)), handler.expectedAllowance(who));
-            assertEq(amount, handler.originalAmount(who));
-            assertEq(bps, handler.expectedBps(who));
+            actors[i] = handler.actorAddress(i);
+        }
+        uint64 last = handler.lastId();
+        for (uint64 id = 1; id <= last; ++id) {
+            (address owner, uint128 amount, uint16 bps, address request) = handler.model(id);
+            (uint128 actual, uint16 progress, address holder) = token.grants(id);
+            assertEq(holder, owner);
+            assertEq(actual, amount);
+            assertEq(progress, bps);
+            assertEq(token.pendingGrantMove(id), request);
+            uint256 locked = (uint256(amount) * (10_000 - bps) + 9999) / 10_000;
+            assertEq(token.lockedGrantAmount(id), locked);
+            if (request != address(0)) assertGt(locked, 0);
+            for (uint256 i; i < 3; ++i) {
+                if (actors[i] == owner) floors[i] += locked;
+            }
+        }
+        assertEq(token.lockedBalanceOf(address(handler)), 0);
+        for (uint256 i; i < 3; ++i) {
+            address who = actors[i];
             uint256 balance = token.balanceOf(who);
-            uint256 floor = (uint256(amount) * (10_000 - bps) + 9999) / 10_000;
-            assertGe(balance, floor);
-            assertEq(token.lockedBalanceOf(who), floor);
-            assertEq(token.spendableBalanceOf(who), handler.releaseObserved() ? balance - floor : 0);
+            assertEq(token.allowance(who, address(handler)), handler.expectedAllowance(who));
+            assertGe(balance, floors[i]);
+            assertEq(token.lockedBalanceOf(who), floors[i]);
+            assertEq(
+                token.spendableBalanceOf(who), handler.releaseObserved() ? balance - floors[i] : 0
+            );
         }
     }
 

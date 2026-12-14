@@ -15,6 +15,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 0  # The comparison reads the exact RC20 commit.
 
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
@@ -35,6 +36,9 @@ jobs:
 
       - name: Check the deployment preflight on Anvil
         run: bash test/deploy-preflight.sh
+
+      - name: Compare RC20 and multiple grants in offline Geth
+        run: python3 test/compare-grants.py
 
       - name: Measure production contract coverage
         run: forge coverage --report summary --no-match-coverage "(script|test)/"
