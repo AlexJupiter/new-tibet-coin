@@ -12,6 +12,15 @@ Apply these checks **before both an initial distribution and a move**. The contr
 
 These are Foundation signing rules. There is no on-chain recipient opt-in. Once a grant moves, the new address controls any future request or return.
 
+### If a grant goes to the wrong address
+
+**The Foundation cannot take back or redirect a grant on its own, even before listing.** Once the distribution executes, a correction requires the current holder’s cooperation.
+
+1. If the distribution is still pending, stop signing and [resolve the Safe proposal](DEPLOYMENT.md#resolve-a-stale-safe-transaction). Check whether it executed before preparing another distribution.
+2. If it executed, record the transaction hash, recipient, grant ID and locked amount. Pause releases for that grant and resolve any outstanding proposals. Contact the actual recipient through a verified channel.
+3. To undo the allocation, the recipient must [return the entire locked remainder](#return-a-grant-to-the-foundation-safe). Verify the return event, cleared grant and Safe balance before approving a fresh distribution. If the allocation terms should continue, the recipient can instead [request a move](#move-a-locked-grant) to the verified correct address. The Safe must approve that move.
+4. If the recipient cannot or will not cooperate, record the unresolved allocation and escalate to the Foundation. Do not issue a duplicate or release tokens as a workaround. A return or move cannot recover amounts already released.
+
 ## Foundation signing timetable
 
 | Holders | Months from listing | Cumulative targets for `setReleasedBps`, in order |
@@ -22,7 +31,7 @@ These are Foundation signing rules. There is no on-chain recipient opt-in. Once 
 1. **Distribute.** Call `distributeLocked(holder, amount)` with the signed recipient and amount in base units. Record the ID from `GrantDistributed(holder, grantId, amount)`. Compare `grants(holder)` in output order **amount, releasedBps, grantId** with the approved record and wallet balance. Each grant starts at 0%, including grants delivered after listing. Ordinary `transfer` sends unrestricted tokens.
 2. **Open transfers separately.** The Safe calls `enableTransfers()` once, with 0 ETH, as a [standalone call](DEPLOYMENT.md#verify-safe-transactions) to the verified token with calldata `0xaf35c6c7`. Confirm `TransfersEnabled` and `transfersEnabled() == true`. This opens unrestricted balances immediately. Grants remain frozen. Keep the first releases ready and coordinate the gap with the exchange and liquidity teams.
 3. **Release the first 25%.** Immediately after confirmation, recheck each early investor against the current roster. In Safe **Apps → Transaction Builder**, target the verified token, select `setReleasedBps`, enter **holder**, the live **grantId** and **2500** for **releasedBps**, and send **0 ETH**. Use a separate transaction per investor at listing. Simulate, sign and execute. Confirm each `ReleaseUpdated(holder, grantId, 2500)`, `lockedBalanceOf` and `spendableBalanceOf` before opening any trading or liquidity the Foundation controls. The team gets no release at listing.
-4. **Continue the schedule.** At investor month three use **5000** for 50% cumulative. Check the current grant, due date and target immediately before signing and again before execution. A move or return can invalidate a queued release. If a call is stale, retire it and reconcile the roster before signing its replacement. For later releases, [verify each call in any small batch](DEPLOYMENT.md#verify-safe-transactions). One stale call can revert the whole batch.
+4. **Continue the schedule.** At investor month three use **5000** for 50% cumulative. Check the current grant, due date and target immediately before signing and again before execution. A move or return can invalidate a queued release. If a call is stale, [resolve its Safe nonce](DEPLOYMENT.md#resolve-a-stale-safe-transaction) and reconcile the roster before signing a replacement. For later releases, [verify each call in any small batch](DEPLOYMENT.md#verify-safe-transactions). One stale call can revert the whole batch.
 
 **Which grant ID?** Read the third field of `grants(holder)` and match it to the distribution receipt and roster. Use the unscaled integer, even for very large token amounts. Never guess the next ID. The call order is `setReleasedBps(holder, grantId, releasedBps)`. An old release for a returned 100 TIBET grant will revert against a replacement of 5,000 TIBET, even at the same starting percentage. Investigate mismatches before preparing new instructions.
 
@@ -33,6 +42,10 @@ Only the Safe can increase a grant’s percentage. An omitted address stays at i
 ## Move a locked grant
 
 A move keeps the original release schedule. The holder chooses the destination and the Foundation accepts it on-chain. Only the entire remaining lock can move, before or after listing. Existing ERC-20 allowances are independent. Neither `approve` nor `permit` authorises a grant move.
+
+**When a move and a release are both due, move first.** Reconfirm the holder’s instructions and verify the destination. If a release for the old address is ahead of the move in the Safe queue, [cancel that release on-chain first](DEPLOYMENT.md#resolve-a-stale-safe-transaction). Execute the move separately, wait for confirmation and check that `grants(to)` carries the same ID and release percentage. Update the roster, then release at the **new address with the same ID**.
+
+If the release already executed, it cleared the pending request. Recheck the remaining lock. A positive remainder needs a fresh request from the holder and a fresh Safe review. At 100% there is nothing left to move.
 
 1. **Confirm the recipient.** Repeat the [destination checks](#verify-the-destination). Require no outstanding lock. Exclude the holder, zero address, token contract and Foundation Safe.
 2. **Request from the grant wallet.** Check the chain, token, `grants(holder)` and `lockedBalanceOf(holder)`. On the verified token’s **Write Contract** tab, call `requestGrantMove(to)` with the full custody or staking address, sending **0 ETH**. Confirm `GrantMoveRequested` and `pendingGrantMove(holder)`. No tokens move or spending rights change. Send the request hash and destination to the Foundation via a known channel.

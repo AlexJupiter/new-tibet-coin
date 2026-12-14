@@ -48,7 +48,7 @@ Alice receives **1,000 TIBET**. In this example, `GrantDistributed` gives her gr
 | Alice requests custody and the Safe calls `moveLockedGrant(Alice, custody, 1)` | 250 spendable | 750 locked |
 | At month 3, Safe calls `setReleasedBps(custody, 1, 5000)` | 250 spendable | 250 spendable, 500 locked |
 
-The target is cumulative. A [move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) preserves the original amount, percentage and ID. A new allocation to a reused address gets a different ID, so queued moves and releases for its predecessor revert. Discard stale instructions and reconcile the signed roster before preparing a replacement.
+The target is cumulative. A [move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) preserves the original amount, percentage and ID. A new allocation to a reused address gets a different ID, so queued moves and releases for its predecessor revert. If a proposal becomes stale, [check its Safe nonce before replacing it](DEPLOYMENT.md#resolve-a-stale-safe-transaction).
 
 | At listing · 25% at Alice’s address | Month 3 · 50% at the new address |
 | --- | --- |
@@ -69,8 +69,8 @@ These are unsigned examples with local test addresses. **To Address** is the tok
 
 ### What signers and holders control
 
-- **Destination checks.** Before a distribution or move, [verify control and segregation](TRANSFER_RESTRICTIONS.md#verify-the-destination). The lock applies to the whole address. Shared pools and exchange deposits can leave someone else’s tokens frozen. The contract cannot verify beneficial ownership.
-- **Move.** Before or after listing, the holder calls `requestGrantMove(to)`. Only the Safe can execute `moveLockedGrant(from, to, grantId)` for that destination and the current grant. The holder may replace the request or call `cancelGrantMove()`. A release, move or return clears it. ERC-20 approvals and permits stay separate.
+- **Destination checks.** Before a distribution or move, [verify control and segregation](TRANSFER_RESTRICTIONS.md#verify-the-destination). The lock applies to the whole address. Shared pools and exchange deposits can leave someone else’s tokens frozen. The contract cannot verify beneficial ownership. The Foundation [cannot recover a mistaken grant on its own](TRANSFER_RESTRICTIONS.md#if-a-grant-goes-to-the-wrong-address), even before listing.
+- **Move.** Before or after listing, the holder calls `requestGrantMove(to)`. Only the Safe can execute `moveLockedGrant(from, to, grantId)` for that destination and the current grant. The holder may replace the request or call `cancelGrantMove()`. A release, move or return clears it. When a move and release are both due, [move first, then release at the new address](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) with the same ID. ERC-20 approvals and permits stay separate.
 - **Return.** The holder can [return the entire lock](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) to the existing Safe with `returnLockedGrant(expectedAmount)`. The grant ends. Reissuing 750 starts at 0% on a new basis, so 50% would release 375.
 - **Timing.** The Foundation keeps the timetable off-chain. A quorum can release early or omit someone. Permanent loss of quorum can leave grants locked indefinitely.
 
