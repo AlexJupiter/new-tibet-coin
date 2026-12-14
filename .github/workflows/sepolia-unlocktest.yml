@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
+      RPC_URL: "https://ethereum-sepolia-rpc.publicnode.com"
       EXPECTED_CHAIN_ID: "11155111"
       FOUNDATION_SAFE_ADDRESS: "0x407A99ABbd7Ada3456944200d697aF7b0cf5443e"
       DEPLOYER: "0x539C8d0fE3eEF8439c0f2C284fA64192eBaD4Ae1"
@@ -22,57 +23,6 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.8.4
-      - name: Check Sepolia Safe, deployer and fees
-        shell: bash
-        run: |
-          set -euo pipefail
-          for url in https://ethereum-sepolia-rpc.publicnode.com https://sepolia.drpc.org https://ethereum-sepolia.publicnode.com https://eth-sepolia.api.onfinality.io/public; do
-            echo "Checking $url"
-            if [[ "$(cast chain-id -r "$url" --rpc-timeout 10)" == 11155111 ]] && [[ "$(cast code "$FOUNDATION_SAFE_ADDRESS" -r "$url")" == 0x?* ]]; then
-              export ETH_RPC_URL="$url"
-              break
-            fi
-          done
-          : "${ETH_RPC_URL:?Sepolia unavailable}"
-          echo "RPC_URL=$ETH_RPC_URL" >> "$GITHUB_ENV"
-          echo "Safe version $(cast call "$FOUNDATION_SAFE_ADDRESS" 'VERSION()(string)')"
-          threshold=$(cast call "$FOUNDATION_SAFE_ADDRESS" 'getThreshold()(uint256)')
-          owners=$(cast call "$FOUNDATION_SAFE_ADDRESS" 'getOwners()(address[])' --json | jq '.[0] | length')
-          echo "Threshold $threshold of $owners"
-          (( threshold >= 1 && threshold <= owners ))
-          nonce=$(cast nonce "$DEPLOYER" --block latest)
-          pending=$(cast nonce "$DEPLOYER" --block pending)
-          token=$(cast compute-address "$DEPLOYER" --nonce "$nonce" | awk '{print $NF}')
-          echo "Block $(cast block-number) / balance wei $(cast balance "$DEPLOYER") / nonce $nonce / pending $pending / predicted $token"
-          echo "Base fee $(cast base-fee) / gas price $(cast gas-price) / tip $(cast rpc eth_maxPriorityFeePerGas)"
-          test "$pending" = "$nonce"
-          test "$(cast code "$DEPLOYER")" = 0x
-          test "$(cast code "$token")" = 0x
-          echo "EXPECTED_NONCE=$nonce" >> "$GITHUB_ENV"
-          echo "EXPECTED_TOKEN_ADDRESS=$token" >> "$GITHUB_ENV"
-      - name: Repeat preflight and publish the single signed Sepolia creation
-        shell: bash
-        run: |
-          set -euo pipefail
-          forge build --sizes > "$RUNNER_TEMP/build.log"
-          grep -E '\| NewTibetCoin +' "$RUNNER_TEMP/build.log"
-          code=$(jq -r .bytecode.object out/NewTibetCoin.sol/NewTibetCoin.json)
-          arg=$(cast abi-encode 'deploy(address)' "$FOUNDATION_SAFE_ADDRESS")
-          creation="${code}${arg#0x}"
-          echo "Built creation hash $(cast keccak "$creation")"
-          test "$(cast keccak "$creation")" = "$INPUT_HASH"
-          bash scripts/deploy.sh --check-only | tee "$RUNNER_TEMP/check.log"
-          grep -Fx "Creation input hash: $INPUT_HASH" "$RUNNER_TEMP/check.log"
-          test "$EXPECTED_NONCE" = 3
-          test "$EXPECTED_TOKEN_ADDRESS" = '0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57'
-          grep -Fx 'Forge gas limit to sign: 22165212' "$RUNNER_TEMP/check.log"
-          test "$(cast chain-id -r "$RPC_URL")" = 11155111
-          test "$(cast balance "$DEPLOYER" -r "$RPC_URL")" -ge 88660848000000
-          # Locally signed EIP-1559 envelope. This signature only authenticates the exact public test creation below.
-          signed="0x02f9380183aa36a7038203e8833d090084015236dc8080b937a7${creation#0x}c080a03d5c6ef668c359c3eb633f9474f5732e2a1e1198a4e3ac5b897e8fefc3090f5da01cecd9fdc23ac11917f10e3867ddc160cff1b85355c9830ab8bbb3afdc4de93c"
-          test "$(cast keccak "$signed")" = '0x57c02ca759796a95c193d7acbd8b14946b45bde0716f44be283fd1341d552451'
-          echo "Publishing Sepolia creation 0x57c02ca759796a95c193d7acbd8b14946b45bde0716f44be283fd1341d552451"
-          cast publish --async -r "$RPC_URL" "$signed"
       - name: Check the Sepolia receipt and minted supply
         shell: bash
         run: |
@@ -106,13 +56,20 @@ jobs:
           total=$(cast to-dec "$(cast call "$token" 'totalSupply()')")
           balance=$(cast to-dec "$(cast call "$token" 'balanceOf(address)' "$FOUNDATION_SAFE_ADDRESS")")
           echo "Sepolia state / $name / $symbol / decimals $decimals / Safe $safe / total $total / Safe balance $balance / transfers enabled $enabled"
+          echo "Checking deployment fields and balances"
           test "$name" = "New Tibet Coin"
           test "$symbol" = TIBETunlocktest
           test "$decimals" = 18
           test "${safe,,}" = "${FOUNDATION_SAFE_ADDRESS,,}"
           test "$total" = "$supply" && test "$balance" = "$supply"
           test "$enabled" = false
-          test "$(cast keccak "$(cast tx "$tx" --json | jq -r .input)")" = "$INPUT_HASH"
+          echo "Sepolia metadata and balances confirmed"
+          chain_tx=$(cast rpc eth_getTransactionByHash "$tx")
+          chain_input=$(jq -er .input <<< "$chain_tx")
+          chain_hash=$(cast keccak "$chain_input")
+          echo "Sepolia transaction input hash $chain_hash"
+          test "$chain_hash" = "$INPUT_HASH"
+          echo "Sepolia runtime hash $(cast code "$token" | cast keccak)"
           echo "Sepolia mint confirmed"
       - name: Verify the deployed test source on Sourcify
         shell: bash
