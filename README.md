@@ -18,7 +18,7 @@ Fixed-supply ERC-20 with direct-wallet grants released individually by the [New 
 The project-specific implementation is [`src/NewTibetCoin.sol`](src/NewTibetCoin.sol).
 OpenZeppelin Contracts v5.6.0 supplies the standard token behavior.
 
-## Audit status
+## Audit status of the v19 baseline
 
 [Final Cure53 report (PDF)](audits/NTF-01-report.v2.pdf), updated **2 December 2026**.
 Cure53 confirmed both Low-severity findings addressed in
@@ -32,11 +32,47 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 ## Manual release candidate
 
-The Safe can send fully frozen grants using `distributeLocked(holder, amount)`. At listing, `enableTransfers()` opens general transfers. Each grant stays frozen until the Safe calls `setReleasedBps(holder, releasedBps)` with its cumulative percentage (2500 = 25%). The Foundation manages the timetable off-chain. This candidate needs independent review against v19.
+**Review status.** The Cure53 report above covers v19. The manual grant code still needs independent review and a public Sepolia rehearsal of the exact build. The [deployment record](DEPLOYMENT.md) lists what to verify.
 
-Before or after listing the holder chooses a destination with `requestGrantMove(to)`. The Safe can [move the remaining lock](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) only to that address with `moveLockedGrant(from, to)`. Unlocked balances stay in the original wallet. The holder can replace the request or call `cancelGrantMove()`. A release, move or return clears the request. ERC-20 spending approvals and permits are independent.
+A holder receives the entire allocation in their own wallet and can delegate votes on the full balance. They never need to claim. The Safe signs each release on the agreed date. Opening transfers leaves every grant locked at its current level.
 
-A holder can instead call [`returnLockedGrant(expectedAmount)`](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) with the exact locked remainder in base units. This ends the grant and sends the remainder to the existing Foundation Safe for immediate redistribution. A fresh grant starts at 0%.
+### One grant, two wallets
+
+Alice receives **1,000 TIBET**. In this example, `GrantDistributed` gives her grant ID **1**. Read the actual ID from that event and the third field of `grants(holder)`. Enter it as a plain integer. Only token amounts use 18 decimals.
+
+| Action | Alice’s wallet | Dedicated custody wallet |
+| --- | --- | --- |
+| Safe calls `distributeLocked(Alice, 1000 × 10¹⁸)` | 1,000 locked | Empty |
+| Safe calls `enableTransfers()` on its own | 1,000 locked | Empty |
+| Safe calls `setReleasedBps(Alice, 1, 2500)` | 250 spendable, 750 locked | Empty |
+| Alice requests custody and the Safe accepts the move | 250 spendable | 750 locked |
+| At month 3, Safe calls `setReleasedBps(custody, 1, 5000)` | 250 spendable | 250 spendable, 500 locked |
+
+The target is cumulative. A [move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) preserves the original amount, percentage and ID. A new allocation to a reused address gets a different ID, so a queued release for its predecessor reverts. Discard stale instructions and reconcile the signed roster before preparing a replacement.
+
+| At listing · 25% at Alice’s address | Month 3 · 50% at the new address |
+| --- | --- |
+| ![Safe form with Alice, grant ID 1 and 2500 basis points](docs/images/manual-release.svg) | ![Safe form with the custody address, grant ID 1 and 5000 basis points](docs/images/manual-custody-release.svg) |
+
+*Unsigned form illustrations based on Safe Transaction Builder and the compiled ABI. Use the verified token on the approved network and check all three inputs.*
+
+<details>
+<summary>Safe screenshots for the original allocation and the move</summary>
+
+These are unsigned examples with local test addresses. **To Address** is the token in both forms. In the second screenshot, **to** is the dedicated wallet Alice requested. These calls occur at different steps.
+
+| Distribute the 1,000 TIBET grant | Move its remaining lock after Alice’s request |
+| --- | --- |
+| ![Safe distribution screenshot with the amount in base units](docs/images/manual-grant.jpg) | ![Safe move screenshot with Alice as the source and custody as the destination](docs/images/manual-move.jpg) |
+
+</details>
+
+### What signers and holders control
+
+- **Destination checks.** Before a distribution or move, [verify control and segregation](TRANSFER_RESTRICTIONS.md#verify-the-destination). The lock applies to the whole address. Shared pools and exchange deposits can leave someone else’s tokens frozen. The contract cannot verify beneficial ownership.
+- **Move.** Before or after listing, the holder calls `requestGrantMove(to)`. Only the Safe can execute `moveLockedGrant(from, to)` for that destination. The holder may replace the request or call `cancelGrantMove()`. A release, move or return clears it. ERC-20 approvals and permits stay separate.
+- **Return.** The holder can [return the entire lock](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) to the existing Safe with `returnLockedGrant(expectedAmount)`. The grant ends. Reissuing 750 starts at 0% on a new basis, so 50% would release 375.
+- **Timing.** The Foundation keeps the timetable off-chain. A quorum can release early or omit someone. Permanent loss of quorum can leave grants locked indefinitely.
 
 [Safe signing guide and local rehearsal](TRANSFER_RESTRICTIONS.md) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](AUDIT_SCOPE.md)
 

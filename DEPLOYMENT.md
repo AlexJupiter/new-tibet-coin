@@ -2,10 +2,15 @@
 
 The manual candidate's [operator guide](TRANSFER_RESTRICTIONS.md) covers the Safe fields and local rehearsal. Its preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The v19 walkthrough and recorded hashes are historical. Rehearse the reviewed manual build separately.
 
-Use the [shared deployment walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) for
-both networks. Keep a separate record for each deployment attempt and each network. The Sepolia
-record gives Cure53 the rehearsed commit, transaction and verification evidence. The Foundation
-uses the mainnet record to approve and recognise the production deployment.
+Use the [v19 walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) for the sequence of checks only. Obtain fresh build values and approvals for this candidate. Keep separate Sepolia and mainnet records.
+
+### What CI verifies
+
+Run `test/deploy-preflight.sh` with Foundry, jq and Docker. CI checks that the preflight leaves the nonce and predicted address untouched, then mines a contract creation on each disposable Anvil chain. It verifies the preflight input hash and gas limit, receipt, expected address, deployed code, nonce and closed transfer gate. Only the built-in local account signs. The network IDs model Sepolia and mainnet on loopback.
+
+Anvil 1.8.4 can underestimate Amsterdam state gas. Its optional total transaction cap is enabled only for Osaka. CI independently replays the signed Amsterdam creation offline with pinned Geth, compares runtime code and checks both the code deposit cost and 15% headroom over receipt gas. The Safe and empty system queues are test stubs. This checks the creation transaction only.
+
+On **public Sepolia**, use the intended provider and signing device. Rehearse the exact candidate, verify the signed fields and receipt against the live estimate and approved input hash, and check the actual Safe and token state. Rehearse distribution, standalone listing, release, move, cancellation and return before mainnet.
 
 ## Before mainnet
 
@@ -30,7 +35,7 @@ values with the Foundation's records. Identify RPC providers by name and omit cr
 | When | Record |
 | --- | --- |
 | Before checkout | Network, chain ID, purpose, date, both operators, approved full commit SHA, CI run, and final tag and approvals for mainnet |
-| After the build | Clean checkout, submodule SHAs, compiler and Foundry versions, EVM target, optimizer settings, build sizes, tests, Anvil preflight and Slither output |
+| After the build | Clean checkout, submodule SHAs, compiler and Foundry versions, EVM target, optimizer settings, build sizes, tests, Anvil creation receipts, Geth replay gas and Slither output |
 | Before signing | Verified Safe address, owner list, threshold and settings. Approved chain, deployer, matching latest and pending nonce, precomputed token address, signed-off simulation and agreed maximum fee |
 | At the signing prompt | Active network fork or RPC method unavailable, provider, fresh network gas estimate, minimum and proposed gas limits, creation-input hash, and both operators' confirmation of the displayed chain, sender, zero value, nonce, gas limit and fee |
 | For every submission | Transaction hash if available, outcome, and resolution of every failed, pending, uncertain or superseded attempt, including the newly approved nonce and address for any retry |
@@ -46,16 +51,24 @@ Begin production distribution only after the Foundation approves the allocations
 verified token address in the Safe address book. During distribution:
 
 - Only the Safe may transfer or burn its own tokens before listing. The manual candidate also permits [holder-approved grant moves](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) by the Safe and [voluntary returns](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) by holders to that same Safe.
-- Reconcile every recipient and amount against the approved allocation records.
+- Apply the [destination checks](TRANSFER_RESTRICTIONS.md#verify-the-destination) to every allocation and move. Confirm proof of control, beneficiary and segregation independently. Reject exchange deposits, shared wallets and ordinary pools.
+- Reconcile each amount and recipient with the approved allocation. Record the grant ID from `GrantDistributed` and compare all three fields of `grants(holder)`. A replacement always gets a new ID.
 - Test a recipient's attempted transfer and confirm it reverts with `TransfersDisabled()`.
 - Reconcile pending destination requests with holders. ERC-20 allowances and permits are independent of grant moves. Ordinary spends remain subject to the listing gate and locked balance.
 
 Call `enableTransfers()` in a standalone Safe transaction with zero ETH. The calldata
 is `0xaf35c6c7`. Every signer must verify the token address, zero value, `CALL` operation and calldata.
 
-The release is global and irreversible. Execute it only after allocations are reconciled, exchange
+Opening transfers is global and irreversible. Grant locks are unchanged. Execute it only after allocations are reconciled, exchange
 and communications teams are ready, and the Foundation has completed its approval process.
 
 After execution, record the transaction hash, confirm `transfersEnabled()` returns `true`, and test
 ordinary holder transfers. Immediately execute the [first investor releases](TRANSFER_RESTRICTIONS.md#foundation-signing-timetable) separately. Unrestricted balances can already move during this interval. Reconcile the roster and confirm all due releases before opening Foundation-controlled liquidity or trading. Publish the final contract address, verified source, audit report,
 deployment transaction, release transaction and operational contacts.
+
+### Verify Safe transactions
+
+1. **Direct calls.** Verify chain, Safe address, nonce, token target, `CALL`, 0 ETH and decoded calldata against the approved roster. The standalone listing transaction must contain only `0xaf35c6c7`. A separate release uses `setReleasedBps(address,uint64,uint16)` (`0x3f63fc96`). Confirm current holder, grant ID, current and target cumulative basis points, and due date.
+2. **Batches.** For distributions or small later release batches, verify the outer 0 ETH `DELEGATECALL` to the independently verified Safe MultiSend or MultiSendCallOnly deployment for this chain and Safe version. Decode `multiSend(bytes)` and check the count and order. Every inner operation must be a 0 ETH `CALL` to the verified token. Check each selector and all arguments. Reject unexpected calls, nesting, delegates and trailing data. Keep moves separate because holders can cancel or replace requests.
+3. **Before execution.** Compare the decoded transaction and Safe transaction hash independently, simulate, then recheck the live records. A stale entry reverts the whole batch. Reject and rebuild stale proposals under the Safe’s nonce procedure. Never swap in a new grant ID without reconciling the allocation.
+4. **After execution.** Confirm Safe execution success, token events and resulting readbacks. A mined outer transaction alone does not establish that the inner calls succeeded.
