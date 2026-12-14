@@ -1226,7 +1226,20 @@ Here, `amount` is 1,000 TIBET, `releasedBps` is `0` and **`grantId` is `1`**. ID
 
 **Check the balances.** In **Read Contract**, query `lockedBalanceOf` and `spendableBalanceOf` with the Grant Receiver’s First Address. Expect `1000000000000000000000` locked and `0` spendable.
 
-**Check the receipt.** Open the transaction hash on Sepolia Etherscan and select **Logs**. Find `GrantDistributed` and compare the holder, ID and amount. This event appears automatically when the grant is issued.
+#### Find an event on Sepolia Etherscan
+
+An event is a record the token writes when a transaction succeeds. You can read it without connecting a wallet or signing anything.
+
+Open the executed transaction using either route.
+
+- **Safe** — Open **Transactions → History** in the Safe that executed the call. Expand the transaction and follow the explorer link beside its on-chain transaction hash. A queued proposal has no receipt yet.
+- **MetaMask** — Open **Activity**, choose the confirmed transaction and select **View on block explorer**.
+
+On the **Transaction Details** page, check that **Status** is **Success**. Click **Logs** next to **Overview**. If you see **Read Contract** and **Write Contract**, you’re on the contract page. Open the transaction hash first.
+
+Press **⌘F** on Mac or **Ctrl+F** on Windows and search for the event name. Check that the log’s **Address** is the **Token Contract**. A Safe transaction can also contain logs from the multisig.
+
+For the distribution you just executed, search for `GrantDistributed`. Match `holder` to the **Grant Receiver’s First Address**, `grantId` to the third result from `grants`, and `amount` to `1000000000000000000000`.
 
 #### Request a move
 
@@ -1239,7 +1252,7 @@ First, copy the second address from its wallet. On the token’s **Read Contract
 1. Open the **Token Contract** on Sepolia Etherscan. Select **Contract → Write Contract → Connect to Web3**.
 2. Connect the **Grant Receiver’s First Address**. Check the connected address before signing.
 3. Expand `requestGrantMove`. Paste the **Grant Receiver’s Second Address** in **to (address)**. Do not select **Self**.
-4. Choose **Write** and confirm in the first wallet. The form needs no amount or grant ID.
+4. Choose **Write** and confirm in the first wallet. The form needs no amount or grant ID. Then [find the request on Etherscan](#find-grantmoverequested-on-etherscan).
 
 ![Etherscan requestGrantMove with the grant receiver’s second address in the only input, to (address)](docs/images/manual-request.svg)
 
@@ -1255,7 +1268,21 @@ Open the **grant receiver’s own Safe** at the first address. Use these fields,
 
 ![Grant receiver’s Safe calling the token contract with the second address in the requestGrantMove to field](docs/images/manual-request-safe.svg)
 
-**Check the request.** Under **Read Contract → pendingGrantMove**, paste the **Grant Receiver’s First Address** and click **Query**. The result must match the **Grant Receiver’s Second Address** in full. The receipt shows `GrantMoveRequested`. The tokens stay at the first address until the Foundation Multisig executes the move.
+#### Find GrantMoveRequested on Etherscan
+
+1. Open the confirmed `requestGrantMove` transaction. In MetaMask, open **Activity**, select the request and choose **View on block explorer**. If the first address is a Safe, open its **Transactions → History** and click the explorer link for the executed request.
+2. On Sepolia Etherscan, select **Logs** on the **Transaction Details** page. Search for `GrantMoveRequested` with **⌘F** or **Ctrl+F**. This event appears automatically. There’s no `GrantMoveRequested` button under **Read Contract** or **Write Contract**.
+3. Find the log whose **Address** matches the **Token Contract**. Compare its three fields with your request.
+
+| Event field | Expected value |
+| --- | --- |
+| `holder` | **Grant Receiver’s First Address** (the wallet that requested the move) |
+| `to` | **Grant Receiver’s Second Address** (the requested destination) |
+| `amount` | `1000000000000000000000` before listing, or `750000000000000000000` for the 750-token request in step 12 |
+
+The request event has no `grantId` field. [Look up the ID with `grants`](#find-the-grant-id-on-etherscan) using the first address. The tokens stay there until the Foundation Multisig executes the move.
+
+**Is the request still active?** Open the **Token Contract** and select **Contract → Read Contract → pendingGrantMove**. Paste the **Grant Receiver’s First Address** and click **Query**. The result should be the **Grant Receiver’s Second Address**. If you see the zero address, stop. The log records a past request, but there is no active request now.
 
 #### Cancel and request again
 
@@ -1277,12 +1304,12 @@ Query `lockedBalanceOf` with the **Grant Receiver’s Second Address** once more
 
 ![Foundation Multisig calling moveLockedGrant from the grant receiver’s first address to the second address with example grant ID 1](docs/images/manual-move.svg)
 
-**After the move**, query `grants` with both addresses. The first should return three zeros. The second should show the original amount, `0` released and the same grant ID. Query `pendingGrantMove` with the first address and expect the zero address. Check that `LockedGrantMoved` shows that ID and 1,000 TIBET and that `transfersEnabled()` is still `false`.
+**After the move**, query `grants` with both addresses. The first should return three zeros. The second should show the original amount, `0` released and the same grant ID. Query `pendingGrantMove` with the first address and expect the zero address. [Open the move transaction’s logs](#find-an-event-on-sepolia-etherscan) and find `LockedGrantMoved`. Its `from` and `to` fields should match the first and second addresses, `grantId` should match the original ID and `amount` should be `1000000000000000000000`. Confirm `transfersEnabled()` is still `false`.
 
 #### Return and reissue
 
 1. Query `lockedBalanceOf` with the **Grant Receiver’s Second Address**. Connect that wallet to **Write Contract** or open its own Safe. Select `returnLockedGrant`, enter the full result (`1000000000000000000000`) in **expectedAmount** and execute. The token sends the lock directly to the Foundation Multisig.
-2. Check the receipt for `LockedGrantReturned` with the same ID and a `Transfer` of 1,000 TIBET to the Foundation Multisig. Query `grants` with each receiver address. Both should return three zeros.
+2. [Open the return transaction’s logs](#find-an-event-on-sepolia-etherscan) and find `LockedGrantReturned` with the same ID and a `Transfer` of 1,000 TIBET to the Foundation Multisig. Query `grants` with each receiver address. Both should return three zeros.
 3. In the **Foundation Multisig**, [issue 1,000 locked TIBET to the Grant Receiver’s First Address again](#issue-the-grant). Expect 1,000 locked at the first address, zero at the second and `transfersEnabled()` still `false`.
 
 > **Record the new grant ID for steps 11 and 12.** [Query `grants` again](#find-the-grant-id-on-etherscan) with the **Grant Receiver’s First Address**. If the original ID was `1` and the reissue gives `2`, enter `2` wherever the illustrations show `1`. A move keeps the ID. A return ends the grant.
@@ -1295,7 +1322,7 @@ Query `lockedBalanceOf` with the **Grant Receiver’s Second Address** once more
 
 ![Safe Transaction Builder showing enableTransfers selected with no arguments](docs/images/manual-listing.svg)
 
-Execute once. Wait for Safe to show success and find `TransfersEnabled` in the transaction logs. On Etherscan, open **Read Contract → transfersEnabled** or run this command.
+Execute once. Wait for Safe to show success. [Open the transaction’s logs](#find-an-event-on-sepolia-etherscan) and search for `TransfersEnabled`. On Etherscan, open **Read Contract → transfersEnabled** or run this command.
 
 ```sh
 cast call "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'transfersEnabled()(bool)' \
@@ -1316,7 +1343,7 @@ In a separate **Foundation Multisig** transaction, select `setReleasedBps`.
 
 ![Release at the grant receiver’s first address with 2500 basis points. Replace example ID 1 with the reissued ID.](docs/images/manual-release.svg)
 
-After execution, query `grants` with the **Grant Receiver’s First Address**. The second result should be `2500` and the third should be the reissued ID. Check the same address, ID and percentage in `ReleaseUpdated`. The first address holds **250 spendable and 750 locked**. Leave both grant receiver wallets untouched until step 12.
+After execution, query `grants` with the **Grant Receiver’s First Address**. The second result should be `2500` and the third should be the reissued ID. [Open the release transaction’s logs](#find-an-event-on-sepolia-etherscan) and find `ReleaseUpdated`. Compare `holder`, `grantId` and `releasedBps` with the three inputs above. The first address holds **250 spendable and 750 locked**. Leave both grant receiver wallets untouched until step 12.
 
 #### Repeat the ordinary holder tests
 
@@ -1400,7 +1427,7 @@ Use the same two grant receiver addresses and the [reissued grant ID](#return-an
 
 1. Connect the **Grant Receiver’s First Address**. [Request a move](#request-a-move) with the **Grant Receiver’s Second Address** in `to (address)`. Leave the request active. Query `pendingGrantMove` with the first address and check that it returns the second address.
 2. In the **Foundation Multisig**, [execute the move](#execute-the-move) with the **Grant Receiver’s First Address** in `from`, the **Grant Receiver’s Second Address** in `to` and the ID from the 25% release in `grantId`. Move first because a release clears the pending request.
-3. Check `LockedGrantMoved` in the receipt for that ID and 750 TIBET. The first address keeps 250 spendable tokens.
+3. [Open the move transaction’s logs](#find-an-event-on-sepolia-etherscan). Find `LockedGrantMoved` and check `grantId` against the reissued ID and `amount` against `750000000000000000000` (750 TIBET). The first address keeps 250 spendable tokens.
 
 On Etherscan, use the **Grant Receiver’s Second Address** for both queries.
 
@@ -1421,12 +1448,12 @@ In the **Foundation Multisig**, select `setReleasedBps` again. The second addres
 
 ![Release at the grant receiver’s second address with 5000 basis points. Replace example ID 1 with the ID from the move.](docs/images/manual-custody-release.svg)
 
-In the receipt, check `ReleaseUpdated` for the second address, the same grant ID and `5000`. Query `spendableBalanceOf` and `lockedBalanceOf` with the **Grant Receiver’s Second Address**. Expect **250 spendable and 500 locked**. The first address keeps its 250 spendable tokens.
+[Open the release transaction’s logs](#find-an-event-on-sepolia-etherscan). Find `ReleaseUpdated` and check `holder` against the second address, `grantId` against the ID from the move and `releasedBps` against `5000`. Query `spendableBalanceOf` and `lockedBalanceOf` with the **Grant Receiver’s Second Address**. Expect **250 spendable and 500 locked**. The first address keeps its 250 spendable tokens.
 
 #### Return the remaining 500 TIBET
 
 1. Connect the **Grant Receiver’s Second Address**. Select `returnLockedGrant`. In **expectedAmount**, enter the full `lockedBalanceOf` result for this address (`500000000000000000000`) and execute.
-2. Check the receipt for `LockedGrantReturned` with the same ID and a `Transfer` of 500 TIBET to the Foundation Multisig.
+2. [Open the return transaction’s logs](#find-an-event-on-sepolia-etherscan) and find `LockedGrantReturned` with the same ID and a `Transfer` of 500 TIBET to the Foundation Multisig.
 3. Query `grants` with each grant receiver address. Both should return three zeros. `totalSupply()` should still match step 11.
 
 | Checkpoint | Grant Receiver’s First Address | Grant Receiver’s Second Address |
