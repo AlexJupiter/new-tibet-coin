@@ -14,13 +14,40 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     address public immutable foundationSafe;
     bool public transfersEnabled;
+    uint64 private _lastGrantId;
 
+    struct Grant {
+        uint128 amount;
+        uint16 releasedBps; // Cumulative share released by the Safe. 10,000 = 100%.
+        uint64 grantId; // Zero means no grant. A move preserves the ID.
+    }
+
+    mapping(address => Grant) public grants;
+    mapping(address => address) public pendingGrantMove;
+
+    error InvalidGrant();
+    error InvalidRelease();
+    error InvalidMoveRequest();
+    error LockedBalance();
     error InvalidFoundationSafe();
     error Unauthorized(address caller);
     error TransfersAlreadyEnabled();
     error TransfersDisabled();
 
     event TransfersEnabled();
+    event GrantDistributed(address indexed holder, uint64 indexed grantId, uint128 amount);
+    event GrantMoveRequested(address indexed holder, address indexed to, uint256 amount);
+    event PendingGrantMoveCleared(address indexed holder, address indexed to);
+    event LockedGrantMoved(
+        address indexed from, address indexed to, uint64 indexed grantId, uint256 amount
+    );
+    event LockedGrantReturned(address indexed holder, uint64 indexed grantId, uint256 amount);
+    event ReleaseUpdated(address indexed holder, uint64 indexed grantId, uint16 releasedBps);
+
+    modifier onlyFoundation() {
+        if (_msgSender() != foundationSafe) revert Unauthorized(_msgSender());
+        _;
+    }
 
     constructor(address foundationSafe_)
         ERC20("New Tibet Coin", "TIBET")
@@ -34,21 +61,118 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         _mint(foundationSafe_, INITIAL_SUPPLY);
     }
 
-    /// @notice Permanently enables transfers for every holder.
-    function enableTransfers() external {
-        if (_msgSender() != foundationSafe) revert Unauthorized(_msgSender());
+    /// @notice Permanently opens general transfers.
+    function enableTransfers() external onlyFoundation {
         if (transfersEnabled) revert TransfersAlreadyEnabled();
 
         transfersEnabled = true;
         emit TransfersEnabled();
     }
 
-    /// @dev Before release, only the Foundation Safe can be the source of a balance reduction.
+    /// @notice Deliver a fully frozen grant from the Safe.
+    function distributeLocked(address holder, uint128 amount) external onlyFoundation {
+        _checkGrant(holder, amount);
+        _transfer(foundationSafe, holder, amount);
+        uint64 grantId = ++_lastGrantId;
+        grants[holder] = Grant(amount, 0, grantId);
+        emit GrantDistributed(holder, grantId, amount);
+    }
+
+    /// @notice Request or replace a move of your entire lock without granting spending rights.
+    function requestGrantMove(address to) external {
+        address holder = _msgSender();
+        uint256 locked = lockedBalanceOf(holder);
+        _checkGrant(to, locked);
+        pendingGrantMove[holder] = to;
+        emit GrantMoveRequested(holder, to, locked);
+    }
+
+    /// @notice Withdraw your pending request before the Safe executes it.
+    function cancelGrantMove() external {
+        address holder = _msgSender();
+        require(pendingGrantMove[holder] != address(0), InvalidMoveRequest());
+        _clearGrantMove(holder);
+    }
+
+    function _clearGrantMove(address holder) private {
+        address to = pendingGrantMove[holder];
+        if (to != address(0)) {
+            delete pendingGrantMove[holder];
+            emit PendingGrantMoveCleared(holder, to);
+        }
+    }
+
+    /// @notice Accept the holder's chosen destination and preserve the original release basis.
+    /// @param grantId ID of the source grant approved by the Safe, preserved across the move.
+    function moveLockedGrant(address from, address to, uint64 grantId) external onlyFoundation {
+        uint256 locked = lockedBalanceOf(from);
+        _checkGrant(to, locked);
+        require(grantId != 0 && grants[from].grantId == grantId, InvalidGrant());
+        require(pendingGrantMove[from] == to, InvalidMoveRequest());
+
+        _clearGrantMove(from);
+        grants[to] = grants[from];
+        delete grants[from];
+        // Move the lock even before listing, keeping ERC20 balances and votes in sync.
+        super._update(from, to, locked);
+        emit LockedGrantMoved(from, to, grantId, locked);
+    }
+
+    /// @notice Return the caller's entire locked remainder to the Foundation Safe for reuse.
+    /// @param expectedAmount Exact locked balance in base units. Partial returns are invalid.
+    function returnLockedGrant(uint256 expectedAmount) external {
+        address holder = _msgSender();
+        uint256 locked = lockedBalanceOf(holder);
+        require(locked != 0 && locked == expectedAmount, InvalidGrant());
+
+        uint64 grantId = grants[holder].grantId;
+        _clearGrantMove(holder);
+        delete grants[holder];
+        // Like a grant move, this works before listing. The Safe receives no lock.
+        super._update(holder, foundationSafe, locked);
+        emit LockedGrantReturned(holder, grantId, locked);
+    }
+
+    function _checkGrant(address holder, uint256 amount) private view {
+        bool reserved = holder == foundationSafe || holder == address(this) || holder == address(0);
+        require(!reserved && amount != 0 && lockedBalanceOf(holder) == 0, InvalidGrant());
+    }
+
+    /// @notice Increase the cumulative share of this holder's original grant, in basis points.
+    /// @dev Bind queued Safe instructions to the original grant, even when a wallet is reused.
+    function setReleasedBps(address holder, uint64 grantId, uint16 releasedBps)
+        external
+        onlyFoundation
+    {
+        if (!transfersEnabled) revert TransfersDisabled();
+        Grant storage grant = grants[holder];
+        require(grantId != 0 && grant.grantId == grantId, InvalidRelease());
+        require(releasedBps > grant.releasedBps && releasedBps <= 10_000, InvalidRelease());
+        // Invalidate consent even if rounding leaves the locked amount unchanged.
+        _clearGrantMove(holder);
+        grant.releasedBps = releasedBps;
+        emit ReleaseUpdated(holder, grantId, releasedBps);
+    }
+
+    function lockedBalanceOf(address holder) public view returns (uint256) {
+        Grant storage grant = grants[holder];
+        uint256 amount = grant.amount;
+        return amount == 0 ? 0 : amount - amount * grant.releasedBps / 10_000;
+    }
+
+    function spendableBalanceOf(address holder) external view returns (uint256) {
+        if (!transfersEnabled && holder != foundationSafe) return 0;
+        return balanceOf(holder) - lockedBalanceOf(holder);
+    }
+
+    /// @dev Ordinary transfers and burns must respect both the listing gate and the grant floor.
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
-        if (!transfersEnabled && from != address(0) && from != foundationSafe) {
-            revert TransfersDisabled();
+        if (!transfersEnabled) {
+            require(from == address(0) || from == foundationSafe, TransfersDisabled());
         }
         super._update(from, to, value);
+        uint256 floor = lockedBalanceOf(from);
+        require(floor == 0 || balanceOf(from) >= floor, LockedBalance());
     }
 
     function nonces(address owner) public view override(ERC20Permit, Nonces) returns (uint256) {

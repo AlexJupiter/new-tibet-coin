@@ -126,6 +126,42 @@ contract NewTibetCoinTest is Test {
         assertEq(token.balanceOf(recipient), value);
     }
 
+    function test_PermitCannotSpendTheUnreleasedGrant() public {
+        address owner = vm.addr(PERMIT_OWNER_KEY);
+        vm.prank(address(foundationSafe));
+        token.distributeLocked(owner, 100);
+        _enableTransfers();
+        vm.prank(address(foundationSafe));
+        token.setReleasedBps(owner, 1, 2500);
+        uint256 deadline = block.timestamp + 1 days;
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(PERMIT_OWNER_KEY, _permitDigest(owner, spender, 100, 0, deadline));
+        token.permit(owner, spender, 100, deadline, v, r, s);
+        vm.startPrank(spender);
+        vm.expectRevert(NewTibetCoin.LockedBalance.selector);
+        token.transferFrom(owner, recipient, 26);
+        assertEq(token.allowance(owner, spender), 100);
+        assertTrue(token.transferFrom(owner, recipient, 25));
+        vm.stopPrank();
+        assertEq(token.allowance(owner, spender), 75);
+    }
+
+    function test_PermitForExactLockedAmountDoesNotAuthoriseMove() public {
+        address owner = vm.addr(PERMIT_OWNER_KEY);
+        address safe = address(foundationSafe);
+        vm.prank(safe);
+        token.distributeLocked(owner, 100);
+        uint256 deadline = block.timestamp + 1 days;
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(PERMIT_OWNER_KEY, _permitDigest(owner, safe, 100, 0, deadline));
+        token.permit(owner, safe, 100, deadline, v, r, s);
+        vm.prank(safe);
+        vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
+        token.moveLockedGrant(owner, recipient, 1);
+        assertEq(token.allowance(owner, safe), 100);
+        assertEq(token.pendingGrantMove(owner), address(0));
+    }
+
     function test_OnlyFoundationSafeCanEnableTransfers() public {
         vm.expectRevert(abi.encodeWithSelector(NewTibetCoin.Unauthorized.selector, holder));
         vm.prank(holder);

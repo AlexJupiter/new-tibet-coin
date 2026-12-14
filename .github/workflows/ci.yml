@@ -30,6 +30,9 @@ jobs:
       - name: Run tests
         run: forge test -vvv
 
+      - name: Run tests under Amsterdam rules
+        run: forge test --hardfork amsterdam
+
       - name: Check the deployment preflight on Anvil
         run: bash test/deploy-preflight.sh
 

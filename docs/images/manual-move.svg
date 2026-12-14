@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="546" height="508" viewBox="0 0 546 508" role="img" aria-labelledby="title desc">
+  <title id="title">Safe Transaction Builder · moveLockedGrant · unsigned illustration</title>
+  <desc id="desc">The Foundation accepts Alice’s request using the original grant ID. To Address sep:0x5FbDB2315678afecb367f032d93F642f64180aa3. Contract Method Selector moveLockedGrant. from (address) 0x70997970C51812dc3A010C7d01b50e0d17dc79C8. to (address) 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC. grantId (uint64) * 1.</desc>
+  <rect width="546" height="508" fill="#1b1b1b"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-weight="500">
+    <g transform="translate(22 16)">
+      <rect width="502" height="56" rx="6" fill="none" stroke="#373737"/>
+      <rect x="10" y="-7" width="71" height="14" fill="#1b1b1b"/>
+      <text x="14" y="4" font-size="12" fill="#a3a3a3">To Address</text>
+      <text x="14" y="34" fill="#fff" font-size="16" letter-spacing="-0.2">sep:0x5FbDB2315678afecb367f032d93F642f64180aa3</text>
+    </g>
+    <g transform="translate(22 98)">
+      <rect width="502" height="56" rx="6" fill="none" stroke="#373737"/>
+      <rect x="10" y="-7" width="157" height="14" fill="#1b1b1b"/>
+      <text x="14" y="4" font-size="12" fill="#a3a3a3">Contract Method Selector</text>
+      <text x="14" y="34" fill="#fff" font-size="16">moveLockedGrant</text>
+      <path d="M477 26h10l-5 5Z" fill="#fff"/>
+    </g>
+    <g transform="translate(22 180)">
+      <rect width="502" height="56" rx="6" fill="none" stroke="#373737"/>
+      <rect x="10" y="-7" width="93" height="14" fill="#1b1b1b"/>
+      <text x="14" y="4" font-size="12" fill="#a3a3a3">from (address)</text>
+      <text x="14" y="34" fill="#fff" font-size="16" letter-spacing="-0.2">0x70997970C51812dc3A010C7d01b50e0d17dc79C8</text>
+    </g>
+    <g transform="translate(22 262)">
+      <rect width="502" height="56" rx="6" fill="none" stroke="#373737"/>
+      <rect x="10" y="-7" width="79" height="14" fill="#1b1b1b"/>
+      <text x="14" y="4" font-size="12" fill="#a3a3a3">to (address)</text>
+      <text x="14" y="34" fill="#fff" font-size="16" letter-spacing="-0.2">0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC</text>
+    </g>
+    <g transform="translate(22 344)">
+      <rect width="502" height="56" rx="6" fill="none" stroke="#373737"/>
+      <rect x="10" y="-7" width="107" height="14" fill="#1b1b1b"/>
+      <text x="14" y="4" font-size="12" fill="#a3a3a3">grantId (uint64) *</text>
+      <text x="14" y="34" fill="#fff" font-size="16">1</text>
+    </g>
+    <g transform="translate(22 441)">
+      <rect width="225" height="46" rx="7" fill="#00ff85"/>
+      <path d="M15 23h14m-7-7v14" fill="none" stroke="#121312" stroke-width="2" stroke-linecap="round"/>
+      <text x="42" y="29" fill="#121312" font-size="16" font-weight="700">Add new transaction</text>
+    </g>
+  </g>
+</svg>
