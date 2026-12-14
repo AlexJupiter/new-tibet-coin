@@ -13,6 +13,7 @@ SOURCE = "src/NewTibetCoin.sol"
 GETH = ("ethereum/client-go:alltools-v1.17.8@sha256:"
         "17440ca5ca99471286df20c351b8e62c8a478a6ecd32eebcb07c43df1697148c")
 UNIT = 10**18
+PAIR = ("Issue both grants", "Four investor releases", "Eight team releases")
 
 
 def run(*args, cwd=ROOT, data=None):
@@ -67,6 +68,13 @@ def fixture(code, multi, gas):
     add(safe, None, send, ordinary, 1000 * UNIT)
     add(safe, None, send, existing, 10 * UNIT)
     add(safe, "Issue first", grant, holder, 1000 * UNIT)
+
+    # Compare one beneficiary receiving two rounds. RC20 needs two fresh wallets.
+    # Both test addresses have 20 non-zero bytes for identical calldata pricing.
+    investor = "0x" + "11" * 20
+    team = investor if multi else "0x" + "22" * 20
+    add(safe, PAIR[0], grant, investor, 1000 * UNIT)  # ID 2
+    add(safe, PAIR[0], grant, team, 500 * UNIT)       # ID 3
     add(safe, "Open transfers", "enableTransfers()")
     add(safe, "Release 25%", release, holder, 1, 2500)
     add(ordinary, "Transfer to existing", send, existing, UNIT)
@@ -77,18 +85,23 @@ def fixture(code, multi, gas):
     add(holder, None, *request)
     add(safe, "Move 750 to empty", move, holder, dest, 1)
     add(safe, "Raise to 50%", release, dest, 1, 5000)
+    for bps in range(2500, 10_001, 2500):
+        add(safe, PAIR[1], release, investor, 2, bps)
+    for bps in range(1250, 10_001, 1250):
+        add(safe, PAIR[2], release, team, 3, bps)
+
     if multi:
         add(dest, "Return 500", "returnLockedGrant(uint64,uint256)", 1, 500 * UNIT)
-        add(safe, None, grant, holder, 1000 * UNIT)
+        add(safe, None, grant, holder, 1000 * UNIT)  # ID 4
         add(safe, "Add overlapping grant", grant, holder, 500 * UNIT)
         add(holder, "Transfer with two grants", send, existing, UNIT)
         for _ in range(62):
             add(safe, None, grant, holder, UNIT)
         add(holder, "Transfer with 64 grants", send, existing, UNIT)
-        add(safe, "Release one of 64", release, holder, 2, 2500)
+        add(safe, "Release one of 64", release, holder, 4, 2500)
         add(safe, None, grant, dest, 100 * UNIT)
-        add(holder, None, "requestGrantMove(uint64,address)", 2, dest)
-        add(safe, "Move to existing grant holder", move, holder, dest, 2)
+        add(holder, None, "requestGrantMove(uint64,address)", 4, dest)
+        add(safe, "Move to existing grant holder", move, holder, dest, 4)
     else:
         add(dest, "Return 500", "returnLockedGrant(uint256)", 500 * UNIT)
 
@@ -130,9 +143,11 @@ def replay(code, runtime, multi, fork):
     for i, (receipt, label) in enumerate(zip(receipts, labels)):
         assert int(receipt["status"], 16) == 1, (fork, i, label)
         if label:
-            costs[label] = int(receipt["gasUsed"], 16)
+            costs[label] = costs.get(label, 0) + int(receipt["gasUsed"], 16)
+    costs["Pair total (14 calls)"] = sum(costs[k] for k in PAIR)
     if multi:
-        assert len({costs[f"Transfer with {n}"] for n in ("one grant", "two grants", "64 grants")}) == 1, costs
+        samples = [costs[f"Transfer with {n}"] for n in ("one grant", "two grants", "64 grants")]
+        assert len(set(samples)) == 1, samples
     return costs
 
 

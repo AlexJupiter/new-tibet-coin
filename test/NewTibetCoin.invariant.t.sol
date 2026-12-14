@@ -13,7 +13,7 @@ contract NewTibetCoinHandler is CommonBase {
         "Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"
     );
 
-    bool public forbiddenDebit;
+    bool public incorrectDebit;
     bool public releaseObserved;
 
     // Independent per-ID model. Only the test enumerates grants to recompute holder totals.
@@ -78,21 +78,29 @@ contract NewTibetCoinHandler is CommonBase {
         expectedAllowance[owner] = amount;
     }
 
-    // Drive all four debit paths before and after listing. Failed calls roll back the flag.
+    // Drive all four debit paths before and after listing. Expected denials stay inside this handler.
     function debit(uint256 actorSeed, uint256 amountSeed, uint8 pathSeed) external {
         uint256 i = actorSeed % actors.length;
         address from = actors[i];
         address to = actors[(i + 1) % actors.length];
         uint256 amount = _amount(amountSeed, token.balanceOf(from));
         uint8 path = pathSeed % 4;
-        if (!releaseObserved || amount > token.spendableBalanceOf(from)) forbiddenDebit = true;
+        bool allowed = releaseObserved && amount <= token.spendableBalanceOf(from)
+            && (path < 2 || amount <= expectedAllowance[from]);
+
+        bytes memory payload;
+        if (path == 0) payload = abi.encodeCall(token.transfer, (to, amount));
+        else if (path == 1) payload = abi.encodeCall(token.burn, (amount));
+        else if (path == 2) payload = abi.encodeCall(token.transferFrom, (from, to, amount));
+        else payload = abi.encodeCall(token.burnFrom, (from, amount));
+
         if (path < 2) vm.prank(from);
-        else if (amount > expectedAllowance[from]) forbiddenDebit = true;
-        else expectedAllowance[from] -= amount;
-        if (path == 0) require(token.transfer(to, amount));
-        else if (path == 1) token.burn(amount);
-        else if (path == 2) require(token.transferFrom(from, to, amount));
-        else token.burnFrom(from, amount);
+        (bool success, bytes memory result) = address(token).call(payload);
+        if (success != allowed) incorrectDebit = true;
+        if (success && (path == 0 || path == 2) && !abi.decode(result, (bool))) {
+            incorrectDebit = true;
+        }
+        if (allowed && path >= 2) expectedAllowance[from] -= amount;
     }
 
     function enableTransfers() external {
@@ -206,7 +214,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
     }
 
     function invariant_OrdinaryDebitsRespectListingAndLocks() public view {
-        assertFalse(handler.forbiddenDebit());
+        assertFalse(handler.incorrectDebit());
     }
 
     function invariant_ReleaseNeverReverses() public view {
