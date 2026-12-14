@@ -1,8 +1,8 @@
 # Production approvals and deployment record
 
-The manual candidate's [operator guide](TRANSFER_RESTRICTIONS.md) covers the Safe fields and local rehearsal. Its preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The v19 walkthrough and recorded hashes are historical. Rehearse the reviewed manual build separately.
+The manual candidate's [operator guide](TRANSFER_RESTRICTIONS.md) covers the Safe fields and local rehearsal. Its preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The v19 audit and earlier public rehearsals do not cover this candidate.
 
-Use the [v19 walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) for the sequence of checks only. Obtain fresh build values and approvals for this candidate. Keep separate Sepolia and mainnet records.
+Use the [v20 walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) for the pinned build, network checks and signing instructions. Record the commit behind `audit-candidate-v20` and the passing CI run for that exact SHA. Keep separate Sepolia and mainnet records.
 
 ### What CI verifies
 
@@ -10,11 +10,11 @@ Run `test/deploy-preflight.sh` with Foundry, jq and Docker. CI checks that the p
 
 Anvil 1.8.4 can underestimate Amsterdam state gas. Its optional total transaction cap is enabled only for Osaka. CI independently replays the signed Amsterdam creation offline with pinned Geth, compares runtime code and checks both the code deposit cost and 15% headroom over receipt gas. The Safe and empty system queues are test stubs. This checks the creation transaction only.
 
-On **public Sepolia**, use the intended provider and signing device. Rehearse the exact candidate, verify the signed fields and receipt against the live estimate and approved input hash, and check the actual Safe and token state. Rehearse distribution, standalone listing, release, move, cancellation and return before mainnet. Include the [stale transaction drill](#resolve-a-stale-safe-transaction) with a test Safe.
+On **public Sepolia**, follow the [token and grant exercises](README.md#sepolia-only-token-exercises) with the intended provider and signing device. Rehearse the exact candidate, verify the signed fields and receipt against the live estimate and approved input hash, and check the actual Safe and token state. Rehearse distribution, standalone listing, release, move, cancellation and return before mainnet. Include the [stale transaction drill](#resolve-a-stale-safe-transaction) with a test Safe.
 
 ## Before mainnet
 
-- Obtain Cure53's fix review and resolve outstanding findings. Send subsequent changes to the
+- Obtain independent review of the manual grant candidate and resolve outstanding findings. Send subsequent changes to the
   reviewed instructions as a separate diff. Record the report, reviewed commit and any fix review.
 - Obtain Foundation approval for the final token name and symbol, Safe, deployer, deployment
   parameters and launch timing. Create a signed or annotated release tag on the approved commit.

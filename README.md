@@ -2,6 +2,12 @@
 
 Fixed-supply ERC-20 with direct-wallet grants released individually by the [New Tibet Foundation](https://newtibet.com/) Safe.
 
+> **Release candidate · [audit-candidate-v20](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20)**
+>
+> This revision introduces manual grant releases. The Cure53 report covers v19. Independent review of v20 and a public Sepolia rehearsal are still pending. Mainnet deployment needs separate Foundation approval.
+
+[Build and test](#1-check-out-the-recorded-revision-and-test-it) · [Local grant rehearsal](TRANSFER_RESTRICTIONS.md#local-anvil-example) · [Deploy and verify](#deploy-on-sepolia-or-ethereum-mainnet) · [Sepolia exercises](#sepolia-only-token-exercises) · [Safe signing guide](TRANSFER_RESTRICTIONS.md)
+
 ## Contract summary
 
 | Property | Value |
@@ -32,7 +38,7 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 
 ## Manual release candidate
 
-**Review status.** The Cure53 report above covers v19. The manual grant code still needs independent review and a public Sepolia rehearsal of the exact build. The [deployment record](DEPLOYMENT.md) lists what to verify.
+Review [the changes since v19](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v19...audit-candidate-v20) with the [candidate audit scope](AUDIT_SCOPE.md#manual-per-holder-candidate). The [deployment record](DEPLOYMENT.md) lists what to verify.
 
 A holder receives the entire allocation in their own wallet and can delegate votes on the full balance. They never need to claim. The Safe signs each release on the agreed date. Opening transfers leaves every grant locked at its current level.
 
@@ -67,6 +73,15 @@ These are unsigned examples with local test addresses. **To Address** is the tok
 
 </details>
 
+<details>
+<summary>How the holder requests a move</summary>
+
+If Alice holds the grant in her own Safe, she selects the token in **To Address** and enters the dedicated custody wallet in **to**. A holder using an ordinary wallet can use the [verified contract form](TRANSFER_RESTRICTIONS.md#move-a-locked-grant). Submit one request from the grant wallet. The Foundation checks it before signing its separate move.
+
+![Illustrated requestGrantMove on the holder’s Safe](docs/images/manual-request-safe.svg)
+
+</details>
+
 ### What signers and holders control
 
 - **Destination checks.** Before a distribution or move, [verify control and segregation](TRANSFER_RESTRICTIONS.md#verify-the-destination). The lock applies to the whole address. Shared pools and exchange deposits can leave someone else’s tokens frozen. The contract cannot verify beneficial ownership. The Foundation [cannot recover a mistaken grant on its own](TRANSFER_RESTRICTIONS.md#if-a-grant-goes-to-the-wrong-address), even before listing.
@@ -83,7 +98,7 @@ Track each allocation by its indexed `grantId` in `GrantDistributed`, `ReleaseUp
 
 ## Deploy on Sepolia or Ethereum mainnet
 
-**Historical v19 walkthrough.** The pinned tag, hashes, sizes, test count, gas settings and rehearsal records below apply to v19. For the manual candidate use the [local rehearsal](TRANSFER_RESTRICTIONS.md#local-anvil-example).
+**Use the v20 build checks and the approved record for your network.** The [previous Sepolia deployments](#recent-sepolia-deployment-attempts) use older bytecode. Keep each attempt separate. The mainnet column applies only after [production approval](DEPLOYMENT.md#before-mainnet).
 
 Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 
@@ -92,10 +107,12 @@ Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3
 **Set up a new Mac**
 
 1. Download and open the `.pkg` installer from [Homebrew’s latest release](https://github.com/Homebrew/brew/releases/latest). Follow the installer’s prompts.
-2. Open Terminal and install Git, jq and Slither. Homebrew handles their dependencies.
+2. Open Terminal and install Git, jq and the version of Slither used in CI.
 
    ```sh
-   brew install git jq slither-analyzer
+   brew install git jq pipx
+   pipx ensurepath
+   pipx install slither-analyzer==0.11.6
    ```
 
 3. Follow the [official Foundry installation steps](https://getfoundry.sh/introduction/installation/). At the **Install Foundry** step, use this command to select the project’s version.
@@ -103,6 +120,8 @@ Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3
    ```sh
    foundryup --install v1.8.4
    ```
+
+4. Install and start [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/). The local deployment check pulls a pinned Geth image. Open a fresh Terminal so the new tools are on your path.
 
 **Check the versions**
 
@@ -116,6 +135,7 @@ Run each command below. The versions must match before you start step 1a.
 | `slither --version` | `0.11.6` |
 | `git --version` | A version is printed |
 | `jq --version` | A version is printed |
+| `docker version` | Client and server versions are printed |
 
 Forge downloads Solidity `0.8.37` during the first build.
 
@@ -138,6 +158,7 @@ Approved nonce =
 Approved token address =
 
 Preflight before wallet approval
+[paste the gas ceiling and multiplier from step 4b]
 [paste the five labelled lines from step 4b]
 
 Successful deployment receipt
@@ -146,7 +167,7 @@ Successful deployment receipt
 Mined creation-input hash from step 5 =
 ```
 
-The preflight block starts with `Network gas estimate:` and ends with `Creation input hash:`. Save the fresh block printed immediately before wallet approval in step 4b. Keep RPC credentials and API keys out of this note.
+Record the separate `Gas ceiling:` line as well. The five-line preflight block starts with `Network gas estimate:` and ends with `Creation input hash:`. Save the fresh block printed immediately before wallet approval in step 4b. Keep RPC credentials and API keys out of this note.
 
 ### Deployment steps
 
@@ -164,10 +185,10 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 Run the commands below one at a time. Paste these exact values when Terminal asks.
 
-- **Tag:** <code>audit-<wbr>candidate-<wbr>v19</code>
-- **Commit SHA:** <code>50c2b34a<wbr>046ec795<wbr>c1fe87d4<wbr>54d816c2<wbr>3b3527d9</code>
+- **Tag:** <code>audit-<wbr>candidate-<wbr>v20</code>
+- **Commit SHA:** Open [the v20 tag](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20) and copy the full 40-character SHA from its linked commit. Match it to the approved rehearsal record and a successful [Solidity CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) on that commit.
 
-This is the SHA of the tagged rehearsal version. Main’s merge commit has a different SHA. [Passing CI for this exact commit](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/46852332261). Save the tag and full SHA to Notes.
+Save both values to Notes. An annotated tag has its own object ID. Use the commit SHA it points to, even if `main` has advanced.
 
 </td>
 <td width="50%" valign="top">
@@ -207,7 +228,7 @@ Run the command on the first line of each step. If a command fails, stop and res
 <li><p><code>git status --short</code></p>
 <p>Lists local changes. A clean checkout prints nothing.</p></li>
 <li><p><code>git submodule status --recursive</code></p>
-<p>Expect five paths with exactly these commits. Every output line must start with a space. Ignore the descriptive text in parentheses.</p>
+<p>Expect five paths with exactly these commits. Every output line must start with a space. Ignore the descriptive text in parentheses. Stop if any path is missing or prefixed with <code>-</code>, <code>+</code> or <code>U</code>. Incomplete recursive dependencies can change the creation hash even when the bytecode lengths match.</p>
 <div><samp>lib/forge-std</samp><br><code><samp>8e40513d<wbr>678f392f<wbr>398620b3<wbr>ef2b4186<wbr>48b33e89</samp></code></div>
 <div><samp>lib/openzepp<wbr>elin-contracts</samp><br><code><samp>56a3de2c<wbr>ea907c9a<wbr>500d32e7<wbr>0c275f68<wbr>393b7ba6</samp></code></div>
 <div><samp>lib/openzepp<wbr>elin-<wbr>contracts/lib/<wbr>erc4626-tests</samp><br><code><samp>232ff9ba<wbr>8194e406<wbr>967f52ec<wbr>c5cb52ed<wbr>764209e9</samp></code></div>
@@ -243,10 +264,10 @@ Run each build and test check below and save its output.
 <summary>Run on either network</summary>
 
 <ul>
-<li><p><code>git -C lib/openzepp<wbr>elin-contracts   tag --points-at HEAD</code></p>
-<p>Shows the tag on the checked-out OpenZeppelin dependency. Expect <code>v5.6.0</code>.</p></li>
-<li><p><code>git -C lib/forge-std tag --points-at HEAD</code></p>
-<p>Shows the tag on the checked-out Foundry test library. Expect <code>v1.11.0</code>.</p></li>
+<li><p><code>git -C lib/openzepp<wbr>elin-contracts rev-parse HEAD</code></p>
+<p>Verify OpenZeppelin <code>v5.6.0</code> against the full <code>56a3de2c…</code> SHA in step 1a.</p></li>
+<li><p><code>git -C lib/forge-std rev-parse HEAD</code></p>
+<p>Verify forge-std <code>v1.11.0</code> against the full <code>8e40513d…</code> SHA in step 1a.</p></li>
 <li><p><code>grep -n '"TIBET"'   src/NewTibet<wbr>Coin.sol test/NewTibet<wbr>Coin.t.sol</code></p>
 <p>Expect one result from each file. Compare the text after the filename and line number with these two entries.</p>
 <table>
@@ -271,28 +292,34 @@ Run each build and test check below and save its output.
 <table>
 <thead><tr><th>Column</th><th>Expected bytes</th></tr></thead>
 <tbody>
-<tr><td>Runtime Size (B)</td><td>7,929</td></tr>
-<tr><td>Initcode Size (B)</td><td>10,946</td></tr>
+<tr><td>Runtime Size (B)</td><td>10,903</td></tr>
+<tr><td>Initcode Size (B)</td><td>14,205</td></tr>
 </tbody>
 </table>
 <p>Both sizes must match. Stop on a size mismatch, compiler errors or unexpected warnings in <code>src/NewTibetCoin.sol</code>.</p>
 </li>
 <li><p><code>forge test -vvv</code></p>
-<p>Wait for the final summary. Expect <code>17 tests passed, 0 failed, 0 skipped (17 total tests)</code>.</p>
+<p>Wait for the final summary. Expect <code>42 tests passed, 0 failed, 0 skipped (42 total tests)</code>.</p>
 <table>
 <thead><tr><th>Output section</th><th>Expected result</th></tr></thead>
 <tbody>
-<tr><td>Unit and fuzz suite</td><td>16 passed, 0 failed, 0 skipped</td></tr>
+<tr><td>Base token tests</td><td>18 passed</td></tr>
+<tr><td>Manual grant tests</td><td>21 passed</td></tr>
+<tr><td>Gas comparison tests</td><td>2 passed</td></tr>
 <tr><td>Invariant suite</td><td>1 passed, 0 failed, 0 skipped</td></tr>
 </tbody>
 </table>
-<p>The four invariant checks each show <code>[PASS]</code> inside one grouped suite. Each fuzz test must show <code>runs: 1000</code>. The invariant group must show <code>runs: 256, calls: 16384</code>. Gas, timings and individual handler call counts vary between runs.</p>
+<p>The six invariant checks each show <code>[PASS]</code> inside one grouped suite. Each fuzz test must show <code>runs: 1000</code>. The invariant group must show <code>runs: 256, calls: 16384</code>. Gas, timings and individual handler call counts vary between runs.</p>
 <p>Save the output. Stop if a test fails, is skipped, or any of these totals differ.</p>
 </li>
+<li><p><code>forge test --hardfork amsterdam</code></p>
+<p>Run the same 42 tests under Amsterdam rules. Require zero failures and zero skips. This changes the test execution rules only. Keep the Solidity build target at <code>cancun</code>.</p></li>
+<li><p><code>forge coverage --report summary --no-match-coverage "(script|test)/"</code></p>
+<p>For <code>src/NewTibetCoin.sol</code> expect 100% coverage of 74 lines, 85 statements, 27 branches and 15 functions.</p></li>
 <li><p><code>bash test/deploy-<wbr>preflight.sh</code></p>
-<p>Runs the deployment checks on a local Anvil chain. Wait for the final line.</p>
-<p><code>Deployment preflight integration checks passed; no transaction was sent.</code></p>
-<p>Continue when that line appears and the command finishes. Stop if it reports an error or the final line is missing. The gas estimates and addresses earlier in this local test output can vary.</p>
+<p>Runs the preflight and mines a creation transaction on each disposable Anvil chain, Amsterdam and Osaka. Geth independently replays the signed Amsterdam transaction offline. Neither test uses a public network or the operator’s wallet.</p>
+<p>Check both <code>Anvil mined CREATE</code> lines and <code>Geth Amsterdam gas used</code>. Require a successful exit and the final line <code>Local creation and preflight checks passed.</code></p>
+<p>The v20 test fixture uses a stub Safe. Geth used 17,793,474 gas against a proposed 22,162,203. Use the fresh estimate, limits and creation hash from the actual target in step 4.</p>
 </li>
 <li><p><code>slither . --config-file slither.<wbr>config.json</code></p>
 <p>Wait for the analysis summary. Expect <code>0 result(s) found</code>. Stop on any finding or analysis error.</p>
@@ -571,8 +598,20 @@ Connect the approved Trezor or Ledger account through MetaMask and select **Ethe
 <p>Record the active fork if the RPC supports this method. If the method is unavailable, record that result.</p></li>
 <li><p><code>scripts/<wbr>deploy.sh --check-only</code></p>
 <p>Prints the network gas estimate, minimum gas limit, Forge gas limit to sign, approved nonce and creation-input hash. Record these values.</p>
-<p>The helper estimates the exact creation input on the target RPC. It retains Forge’s 800% local multiplier, requires at least 15% above the network estimate (rounded up) and stops above a conservative project ceiling of 16,777,216 total gas. This ceiling can be stricter than the active fork’s protocol limit. Continue only if the preflight finishes without an error.</p>
-<p>For this build and the Safe in step 2b, expect <code>Creation input hash: 0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code> on both networks. Stop on a mismatch. Save the fresh pre-signing output from step 4b.</p>
+<p>The helper probes the target’s gas rules and checks the exact creation input against a fresh RPC estimate. The proposed limit must cover the estimate plus 15%, rounded up, and stay within the project ceiling.</p>
+<table>
+<thead><tr><th>Target rules</th><th>Forge multiplier</th><th>Gas ceiling</th></tr></thead>
+<tbody>
+<tr><td>Before Amsterdam</td><td>150%</td><td>16,777,216</td></tr>
+<tr><td>Amsterdam</td><td>850%</td><td>26,000,000</td></tr>
+</tbody>
+</table>
+<p>Record the ceiling and multiplier. Stop if the probe fails, the result disagrees with the network rules or the helper returns an error. Verify the provider and rerun without overriding the checks.</p>
+<p>For v20 with the exact Safe in step 2b, the creation input hash on either chain must be <code>0xe14480e3<wbr>2c776873<wbr>b90f8cac<wbr>73d1ddf0<wbr>491d93ea<wbr>81db4cc1<wbr>978d198e<wbr>eaec18b2</code>. Reproduce it independently from the build and the ABI-encoded Safe constructor argument.</p>
+<p><code>creation="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)"</code></p>
+<p><code>args="$(cast abi-encode 'constructor(address)' "$FOUNDATION_SAFE_ADDRESS")"</code></p>
+<p><code>cast keccak "${creation}${args#0x}"</code></p>
+<p>Stop if the hashes differ. A change to the approved Safe or build requires a new reference and review. Compare the hash again with the final preflight in step 4b and the mined input in step 5.</p>
 </li>
 </ul>
 
@@ -634,7 +673,7 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 
 <ul>
 <li><p><code>scripts/<wbr>deploy.sh</code></p>
-<p><strong>Run once.</strong> The helper repeats its preflight and opens the hardware-wallet signing flow. <strong>Before approving, save to Notes</strong> the five complete output lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. These contain the estimate, minimum and proposed gas limits, approved nonce and creation-input hash. Forge constructs the final request using <code>--browser --broadcast --slow</code>.</p>
+<p><strong>Run once.</strong> The helper repeats its preflight and opens the hardware-wallet signing flow. <strong>Before approving, save to Notes</strong> the gas ceiling and multiplier plus the five complete output lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. These contain the estimate, minimum and proposed gas limits, approved nonce and creation-input hash. Forge constructs the final request using <code>--browser --broadcast --slow</code>.</p>
 <p>Before approving, both operators check the selected network (Sepolia or Ethereum mainnet), approved sender, contract creation with zero ETH value and an acceptable maximum fee. <strong>Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.</strong> Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.</p>
 <p>After approval, wait for the deployment receipt. <strong>Save to Notes</strong> the complete <code>✅ [Success] Hash:</code> and <code>Contract Address:</code> lines. The transaction hash has 66 characters including <code>0x</code>. The token contract address has 42 characters including <code>0x</code>. Step 5 uses the transaction hash. Step 6 uses the approved token address, which must match the receipt.</p>
 <p>Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.</p>
@@ -867,21 +906,23 @@ End the deployment here. The Foundation separately approves [production distribu
 
 ## Sepolia-only token exercises
 
-Run steps 7–11 only on the verified Sepolia deployment. Replace `<DEPLOYED TOKEN CONTRACT ADDRESS>`
+Run steps 7–12 only on the verified v20 Sepolia deployment. Replace `<DEPLOYED TOKEN CONTRACT ADDRESS>`
 with the Sepolia token approved in step 3 and verified in steps 5–6. Confirm Sepolia in MetaMask
 and the Safe interface before every transaction. These exercises burn test tokens and permanently
 enable transfers on the test token.
 
-### 7. Prepare three test accounts while transfers are disabled
+### 7. Prepare the test accounts while transfers are disabled
 
-The token starts with transfers disabled and can never be disabled again after release. Complete
-Steps 7–10 before calling `enableTransfers()`.
+The token starts with transfers disabled. Enabling transfers is irreversible. Complete
+steps 7–10, including the pre-listing grant exercise in step 10a, before calling `enableTransfers()`.
 
-Prepare three ordinary EOA test accounts controlled by the testers:
+Use five distinct test wallets controlled by the testers. Fund them with Sepolia ETH for gas. Keep the first three wallets separate from the grant exercise.
 
 - **Token holder:** receives tokens from the Safe and signs the permit and delegation.
 - **Permit spender:** receives the permit and attempts `transferFrom`.
 - **Second recipient:** receives tokens only after release.
+- **Grant wallet A** receives a locked allocation.
+- **Grant wallet B** accepts a move of that lock. Both A and B must start with zero TIBET and no existing grant.
 
 Do not use the Safe itself as the permit signer. A Safe contract cannot produce a normal EOA
 EIP-2612 signature; it uses ordinary `approve` transactions instead.
@@ -1124,13 +1165,37 @@ cast call "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'numCheckpoints(address)(uint32)' 
 Expect at least `1`. Delegation must leave balances and the transfer lock unchanged.
 
 
+### 10a. Rehearse a locked grant before listing
+
+Use the [signing guide](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) and the v20 ABI. All grant calls target the verified token and send **0 ETH**. The Foundation acts through the Sepolia Safe. A and B submit their own holder calls. The letters below stand for full wallet addresses. Recheck chain ID `11155111` before signing.
+
+1. **Issue.** The Safe calls `distributeLocked(A, 1000000000000000000000)` for 1,000 TIBET. Record the ID from `GrantDistributed`. Match it to the third field of `grants(A)`. Confirm 1,000 locked and zero spendable.
+2. **Cancel.** A calls `requestGrantMove(B)`. Check `pendingGrantMove(A)` equals B. A calls `cancelGrantMove()`. Check the request is zero and balances are unchanged.
+3. **Move.** A requests B again. The Safe verifies both addresses and calls `moveLockedGrant(A, B, grantId)`. Confirm A has no grant and B has the same ID, original amount, 0% released and 1,000 locked. General transfers must still be disabled.
+4. **Return.** B calls `returnLockedGrant(1000000000000000000000)`. Check the ID in `LockedGrantReturned`, both empty grant records and the return of 1,000 TIBET to the Safe.
+5. **Reissue.** The Safe distributes 1,000 locked TIBET to A again. Record the **new ID** for steps 11–12. Discard the earlier ID. Leave A fully locked and B empty.
+
+To read either grant, set the two addresses below. Replace the placeholders and repeat the four wallet reads with B as needed. Amounts are in base units. The grant fields are original amount, cumulative basis points and ID.
+
+```sh
+TOKEN_ADDRESS="<DEPLOYED TOKEN CONTRACT ADDRESS>"
+GRANT_WALLET="<GRANT WALLET A OR B>"
+SEPOLIA_RPC="https://ethereum-sepolia-rpc.publicnode.com"
+cast chain-id --rpc-url "$SEPOLIA_RPC"
+cast call "$TOKEN_ADDRESS" 'grants(address)(uint128,uint16,uint64)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
+cast call "$TOKEN_ADDRESS" 'balanceOf(address)(uint256)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
+cast call "$TOKEN_ADDRESS" 'lockedBalanceOf(address)(uint256)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
+cast call "$TOKEN_ADDRESS" 'spendableBalanceOf(address)(uint256)' "$GRANT_WALLET" --rpc-url "$SEPOLIA_RPC"
+```
+
+Expect chain ID `11155111`. Stop if the network, token, recipient, ID or amounts differ from the approved test record.
+
 ### 11. Release transfers and repeat the restricted operations
 
 Only after every locked-state test above has passed:
 
-1. In the Safe Transaction Builder, enter the deployed token address and select
-   `enableTransfers()` with no arguments.
-2. Obtain the required Safe approvals and execute the transaction.
+1. Propose `enableTransfers()` **on its own** from the Sepolia Safe. Verify a direct `CALL` to the token, zero ETH and exactly `0xaf35c6c7` in calldata. Keep investor releases separate.
+2. Obtain the required Safe approvals and execute once. Confirm Safe execution success and the token’s `TransfersEnabled` event.
 3. Check the transfer state.
 
 ```sh
@@ -1138,7 +1203,7 @@ cast call "<DEPLOYED TOKEN CONTRACT ADDRESS>" 'transfersEnabled()(bool)' \
   --rpc-url "https://ethereum-sepolia-rpc.publicnode.com"
 ```
 
-Expect `true`.
+Expect `true`. Check A still has 1,000 locked and zero spendable. In a separate transaction the Safe calls `setReleasedBps(A, grantId, 2500)` using the **new ID from step 10a**. Check `ReleaseUpdated`, 750 locked and 250 spendable at A. Leave those tokens untouched for step 12.
 
 Repeat the permit spender's `transferFrom` command from Step 9. It must now succeed, reducing the
 holder's balance and votes from 10 tokens to 9 and consuming the one-token allowance.
@@ -1209,9 +1274,25 @@ Expect `true`.
 transaction, contract address, commit SHA, deployer, Safe, source-verification links, failed
 locked transfer and burn attempts, successful permit transaction, failed locked `transferFrom`,
 delegation transaction, release transaction and successful post-release transfer and burn.
-Add the completed deployment to the historical Sepolia table later in this README.
+
+### 12. Move a partially released grant and exercise the Safe queue
+
+Continue with the same A, B and grant ID. Use the [Safe transaction checks](DEPLOYMENT.md#verify-safe-transactions) for every proposal. These accelerated release targets are for Sepolia only.
+
+| Action | A after confirmation | B after confirmation |
+| --- | --- | --- |
+| A calls `requestGrantMove(B)` | 250 spendable, 750 locked | Empty |
+| Safe calls `moveLockedGrant(A, B, grantId)` | 250 spendable, no grant | 750 locked, same ID, 25% released |
+| Safe calls `setReleasedBps(B, grantId, 5000)` | 250 spendable | 250 spendable, 500 locked |
+| B calls `returnLockedGrant(500000000000000000000)` | 250 spendable | 250 spendable, no grant |
+
+Match both indexed event IDs to the reissued grant. Confirm the Safe received the remaining 500 and that total supply still reflects only the two burns. Each percentage applies to the original 1,000. When a move and a release are pending, move first. A successful release clears any pending request.
+
+Finally, issue two small **fresh** test grants to A and B and follow the [two-holder queue drill](DEPLOYMENT.md#resolve-a-stale-safe-transaction). Check the new IDs against the receipts and account for the 250 already spendable at each wallet. Record the cancellation, successful release, resulting balances and Safe nonces. Add the deployment to the rehearsal record only once the results are reconciled.
 
 ## Recent Sepolia deployment attempts
+
+**Historical records only.** No public Sepolia deployment of v20 is recorded here.
 
 These transaction facts were checked against RPC receipts on 2 December 2026. October attempts
 used deployer [0xc61F…5c83](https://sepolia.etherscan.io/address/0xc61Fd873d872b610Bc1b83Be36892Cbf3c445c83)
@@ -1230,10 +1311,10 @@ and the Safe in step 2b.
 
 The 1 December token is [0x26E5…9fC2](https://sepolia.etherscan.io/address/0x26E5Fa858C4231A85beE8B67D07Ac2850d959fC2).
 The 2 December token is [<code>0x8C73470F<wbr>00dBD32E<wbr>86560BEb<wbr>A10b385C<wbr>955D1ee5</code>](https://sepolia.etherscan.io/address/0x8C73470F00dBD32E86560BEbA10b385C955D1ee5).
-Both mined creation-input hashes match the reference in step 4a. Earlier checkout SHAs and
+Both mined creation-input hashes matched the earlier reference <code>0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code>. Use the v20 hash in step 4a for the new candidate. Earlier checkout SHAs and
 pre-signing approval records remain to be reconciled.
 
-**Latest rehearsal for Cure53:** the operator confirmed completion of deployment steps 1–6 on
+**Historical v19 rehearsal.** The operator confirmed completion of deployment steps 1–6 on
 2 December using `audit-candidate-v19`, commit
 <code>50c2b34a<wbr>046ec795<wbr>c1fe87d4<wbr>54d816c2<wbr>3b3527d9</code>.
 The receipt succeeded, and RPC checks confirmed the approved Safe, full initial supply and
@@ -1280,7 +1361,7 @@ Superseded immutable test contracts:
 - Slither: `0.11.6`
 
 Use the pinned checkout and build checks in [step 1](#1-check-out-the-recorded-revision-and-test-it).
-To reproduce the production contract coverage report, run:
+To reproduce the production contract coverage report, run the following command.
 
 ```sh
 forge coverage --report summary --no-match-coverage "(script|test)/"
@@ -1294,7 +1375,7 @@ coverage for `src/NewTibetCoin.sol`.
 Never commit private keys, keystores, RPC credentials or API keys. Cure53’s fix review is complete
 for the [reviewed v19 commit](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34a046ec795c1fe87d454d816c23b3527d9),
 as recorded in the [final report](audits/NTF-01-report.v2.pdf).
-Mainnet deployment requires Foundation approval of the final release.
+For v20, complete independent review, rehearse the exact commit on public Sepolia and obtain [Foundation approval](DEPLOYMENT.md#before-mainnet) before deploying to mainnet.
 
 ## License
 
