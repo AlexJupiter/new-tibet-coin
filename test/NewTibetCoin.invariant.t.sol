@@ -15,6 +15,8 @@ contract NewTibetCoinHandler is CommonBase {
 
     bool public forbiddenDebit;
     bool public releaseObserved;
+    uint64 internal lastId;
+    mapping(address => uint64) public expectedId;
     mapping(address => uint128) public originalAmount;
     mapping(address => uint16) public expectedBps;
     mapping(address => address) public requested;
@@ -98,6 +100,7 @@ contract NewTibetCoinHandler is CommonBase {
         uint128 amount = uint128(_amount(amountSeed, token.balanceOf(address(this))));
         if (amount == 0 || token.lockedBalanceOf(holder) != 0) return;
         token.distributeLocked(holder, amount);
+        expectedId[holder] = ++lastId;
         originalAmount[holder] = amount;
         expectedBps[holder] = 0;
     }
@@ -107,7 +110,7 @@ contract NewTibetCoinHandler is CommonBase {
         uint16 previous = expectedBps[holder];
         if (!releaseObserved || originalAmount[holder] == 0 || previous == 10_000) return;
         uint16 next = previous + 1 + bpsSeed % (10_000 - previous);
-        token.setReleasedBps(holder, next);
+        token.setReleasedBps(holder, expectedId[holder], next);
         expectedBps[holder] = next;
         delete requested[holder];
     }
@@ -134,6 +137,8 @@ contract NewTibetCoinHandler is CommonBase {
         address to = requested[from];
         if (to == address(0) || token.lockedBalanceOf(to) != 0) return;
         token.moveLockedGrant(from, to);
+        expectedId[to] = expectedId[from];
+        delete expectedId[from];
         originalAmount[to] = originalAmount[from];
         expectedBps[to] = expectedBps[from];
         delete originalAmount[from];
@@ -147,6 +152,7 @@ contract NewTibetCoinHandler is CommonBase {
         if (locked == 0) return;
         vm.prank(holder);
         token.returnLockedGrant(locked);
+        delete expectedId[holder];
         delete originalAmount[holder];
         delete expectedBps[holder];
         delete requested[holder];
@@ -203,7 +209,8 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
     function invariant_GrantProgressAndHolderFloors() public view {
         for (uint256 i; i < 3; ++i) {
             address who = handler.actorAddress(i);
-            (uint128 amount, uint16 bps) = token.grants(who);
+            (uint128 amount, uint16 bps, uint64 grantId) = token.grants(who);
+            assertEq(grantId, handler.expectedId(who));
             assertEq(token.pendingGrantMove(who), handler.requested(who));
             assertEq(token.allowance(who, address(handler)), handler.expectedAllowance(who));
             assertEq(amount, handler.originalAmount(who));

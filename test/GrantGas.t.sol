@@ -29,10 +29,10 @@ contract GrantGasTest is Test {
 
     function testInvestorGrantAndReleases() public {
         token.distributeLocked(FRESH, 1000 ether);
-        token.setReleasedBps(FRESH, 2500);
+        token.setReleasedBps(FRESH, 1, 2500);
         vm.warp(LISTING + 88 days); // Compare both candidates at the first released quarter.
         vm.prank(FRESH);
         assertTrue(token.transfer(EXISTING, 1 ether));
-        token.setReleasedBps(FRESH, 5000);
+        token.setReleasedBps(FRESH, 1, 5000);
     }
 }

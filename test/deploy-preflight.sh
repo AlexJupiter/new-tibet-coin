@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise the real Forge rehearsal and RPC estimate without signing or broadcasting.
+# Preflight first, then mine the exact creation input and proposed gas limit on loopback only.
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export RPC_URL=http://127.0.0.1:18545
@@ -10,7 +10,11 @@ export EXPECTED_TOKEN_ADDRESS
 EXPECTED_TOKEN_ADDRESS="$(cast compute-address "$DEPLOYER" --nonce 0 | awk '{print $NF}')"
 work="$(mktemp -d)"
 start_node() {
-    anvil --port 18545 --chain-id "$EXPECTED_CHAIN_ID" --hardfork "$1" --enable-tx-gas-limit --silent >"$work/anvil.log" 2>&1 &
+    # Anvil 1.8.4's optional EIP-7825 cap applies to total gas. It only models Osaka.
+    # For Amsterdam we independently validate the signed transaction under Geth below.
+    local fork=$1
+    shift
+    anvil --host 127.0.0.1 --port 18545 --chain-id "$EXPECTED_CHAIN_ID" --hardfork "$fork" "$@" --silent >"$work/anvil.log" 2>&1 &
     node_pid=$!
     for attempt in {1..50}; do
         kill -0 "$node_pid" 2>/dev/null || { cat "$work/anvil.log"; exit 1; }
@@ -22,6 +26,59 @@ start_node() {
     done
     cat "$work/anvil.log"; exit 1
 }
+# Use only the disposable node's built-in test account. Never use the wallet deployment path.
+mine_creation() {
+    local report=$1 fork=$2 limit input hash code tx
+    limit=$(awk '/^Forge gas limit to sign:/ {print $NF}' "$report")
+    input="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)"
+    input+="$(cast abi-encode 'args(address)' "$FOUNDATION_SAFE_ADDRESS" | cut -c3-)"
+    [[ "$(cast keccak "$input")" == "$(awk '/^Creation input hash:/ {print $NF}' "$report")" ]]
+    [[ "$RPC_URL" == http://127.0.0.1:18545 ]]
+    kill -0 "$node_pid"
+    hash=$(cast send --rpc-url "$RPC_URL" --unlocked --from "$DEPLOYER" --nonce 0 \
+        --gas-limit "$limit" --async --create "$input")
+    cast receipt --rpc-url "$RPC_URL" --json "$hash" | jq -e --arg addr "$EXPECTED_TOKEN_ADDRESS" '
+        .status == "0x1" and (.contractAddress | ascii_downcase) == ($addr | ascii_downcase)' >/dev/null
+    code=$(cast code "$EXPECTED_TOKEN_ADDRESS" --rpc-url "$RPC_URL")
+    [[ "$code" != 0x && "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 1 ]]
+    [[ "$(cast call "$EXPECTED_TOKEN_ADDRESS" 'transfersEnabled()(bool)' --rpc-url "$RPC_URL")" == false ]]
+    tx=$(cast rpc eth_getTransactionByHash "$hash" --rpc-url "$RPC_URL")
+    [[ "$(cast to-dec "$(jq -r .gas <<< "$tx")")" == "$limit" ]]
+    [[ "$(jq -r .input <<< "$tx")" == "$input" ]]
+    printf 'Anvil mined CREATE on test chain %s at %s, gas limit %s\n' "$EXPECTED_CHAIN_ID" "$EXPECTED_TOKEN_ADDRESS" "$limit"
+    if [[ "$fork" == amsterdam ]]; then
+        check_amsterdam "$tx" "$code" "$limit"
+    fi
+}
+
+# Anvil's estimate alone does not establish EIP-8037 pricing. Replay the mined, signed
+# transaction in Geth's offline state transition tool with the same sender and Safe stub.
+check_amsterdam() {
+    local tx=$1 code=$2 limit=$3 used minimum
+    jq -n --argjson tx "$tx" --arg safe "$FOUNDATION_SAFE_ADDRESS" --arg sender "$DEPLOYER" '{
+        alloc: {($sender): {balance:"0x21e19e0c9bab2400000"}, ($safe): {balance:"0x0",code:"0x00"}},
+        env: {currentCoinbase:"0x0000000000000000000000000000000000000000",
+            currentGasLimit:"0x3938700",currentNumber:"0x1",currentTimestamp:"0x69a00000",
+            currentRandom:"0x1",currentBaseFee:"0x1",currentExcessBlobGas:"0x0",
+            slotNumber:"0x1",withdrawals:[],parentBeaconBlockRoot:("0x" + ("0" * 64))},
+        txs:[$tx]}' |
+        docker run --rm -i --network none --entrypoint evm ethereum/client-go:alltools-v1.17.8 \
+            t8n --state.fork Amsterdam --state.chainid "$EXPECTED_CHAIN_ID" --state.reward -1 \
+            --input.alloc stdin --input.env stdin --input.txs stdin \
+            --output.alloc stdout --output.result stdout >"$work/geth.json"
+    jq -e --arg addr "$EXPECTED_TOKEN_ADDRESS" --arg code "$code" '
+        (.result.rejected // []) == [] and (.result.receipts | length) == 1 and
+        .result.receipts[0].status == "0x1" and
+        any(.alloc | to_entries[]; (.key | ascii_downcase | ltrimstr("0x")) ==
+            ($addr | ascii_downcase | ltrimstr("0x")) and .value.code == $code)
+    ' "$work/geth.json" >/dev/null || { jq '.result.rejected, .result.receipts' "$work/geth.json"; return 1; }
+    used=$(cast to-dec "$(jq -r '.result.receipts[0].gasUsed' "$work/geth.json")")
+    minimum=$(( (used * 115 + 99) / 100 ))
+    printf 'Geth Amsterdam gas used: %s, minimum with 15%% headroom: %s, proposed: %s\n' "$used" "$minimum" "$limit"
+    # Deployed code alone costs 1,530 state gas per byte under EIP-8037.
+    (( used >= (${#code} - 2) / 2 * 1530 && limit >= minimum ))
+}
+
 trap 'kill "$node_pid" 2>/dev/null || true; rm -rf -- "$work"' EXIT
 start_node amsterdam
 scripts/deploy.sh --check-only | tee "$work/success.log"
@@ -78,10 +135,11 @@ expect_rejection 'UnexpectedTokenAddress|latest and pending nonces' EXPECTED_NON
 expect_rejection 'InvalidFoundationSafe' FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000000000
 expect_rejection 'UnexpectedChain' EXPECTED_CHAIN_ID=1
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
+mine_creation "$work/success.log" amsterdam
 kill "$node_pid"
 wait "$node_pid" || true
 export EXPECTED_CHAIN_ID=1
-start_node osaka
+start_node osaka --enable-tx-gas-limit
 scripts/deploy.sh --check-only >"$work/osaka.log"
 grep -q '^Gas ceiling: 16777216 ' "$work/osaka.log"
 osaka_gas=$(awk '/^Forge gas limit to sign:/ {print $NF}' "$work/osaka.log")
@@ -89,4 +147,5 @@ osaka_gas=$(awk '/^Forge gas limit to sign:/ {print $NF}' "$work/osaka.log")
 NTC_REHEARSAL_GAS_HEX=$(cast to-hex "$osaka_gas")
 expect_rejection 'Forge gas limit exceeds 16777216' TEST_GAS_LIMIT=16777217
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
-printf 'Deployment preflight integration checks passed; no transaction was sent.\n'
+mine_creation "$work/osaka.log" osaka
+printf 'Local creation and preflight checks passed.\n'

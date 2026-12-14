@@ -132,7 +132,7 @@ contract NewTibetCoinTest is Test {
         token.distributeLocked(owner, 100);
         _enableTransfers();
         vm.prank(address(foundationSafe));
-        token.setReleasedBps(owner, 2500);
+        token.setReleasedBps(owner, 1, 2500);
         uint256 deadline = block.timestamp + 1 days;
         (uint8 v, bytes32 r, bytes32 s) =
             vm.sign(PERMIT_OWNER_KEY, _permitDigest(owner, spender, 100, 0, deadline));

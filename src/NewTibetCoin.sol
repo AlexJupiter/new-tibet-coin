@@ -14,10 +14,12 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     address public immutable foundationSafe;
     bool public transfersEnabled;
+    uint64 private _lastGrantId;
 
     struct Grant {
         uint128 amount;
         uint16 releasedBps; // Cumulative share released by the Safe. 10,000 = 100%.
+        uint64 grantId; // Zero means no grant. A move preserves the ID.
     }
 
     mapping(address => Grant) public grants;
@@ -33,12 +35,12 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     error TransfersDisabled();
 
     event TransfersEnabled();
-    event GrantDistributed(address indexed holder, uint128 amount);
+    event GrantDistributed(address indexed holder, uint64 indexed grantId, uint128 amount);
     event GrantMoveRequested(address indexed holder, address indexed to, uint256 amount);
     event PendingGrantMoveCleared(address indexed holder, address indexed to);
     event LockedGrantMoved(address indexed from, address indexed to, uint256 amount);
     event LockedGrantReturned(address indexed holder, uint256 amount);
-    event ReleaseUpdated(address indexed holder, uint16 releasedBps);
+    event ReleaseUpdated(address indexed holder, uint64 indexed grantId, uint16 releasedBps);
 
     modifier onlyFoundation() {
         if (_msgSender() != foundationSafe) revert Unauthorized(_msgSender());
@@ -69,8 +71,9 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     function distributeLocked(address holder, uint128 amount) external onlyFoundation {
         _checkGrant(holder, amount);
         _transfer(foundationSafe, holder, amount);
-        grants[holder] = Grant(amount, 0);
-        emit GrantDistributed(holder, amount);
+        uint64 grantId = ++_lastGrantId;
+        grants[holder] = Grant(amount, 0, grantId);
+        emit GrantDistributed(holder, grantId, amount);
     }
 
     /// @notice Request or replace a move of your entire lock without granting spending rights.
@@ -131,15 +134,19 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     /// @notice Increase the cumulative share of this holder's original grant, in basis points.
-    function setReleasedBps(address holder, uint16 releasedBps) external onlyFoundation {
+    /// @dev Bind queued Safe instructions to the original grant, even when a wallet is reused.
+    function setReleasedBps(address holder, uint64 grantId, uint16 releasedBps)
+        external
+        onlyFoundation
+    {
         if (!transfersEnabled) revert TransfersDisabled();
         Grant storage grant = grants[holder];
-        require(grant.amount != 0, InvalidRelease());
+        require(grantId != 0 && grant.grantId == grantId, InvalidRelease());
         require(releasedBps > grant.releasedBps && releasedBps <= 10_000, InvalidRelease());
         // Invalidate consent even if rounding leaves the locked amount unchanged.
         _clearGrantMove(holder);
         grant.releasedBps = releasedBps;
-        emit ReleaseUpdated(holder, releasedBps);
+        emit ReleaseUpdated(holder, grantId, releasedBps);
     }
 
     function lockedBalanceOf(address holder) public view returns (uint256) {
