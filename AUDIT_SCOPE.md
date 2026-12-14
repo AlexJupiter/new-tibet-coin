@@ -1,8 +1,10 @@
 # Audit scope
 
+[← README](README.md) · [Current grant review](#manual-per-holder-candidate) · [Frozen audit baseline](#frozen-version) · [Cure53 report](audits/NTF-01-report.v2.pdf)
+
 ## Manual per-holder candidate
 
-Review the [per-holder grant model](TRANSFER_RESTRICTIONS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
+Review the [per-holder grant model](docs/GRANTS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
 
 Review the movement and return paths against `test/ManualGrants.t.sol`, `test/NewTibetCoin.t.sol` and `test/NewTibetCoin.invariant.t.sol`.
 
@@ -11,7 +13,7 @@ Review the movement and return paths against `test/ManualGrants.t.sol`, `test/Ne
 - A move, return or increase in cumulative basis points clears any pending request. Include rounding cases where the locked balance stays the same, a full release, address reuse and intervening transactions. Check the request and clearing events against state.
 - Only `moveLockedGrant` and `returnLockedGrant(expectedAmount)` permit pre-listing holder debits. Both call the inherited `_update` directly. Verify unchanged supply, delegated votes, checkpoints and unrelated balances. A move carries the ID, original amount and release history to the new address, leaving no source grant.
 - Only the holder can return the full current positive lock to the immutable Foundation Safe. Check zero, partial, stale and repeated returns. The Safe receives an unrestricted balance. A reissue starts a new grant with its own release basis. Control follows the current grant address. A recipient authorised by the original holder can subsequently return the lock.
-- The floor is per address. The contract cannot establish beneficial ownership, require recipient acceptance or protect pooled deposits. Review [destination verification](TRANSFER_RESTRICTIONS.md#verify-the-destination) for distributions and moves. Assess third-party withdrawal accounting and full-balance sweep behaviour separately.
+- The floor is per address. The contract cannot establish beneficial ownership, require recipient acceptance or protect pooled deposits. Review [destination verification](docs/FOUNDATION.md#verify-the-destination) for distributions and moves. Assess third-party withdrawal accounting and full-balance sweep behaviour separately.
 - Check the [deployment tests](test/deploy-preflight.sh) against the exact creation input and proposed limit. Review the Anvil receipts, independent Amsterdam Geth replay, runtime equality and gas headroom. Test stubs do not validate hardware signing, live RPC rules or the production Safe.
 - Check the standalone listing transaction and subsequent releases against the live roster. A returned grant can invalidate a queued release. Review Safe quorum, signer replacement and recovery arrangements over the whole schedule.
 
