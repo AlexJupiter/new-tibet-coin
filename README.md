@@ -44,7 +44,7 @@ A holder receives the entire allocation in their own wallet and can delegate vot
 
 ### One grant, two wallets
 
-Alice receives **1,000 TIBET**. In this example, `GrantDistributed` gives her grant ID **1**. Read the actual ID from that event and the third field of `grants(holder)`. Enter it as a plain integer. Only token amounts use 18 decimals.
+Alice receives **1,000 TIBET**. The contract automatically assigns grant ID **1** in this example. After the Safe executes the distribution, [look up the ID on Etherscan](#find-the-grant-id-on-etherscan) using the recipient’s address.
 
 | Action | Alice’s wallet | Dedicated custody wallet |
 | --- | --- | --- |
@@ -1160,7 +1160,7 @@ Expect at least `1`. Delegation must leave balances and the transfer lock unchan
 
 Use the two empty grant wallets from [step 7](#7-prepare-the-test-accounts-while-transfers-are-disabled). **A** is Alice’s wallet. **B** is her dedicated custody wallet. The **Foundation Safe** issues grants and executes moves. Only the wallet holding the grant can request a move or return the lock.
 
-> **Use your own addresses and live grant ID.** The distribution screenshot and six illustrations from [PR #41](https://github.com/AlexJupiter/new-tibet-coin/pull/41) show unsigned examples. Before signing, check Sepolia (chain ID `11155111`), the verified token address and **0 ETH**.
+> **Use your own addresses throughout.** The [Safe examples from PR #41](https://github.com/AlexJupiter/new-tibet-coin/pull/41) and the Etherscan query below show different test wallets. Before signing, check Sepolia (chain ID `11155111`), the verified token address and **0 ETH**.
 
 Use this sequence for Safe transactions until the [queue test](#test-the-safe-queue).
 
@@ -1192,11 +1192,31 @@ Expect chain ID `11155111`. Stop if the network, token, recipient, ID or amounts
 
 #### Issue the grant
 
-In the **Foundation Safe**, [verify A](TRANSFER_RESTRICTIONS.md#verify-the-destination) and check `transfersEnabled()` is `false`. Select `distributeLocked`. Enter A’s full address in **holder** and `1000000000000000000000` in **amount** (1,000 TIBET). An ordinary transfer would leave the tokens unrestricted at listing.
+In the **Foundation Safe**, [verify A](TRANSFER_RESTRICTIONS.md#verify-the-destination) and check `transfersEnabled()` is `false`. Select `distributeLocked`. An ordinary transfer would leave the tokens unrestricted at listing.
+
+**The contract assigns the grant ID automatically when the transaction succeeds.** You only enter two fields in `distributeLocked`.
+
+| Field | What to enter |
+| --- | --- |
+| `holder` | Wallet A’s full address |
+| `amount` | `1000000000000000000000` (1,000 TIBET in base units) |
 
 ![Safe Transaction Builder showing distributeLocked with wallet A as holder and 1,000 TIBET in base units](docs/images/manual-grant.jpg)
 
-**Check** that A has 1,000 locked and zero spendable. Record the ID from `GrantDistributed` and match it to the third value in `grants(A)`. Only token amounts use 18 decimals. Enter IDs and basis points as plain integers.
+#### Find the grant ID on Etherscan
+
+1. Wait for the Safe to execute the distribution successfully. A queued proposal has no grant ID yet.
+2. Open the verified token on Sepolia Etherscan and select **Contract → Read Contract → grants**.
+3. Paste the same **holder** address you used above (wallet A) and click **Query**. This read requires no signature or gas.
+4. Record the **third result**, `grantId`. Use this number as a plain integer when the Safe calls `moveLockedGrant` or `setReleasedBps` for this grant.
+
+![Etherscan grants query for a test wallet showing 1,000 TIBET, 0 basis points released and grantId 1 as the third result](docs/images/manual-grant-id.webp)
+
+Here, `amount` is 1,000 TIBET, `releasedBps` is `0` and **`grantId` is `1`**. The contract numbers grants sequentially across all holders, so your ID may differ. If `grantId` is `0`, the wallet has no grant. Check the token, holder and transaction receipt before continuing.
+
+**Check the balances** under **Read Contract**. Query `lockedBalanceOf` and `spendableBalanceOf` with A’s address. Expect `1000000000000000000000` locked and `0` spendable.
+
+The contract also records the holder, ID and amount in an event called `GrantDistributed`. To cross-check the ID against the receipt, open the distribution transaction’s **Logs** tab and find that event.
 
 #### Request a move
 
@@ -1229,7 +1249,7 @@ Switch back to the **Foundation Safe**. [Verify the destination independently](T
 1. **Wallet B** calls `returnLockedGrant` with **expectedAmount** = `1000000000000000000000`, the exact locked balance. Match the ID in `LockedGrantReturned`. Both grant records should be empty and the Foundation Safe should have received 1,000 TIBET.
 2. **Foundation Safe** repeats the [distribution to A](#issue-the-grant) for 1,000 TIBET. Confirm A has 1,000 locked, B is empty and `transfersEnabled()` is still `false`.
 
-> **Record the new grant ID for steps 11 and 12.** Match the new `GrantDistributed` event to the third value in `grants(A)`. If the first ID was `1` and the reissue gives `2`, enter `2` wherever the illustrations show `1`. A move keeps this ID. A return ends it.
+> **Record the new grant ID for steps 11 and 12.** After reissue, [query `grants(A)` again on Etherscan](#find-the-grant-id-on-etherscan). If the first ID was `1` and the reissue gives `2`, enter `2` wherever the illustrations show `1`. A move keeps the ID. A return ends the grant.
 
 ### 11. Release transfers and repeat the restricted operations
 
