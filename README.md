@@ -1,5 +1,8 @@
 # New Tibet Coin (`TIBET`)
 
+> [!WARNING]
+> **Experimental branch for multiple grants per address.** Read the [RC20 comparison, local tests and security review](MULTIPLE_GRANTS.md) for this code. The RC20 instructions below use a different ABI. Do not deploy this branch or use its holder calls on the existing Sepolia token.
+
 Fixed-supply ERC-20 with direct-wallet grants released individually by the [New Tibet Foundation](https://newtibet.com/) Safe.
 
 > **Release candidate · [audit-candidate-v20](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20)**

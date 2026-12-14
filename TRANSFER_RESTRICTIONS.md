@@ -1,5 +1,8 @@
 # Manual releases per holder
 
+> [!WARNING]
+> This guide covers RC20. For the experimental branch use the [multi-grant comparison and local tests](MULTIPLE_GRANTS.md).
+
 The Foundation Safe sends the full grant to the holder’s wallet. It stays frozen until the Safe explicitly releases a percentage for that address. Percentages are cumulative shares of the original grant. Enter 2500 basis points for 25% or 1250 for 12.5%. After listing, other TIBET in the same wallet is spendable. Delegation uses the full balance.
 
 ## Verify the destination

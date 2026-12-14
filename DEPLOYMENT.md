@@ -1,5 +1,8 @@
 # Production approvals and deployment record
 
+> [!WARNING]
+> This guide covers RC20. For the experimental branch use the [multi-grant comparison and local tests](MULTIPLE_GRANTS.md).
+
 The manual candidate's [operator guide](TRANSFER_RESTRICTIONS.md) covers the Safe fields and local rehearsal. Its preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The v19 audit and earlier public rehearsals do not cover this candidate.
 
 Use the [v20 walkthrough](README.md#deploy-on-sepolia-or-ethereum-mainnet) for the pinned build, network checks and signing instructions. Record the commit behind `audit-candidate-v20` and the passing CI run for that exact SHA. Keep separate Sepolia and mainnet records.
