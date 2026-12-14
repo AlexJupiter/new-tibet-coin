@@ -50,7 +50,7 @@ jobs:
           test "$(cast code "$token")" = 0x
           echo "EXPECTED_NONCE=$nonce" >> "$GITHUB_ENV"
           echo "EXPECTED_TOKEN_ADDRESS=$token" >> "$GITHUB_ENV"
-      - name: Simulate only and check creation input
+      - name: Repeat preflight and publish the single signed Sepolia creation
         shell: bash
         run: |
           set -euo pipefail
@@ -63,3 +63,62 @@ jobs:
           test "$(cast keccak "$creation")" = "$INPUT_HASH"
           bash scripts/deploy.sh --check-only | tee "$RUNNER_TEMP/check.log"
           grep -Fx "Creation input hash: $INPUT_HASH" "$RUNNER_TEMP/check.log"
+          test "$EXPECTED_NONCE" = 3
+          test "$EXPECTED_TOKEN_ADDRESS" = '0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57'
+          grep -Fx 'Forge gas limit to sign: 22165212' "$RUNNER_TEMP/check.log"
+          test "$(cast chain-id -r "$RPC_URL")" = 11155111
+          test "$(cast balance "$DEPLOYER" -r "$RPC_URL")" -ge 88660848000000
+          # Locally signed EIP-1559 envelope. This signature only authenticates the exact public test creation below.
+          signed="0x02f9380183aa36a7038203e8833d090084015236dc8080b937a7${creation#0x}c080a03d5c6ef668c359c3eb633f9474f5732e2a1e1198a4e3ac5b897e8fefc3090f5da01cecd9fdc23ac11917f10e3867ddc160cff1b85355c9830ab8bbb3afdc4de93c"
+          test "$(cast keccak "$signed")" = '0x57c02ca759796a95c193d7acbd8b14946b45bde0716f44be283fd1341d552451'
+          echo "Publishing Sepolia creation 0x57c02ca759796a95c193d7acbd8b14946b45bde0716f44be283fd1341d552451"
+          cast publish --async -r "$RPC_URL" "$signed"
+      - name: Check the Sepolia receipt and minted supply
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ETH_RPC_URL="$RPC_URL"
+          test "$(cast chain-id)" = 11155111
+          token='0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57'
+          tx='0x57c02ca759796a95c193d7acbd8b14946b45bde0716f44be283fd1341d552451'
+          receipt=$(cast receipt "$tx" --confirmations 2 --json)
+          jq -e --arg token "$token" --arg tx "$tx" --arg from "$DEPLOYER" '
+            .status == "0x1" and .transactionHash == $tx and .to == null and
+            (.from | ascii_downcase) == ($from | ascii_downcase) and
+            (.contractAddress | ascii_downcase) == ($token | ascii_downcase)
+          ' <<< "$receipt" >/dev/null
+          block=$(cast to-dec "$(jq -r .blockNumber <<< "$receipt")")
+          gas=$(cast to-dec "$(jq -r .gasUsed <<< "$receipt")")
+          echo "Sepolia receipt $tx / token $token / block $block / gas $gas"
+          jq -c '.logs[] | {address, topics, data}' <<< "$receipt"
+          supply=13000000000000000000000000000
+          jq -e --arg safe "$FOUNDATION_SAFE_ADDRESS" --arg token "$token" '
+            [.logs[] | select((.address | ascii_downcase) == ($token | ascii_downcase) and
+              .topics[0] == "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef" and
+              .topics[1] == ("0x" + ("0" * 64)) and .topics[2] == ("0x" + ("0" * 24) + ($safe[2:] | ascii_downcase)))] | length == 1
+          ' <<< "$receipt" >/dev/null
+          test "$(cast to-dec "$(jq -r '.logs[0].data' <<< "$receipt")")" = "$supply"
+          name=$(cast call "$token" "name()(string)" | jq -r .)
+          symbol=$(cast call "$token" "symbol()(string)" | jq -r .)
+          safe=$(cast call "$token" "foundationSafe()(address)")
+          decimals=$(cast call "$token" "decimals()(uint8)")
+          enabled=$(cast call "$token" "transfersEnabled()(bool)")
+          total=$(cast to-dec "$(cast call "$token" 'totalSupply()')")
+          balance=$(cast to-dec "$(cast call "$token" 'balanceOf(address)' "$FOUNDATION_SAFE_ADDRESS")")
+          echo "Sepolia state / $name / $symbol / decimals $decimals / Safe $safe / total $total / Safe balance $balance / transfers enabled $enabled"
+          test "$name" = "New Tibet Coin"
+          test "$symbol" = TIBETunlocktest
+          test "$decimals" = 18
+          test "${safe,,}" = "${FOUNDATION_SAFE_ADDRESS,,}"
+          test "$total" = "$supply" && test "$balance" = "$supply"
+          test "$enabled" = false
+          test "$(cast keccak "$(cast tx "$tx" --json | jq -r .input)")" = "$INPUT_HASH"
+          echo "Sepolia mint confirmed"
+      - name: Verify the deployed test source on Sourcify
+        shell: bash
+        run: |
+          set -euo pipefail
+          forge verify-contract --chain 11155111 --rpc-url "$RPC_URL" --verifier sourcify --watch \
+            --creation-transaction-hash 0x57c02ca759796a95c193d7acbd8b14946b45bde0716f44be283fd1341d552451 \
+            --constructor-args "$(cast abi-encode 'deploy(address)' "$FOUNDATION_SAFE_ADDRESS")" \
+            0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57 src/NewTibetCoin.sol:NewTibetCoin
