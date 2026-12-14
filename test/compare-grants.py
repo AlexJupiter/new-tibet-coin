@@ -47,7 +47,7 @@ def fixture(code, multi, gas):
         call = ([token, method, *map(str, args)] if method else
                 ["--create", code + safe[2:].lower().zfill(64)])
         raw = run("cast", "mktx", "--chain", "31337", "--gas-price", "2",
-                  "--priority-gas-price", "1", "--gas-limit", str(gas),
+                  "--priority-gas-price", "1", "--gas-limit", str(gas if not method else 1_500_000),
                   "--nonce", str(nonce[sender]), "--value", "0", "--private-key",
                   keys[sender], *call)
         tx = json.loads(run("cast", "decode-transaction", raw, "--json"))["data"]
@@ -102,9 +102,10 @@ def fixture(code, multi, gas):
                  "0000bff46984e3725691fa540a8c7589300d8282",
                  "000064d678505ad48f8ccb093bc65613800e8282"):
         alloc["0x" + addr] = {"balance": "0x0", "code": "0x00"}
-    env = dict(currentCoinbase="0x" + "0"*40, currentGasLimit=hex(65000000),
+    env = dict(currentCoinbase="0x" + "0"*40, currentGasLimit=hex(100_000_000),
                currentNumber="0x1", currentTimestamp="0x69a00000", currentRandom="0x1",
-               currentBaseFee="0x1", currentExcessBlobGas="0x0", slotNumber="0x1", withdrawals=[])
+               currentBaseFee="0x1", currentExcessBlobGas="0x0", slotNumber="0x1",
+               withdrawals=[], parentBeaconBlockRoot="0x" + "0"*64)
     return labels, dict(alloc=alloc, env=env, txs=txs), token
 
 
@@ -131,7 +132,7 @@ def replay(code, runtime, multi, fork):
         if label:
             costs[label] = int(receipt["gasUsed"], 16)
     if multi:
-        assert costs["Transfer with one grant"] == costs["Transfer with 64 grants"]
+        assert len({costs[f"Transfer with {n}"] for n in ("one grant", "two grants", "64 grants")}) == 1, costs
     return costs
 
 

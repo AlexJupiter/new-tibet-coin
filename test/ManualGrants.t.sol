@@ -517,18 +517,21 @@ contract ManualGrantsTest is Test {
         for (uint160 i = 1; i <= 4; ++i) {
             address who = address(0x100 + i);
             token.distributeLocked(who, 100);
-            token.setReleasedBps(who, uint64(i), 2500);
+            token.distributeLocked(who, 60);
+            token.setReleasedBps(who, uint64(i * 2 - 1), 2500);
+            token.setReleasedBps(who, uint64(i * 2), 5000);
+            assertEq(token.lockedBalanceOf(who), 105);
             vm.prank(who);
-            token.approve(address(this), 100);
+            token.approve(address(this), 160);
             vm.expectRevert(NewTibetCoin.LockedBalance.selector);
-            _debit(i, who, 26);
-            assertEq(token.balanceOf(who), 100);
-            assertEq(token.allowance(who, address(this)), 100);
-            _debit(i, who, 25);
-            assertEq(token.balanceOf(who), 75);
+            _debit(i, who, 56);
+            assertEq(token.balanceOf(who), 160);
+            assertEq(token.allowance(who, address(this)), 160);
+            _debit(i, who, 55);
+            assertEq(token.balanceOf(who), 105);
             assertEq(token.spendableBalanceOf(who), 0);
         }
-        assertEq(token.totalSupply(), token.INITIAL_SUPPLY() - 50);
+        assertEq(token.totalSupply(), token.INITIAL_SUPPLY() - 110);
     }
 
     function _debit(uint160 path, address who, uint256 amount) private {
