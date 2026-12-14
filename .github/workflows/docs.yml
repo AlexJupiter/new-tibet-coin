@@ -1,0 +1,24 @@
+name: Documentation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Pandoc if missing
+        run: |
+          if ! command -v pandoc > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends pandoc
+          fi
+      - name: Check local pages, headings and images
+        run: python3 .github/scripts/check_doc_links.py
