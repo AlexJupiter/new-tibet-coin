@@ -55,14 +55,19 @@ mine_creation() {
 # transaction in Geth's offline state transition tool with the same sender and Safe stub.
 check_amsterdam() {
     local tx=$1 code=$2 limit=$3 used minimum
+    # Geth also calls the withdrawal and consolidation queues at block end.
+    # STOP implements an empty response for both in this isolated, request-free block.
     jq -n --argjson tx "$tx" --arg safe "$FOUNDATION_SAFE_ADDRESS" --arg sender "$DEPLOYER" '{
-        alloc: {($sender): {balance:"0x21e19e0c9bab2400000"}, ($safe): {balance:"0x0",code:"0x00"}},
+        alloc: {($sender): {balance:"0x21e19e0c9bab2400000"}, ($safe): {balance:"0x0",code:"0x00"},
+            "0x00000961ef480eb55e80d19ad83579a64c007002": {balance:"0x0",code:"0x00"},
+            "0x0000bbddc7ce488642fb579f8b00f3a590007251": {balance:"0x0",code:"0x00"}},
         env: {currentCoinbase:"0x0000000000000000000000000000000000000000",
             currentGasLimit:"0x3938700",currentNumber:"0x1",currentTimestamp:"0x69a00000",
             currentRandom:"0x1",currentBaseFee:"0x1",currentExcessBlobGas:"0x0",
             slotNumber:"0x1",withdrawals:[],parentBeaconBlockRoot:("0x" + ("0" * 64))},
         txs:[$tx]}' |
-        docker run --rm -i --network none --entrypoint evm ethereum/client-go:alltools-v1.17.8 \
+        docker run --rm -i --network none --entrypoint evm \
+            ethereum/client-go:alltools-v1.17.8@sha256:17440ca5ca99471286df20c351b8e62c8a478a6ecd32eebcb07c43df1697148c \
             t8n --state.fork Amsterdam --state.chainid "$EXPECTED_CHAIN_ID" --state.reward -1 \
             --input.alloc stdin --input.env stdin --input.txs stdin \
             --output.alloc stdout --output.result stdout >"$work/geth.json"
