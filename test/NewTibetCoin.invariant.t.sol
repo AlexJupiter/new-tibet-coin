@@ -136,7 +136,7 @@ contract NewTibetCoinHandler is CommonBase {
         address from = actorAddress(fromSeed);
         address to = requested[from];
         if (to == address(0) || token.lockedBalanceOf(to) != 0) return;
-        token.moveLockedGrant(from, to);
+        token.moveLockedGrant(from, to, expectedId[from]);
         expectedId[to] = expectedId[from];
         delete expectedId[from];
         originalAmount[to] = originalAmount[from];

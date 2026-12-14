@@ -157,7 +157,7 @@ contract NewTibetCoinTest is Test {
         token.permit(owner, safe, 100, deadline, v, r, s);
         vm.prank(safe);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-        token.moveLockedGrant(owner, recipient);
+        token.moveLockedGrant(owner, recipient, 1);
         assertEq(token.allowance(owner, safe), 100);
         assertEq(token.pendingGrantMove(owner), address(0));
     }

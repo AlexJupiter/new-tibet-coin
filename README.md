@@ -45,10 +45,10 @@ Alice receives **1,000 TIBET**. In this example, `GrantDistributed` gives her gr
 | Safe calls `distributeLocked(Alice, 1000 × 10¹⁸)` | 1,000 locked | Empty |
 | Safe calls `enableTransfers()` on its own | 1,000 locked | Empty |
 | Safe calls `setReleasedBps(Alice, 1, 2500)` | 250 spendable, 750 locked | Empty |
-| Alice requests custody and the Safe accepts the move | 250 spendable | 750 locked |
+| Alice requests custody and the Safe calls `moveLockedGrant(Alice, custody, 1)` | 250 spendable | 750 locked |
 | At month 3, Safe calls `setReleasedBps(custody, 1, 5000)` | 250 spendable | 250 spendable, 500 locked |
 
-The target is cumulative. A [move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) preserves the original amount, percentage and ID. A new allocation to a reused address gets a different ID, so a queued release for its predecessor reverts. Discard stale instructions and reconcile the signed roster before preparing a replacement.
+The target is cumulative. A [move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant) preserves the original amount, percentage and ID. A new allocation to a reused address gets a different ID, so queued moves and releases for its predecessor revert. Discard stale instructions and reconcile the signed roster before preparing a replacement.
 
 | At listing · 25% at Alice’s address | Month 3 · 50% at the new address |
 | --- | --- |
@@ -57,22 +57,24 @@ The target is cumulative. A [move](TRANSFER_RESTRICTIONS.md#move-a-locked-grant)
 *Unsigned form illustrations based on Safe Transaction Builder and the compiled ABI. Use the verified token on the approved network and check all three inputs.*
 
 <details>
-<summary>Safe screenshots for the original allocation and the move</summary>
+<summary>Safe examples for the original allocation and the move</summary>
 
-These are unsigned examples with local test addresses. **To Address** is the token in both forms. In the second screenshot, **to** is the dedicated wallet Alice requested. These calls occur at different steps.
+These are unsigned examples with local test addresses. **To Address** is the token in both forms. In the illustrated move form, **to** is the dedicated wallet Alice requested and **grantId** is the ID from her original allocation. These calls occur at different steps.
 
 | Distribute the 1,000 TIBET grant | Move its remaining lock after Alice’s request |
 | --- | --- |
-| ![Safe distribution screenshot with the amount in base units](docs/images/manual-grant.jpg) | ![Safe move screenshot with Alice as the source and custody as the destination](docs/images/manual-move.jpg) |
+| ![Safe distribution screenshot with the amount in base units](docs/images/manual-grant.jpg) | ![Illustrated move from Alice to custody for grant ID 1](docs/images/manual-move.svg) |
 
 </details>
 
 ### What signers and holders control
 
 - **Destination checks.** Before a distribution or move, [verify control and segregation](TRANSFER_RESTRICTIONS.md#verify-the-destination). The lock applies to the whole address. Shared pools and exchange deposits can leave someone else’s tokens frozen. The contract cannot verify beneficial ownership.
-- **Move.** Before or after listing, the holder calls `requestGrantMove(to)`. Only the Safe can execute `moveLockedGrant(from, to)` for that destination. The holder may replace the request or call `cancelGrantMove()`. A release, move or return clears it. ERC-20 approvals and permits stay separate.
+- **Move.** Before or after listing, the holder calls `requestGrantMove(to)`. Only the Safe can execute `moveLockedGrant(from, to, grantId)` for that destination and the current grant. The holder may replace the request or call `cancelGrantMove()`. A release, move or return clears it. ERC-20 approvals and permits stay separate.
 - **Return.** The holder can [return the entire lock](TRANSFER_RESTRICTIONS.md#return-a-grant-to-the-foundation-safe) to the existing Safe with `returnLockedGrant(expectedAmount)`. The grant ends. Reissuing 750 starts at 0% on a new basis, so 50% would release 375.
 - **Timing.** The Foundation keeps the timetable off-chain. A quorum can release early or omit someone. Permanent loss of quorum can leave grants locked indefinitely.
+
+Track each allocation by its indexed `grantId` in `GrantDistributed`, `ReleaseUpdated`, `LockedGrantMoved` and `LockedGrantReturned`. A move keeps the ID. A return records it one last time before any new allocation.
 
 [Safe signing guide and local rehearsal](TRANSFER_RESTRICTIONS.md) · [Automatic alternative in PR #40](https://github.com/AlexJupiter/new-tibet-coin/pull/40) · [Audit scope](AUDIT_SCOPE.md)
 

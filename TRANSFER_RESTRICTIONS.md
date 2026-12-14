@@ -40,11 +40,11 @@ A move keeps the original release schedule. The holder chooses the destination a
    ![Unsigned form example showing the destination as the only requestGrantMove input](docs/images/manual-request.svg)
 
 3. **Change or cancel.** The holder can replace the destination by requesting again or call `cancelGrantMove()` before execution. A successful move, return or percentage increase clears the pending request, even if the rounded balance stays the same. A cancellation must be confirmed before the move to prevent it. A later grant needs fresh consent.
-4. **Verify and execute from the Foundation Safe.** Confirm the live grant details, request hash, chain and full destination with the holder. Check `pendingGrantMove(from) == to`, the positive locked amount and `lockedBalanceOf(to) == 0`. If a release cleared the request, ask for a new one. In Transaction Builder target the token, select `moveLockedGrant(from, to)`, enter the grant wallet and the requested destination, and send **0 ETH**. Use a standalone transaction for each move. Simulate and check the inputs again before execution.
+4. **Verify and execute from the Foundation Safe.** Confirm the live grant details, request hash, chain and full destination with the holder. Check `pendingGrantMove(from) == to`, the positive locked amount and `lockedBalanceOf(to) == 0`. If a release cleared the request, ask for a new one. Match the third field of `grants(from)` to the ID on the original `GrantDistributed` receipt and the approved roster. In Transaction Builder target the token and select `moveLockedGrant(from, to, grantId)`. Enter the source wallet, requested destination and that unscaled ID (`1` below). Send **0 ETH**. A zero or stale ID reverts without consuming the current request. Use a standalone transaction for each move. Simulate and check the inputs again before execution.
 
-   ![Unsigned Foundation Safe example with the source wallet and requested address](docs/images/manual-move.jpg)
+   ![Illustrated Safe form with the source wallet, requested address and grant ID 1](docs/images/manual-move.svg)
 
-5. **Reconcile.** Verify `PendingGrantMoveCleared`, `LockedGrantMoved`, `Transfer`, both balances and grant records. The source grant and request must be empty. Verify that the grant ID at the new address matches the source ID recorded before the move. Update the release roster, retire pending calls for the old address and give the holder the transaction hash. An unrelated allowance stays in force until spent or revoked.
+5. **Reconcile.** Verify `PendingGrantMoveCleared`, `LockedGrantMoved(from, to, grantId, amount)`, `Transfer`, both balances and grant records. The source grant and request must be empty. Verify that the grant ID at the new address matches the source ID recorded before the move. Update the release roster, retire pending calls for the old address and give the holder the transaction hash. An unrelated allowance stays in force until spent or revoked.
 
 For a 1,000 TIBET grant at 25% released, the destination receives 750 locked TIBET and inherits the original 1,000 grant at 25%. For grant ID 1, `setReleasedBps(destination, 1, 5000)` releases another 250 and leaves 500 locked. Purchases and unspent releases stay in the source wallet.
 
@@ -54,7 +54,7 @@ For a 1,000 TIBET grant at 25% released, the destination receives 750 locked TIB
 
 1. From the grant wallet, verify the token, network and Safe. Read `lockedBalanceOf(holder)` in base units. For 750 TIBET the exact value is `750000000000000000000`.
 2. Call `returnLockedGrant(expectedAmount)` with that positive value and **0 ETH**. A mismatch reverts. Recheck the grant if anything has changed. No approval or Safe countersignature is required.
-3. Verify `LockedGrantReturned`, `Transfer` and the cleared grant and move request. Unspent releases, independent purchases and ERC-20 allowances stay in place. Remove the grant from the roster and retire pending release calls before reusing the address.
+3. Match the indexed ID in `LockedGrantReturned(holder, grantId, amount)` to the grant before return. Verify `Transfer` and the cleared grant and move request. Unspent releases, independent purchases and ERC-20 allowances stay in place. Remove the grant from the roster and retire pending release calls before reusing the address.
 
 A fresh `distributeLocked` gets a new ID and starts at 0% with a new original amount. Reissuing 750 from a 1,000 grant after its first 25% release means **5000 now releases 375**, exceeding the old 250 instalment by 125. Exactly one third cannot be expressed in whole basis points. Agree a fresh schedule for a new grant.
 
@@ -105,7 +105,7 @@ read_token 'pendingGrantMove(address)(address)' "$holder"   # destination
 holder_call 'cancelGrantMove()'
 read_token 'pendingGrantMove(address)(address)' "$holder"   # zero
 holder_call 'requestGrantMove(address)' "$destination"
-safe_call 'moveLockedGrant(address,address)' "$holder" "$destination"
+safe_call 'moveLockedGrant(address,address,uint64)' "$holder" "$destination" "$grant_id"
 read_token 'balanceOf(address)(uint256)' "$holder"               # 250 TIBET
 read_token 'lockedBalanceOf(address)(uint256)' "$destination"   # 750 TIBET
 read_token 'grants(address)(uint128,uint16,uint64)' "$destination" # 1000 × 10^18, 2500, 1

@@ -38,8 +38,10 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     event GrantDistributed(address indexed holder, uint64 indexed grantId, uint128 amount);
     event GrantMoveRequested(address indexed holder, address indexed to, uint256 amount);
     event PendingGrantMoveCleared(address indexed holder, address indexed to);
-    event LockedGrantMoved(address indexed from, address indexed to, uint256 amount);
-    event LockedGrantReturned(address indexed holder, uint256 amount);
+    event LockedGrantMoved(
+        address indexed from, address indexed to, uint64 indexed grantId, uint256 amount
+    );
+    event LockedGrantReturned(address indexed holder, uint64 indexed grantId, uint256 amount);
     event ReleaseUpdated(address indexed holder, uint64 indexed grantId, uint16 releasedBps);
 
     modifier onlyFoundation() {
@@ -101,9 +103,11 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     /// @notice Accept the holder's chosen destination and preserve the original release basis.
-    function moveLockedGrant(address from, address to) external onlyFoundation {
+    /// @param grantId ID of the source grant approved by the Safe, preserved across the move.
+    function moveLockedGrant(address from, address to, uint64 grantId) external onlyFoundation {
         uint256 locked = lockedBalanceOf(from);
         _checkGrant(to, locked);
+        require(grantId != 0 && grants[from].grantId == grantId, InvalidGrant());
         require(pendingGrantMove[from] == to, InvalidMoveRequest());
 
         _clearGrantMove(from);
@@ -111,7 +115,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         delete grants[from];
         // Move the lock even before listing, keeping ERC20 balances and votes in sync.
         super._update(from, to, locked);
-        emit LockedGrantMoved(from, to, locked);
+        emit LockedGrantMoved(from, to, grantId, locked);
     }
 
     /// @notice Return the caller's entire locked remainder to the Foundation Safe for reuse.
@@ -121,11 +125,12 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         uint256 locked = lockedBalanceOf(holder);
         require(locked != 0 && locked == expectedAmount, InvalidGrant());
 
+        uint64 grantId = grants[holder].grantId;
         _clearGrantMove(holder);
         delete grants[holder];
         // Like a grant move, this works before listing. The Safe receives no lock.
         super._update(holder, foundationSafe, locked);
-        emit LockedGrantReturned(holder, locked);
+        emit LockedGrantReturned(holder, grantId, locked);
     }
 
     function _checkGrant(address holder, uint256 amount) private view {
