@@ -1,3 +1,23 @@
+# TIBETunlocktest on Sepolia
+
+> **Test deployment only.** The token below uses the [v20 contract](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20) with only the ticker changed. This branch is for testing the grant flows. Its bytecode differs from v20.
+
+| Deployment | Value |
+| --- | --- |
+| Network | Sepolia · chain ID `11155111` |
+| Token | [`0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57`](https://sepolia.etherscan.io/address/0x892bA663Fb4B49B518Dd41E8c85c06bA0729CC57) |
+| Test Safe | [`0x407A99ABbd7Ada3456944200d697aF7b0cf5443e`](https://sepolia.etherscan.io/address/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e) |
+| Initial balance | 13,000,000,000 TIBETunlocktest in the Safe, 18 decimals |
+| Initial state | General transfers disabled |
+| Mint | [Block 12,338,192](https://sepolia.etherscan.io/tx/0x57c02ca759796a95c193d7acbd8b14946b45bde0716f44be283fd1341d552451) |
+| Verification | [Sourcify exact match](https://sourcify.dev/server/verify-ui/jobs/46ff4705-1fc5-4ef1-9d9b-37c58c1ceca1) · [Receipt and state checks](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/49385045793) |
+
+Use the **test token address above** for the [Sepolia exercises](#sepolia-only-token-exercises). If Safe Transaction Builder needs a custom ABI, paste the [test contract ABI](deployments/TIBETunlocktest.abi.json). Complete the locked-state exercises before calling `enableTransfers()`. That call is irreversible on this deployment.
+
+The original v20 guide follows for reference. Its deployment addresses, hashes and approval process refer to the unmodified candidate.
+
+---
+
 # New Tibet Coin (`TIBET`)
 
 Fixed-supply ERC-20 with direct-wallet grants released individually by the [New Tibet Foundation](https://newtibet.com/) Safe.
