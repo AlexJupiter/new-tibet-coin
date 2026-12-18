@@ -4,14 +4,32 @@
 
 ## Manual per-holder candidate
 
-**Review [`audit-candidate-v20`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20) at [`debb3ae0`](https://github.com/AlexJupiter/new-tibet-coin/commit/debb3ae09dc0dbcffedd094cfa39c426ad904799).** RC20 uses manual releases and allows one active lock per address. The experiments with [automatic schedules (#40)](https://github.com/AlexJupiter/new-tibet-coin/pull/40) and [multiple active grants per address (#44)](https://github.com/AlexJupiter/new-tibet-coin/pull/44) are outside this review.
+**Reviewed baseline [`audit-candidate-v20`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20) at [`debb3ae0`](https://github.com/AlexJupiter/new-tibet-coin/commit/debb3ae09dc0dbcffedd094cfa39c426ad904799).** RC20 uses manual releases and allows one active lock per address. The experiments with [automatic schedules (#40)](https://github.com/AlexJupiter/new-tibet-coin/pull/40) and [multiple active grants per address (#44)](https://github.com/AlexJupiter/new-tibet-coin/pull/44) are outside this review.
+
+### Focused fix review
+
+Compare the exact proposed commit with the v20 baseline above. This work is untagged. Keep the reviewed baseline intact. For a complete checkout, clone the repository and use the full review SHA provided separately.
+
+```sh
+git checkout --detach "$REVIEW_SHA"
+test "$(git rev-parse HEAD)" = "$REVIEW_SHA" || exit 1
+git submodule update --init --recursive
+git submodule status --recursive
+git diff audit-candidate-v20 HEAD -- src script scripts test
+```
+
+Check all five submodule revisions against [step 1a](docs/DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it). Stop if dependencies are missing or changed. Follow [the local checks](docs/SETUP.md#build-and-test), including both Foundry runs and Slither. Cure53 reviewed the test sources in December but could not run Foundry or Slither independently with the supplied snapshot.
+
+- **NTF-01-003.** Check the exact amount and fresh request ID independently. A cancelled, superseded or released request must stay invalid after another request to the same address, including an unchanged rounded lock. Check the clearing event precedes the replacement request, and the original grant ID survives a valid move.
+- **NTF-01-004.** Check the predicted address in the shell and the simulation. Only the validated creation may be signed and submitted. Inspect [offline signing tests](test/deploy-signing.sh) and [Anvil and Geth checks](test/deploy-preflight.sh). Confirm the production path has no browser fallback. Separately test the intended device, firmware, derivation path and provider on Sepolia.
+- **Operations.** Check the [five-field Safe form and call-only batches](docs/FOUNDATION.md#verify-safe-transactions). Record independent review results, the exact commit and public rehearsal evidence before requesting mainnet approval.
 
 Review the [per-holder grant model](docs/GRANTS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
 
 Review the movement and return paths against `test/ManualGrants.t.sol`, `test/NewTibetCoin.t.sol` and `test/NewTibetCoin.invariant.t.sol`.
 
 - Check `setReleasedBps(holder, grantId, releasedBps)` against the current nonzero ID. Verify fresh IDs on every distribution, including after return or full release, and continuity on a move. A queued release for an old allocation must revert even if the new amount and percentage match. Check the indexed IDs on `GrantDistributed`, `ReleaseUpdated`, `LockedGrantMoved` and `LockedGrantReturned` against the original allocation.
-- A holder with a positive lock can request a specific eligible destination, replace it or cancel. Only the Safe can accept the current destination with `moveLockedGrant(from, to, grantId)`. A zero or stale ID must revert without consuming a fresh request, even for identical wallets and amounts after reissue. Recheck eligibility at execution. No ERC-20 allowance or permit can authorise a move. Requests, moves and returns leave ordinary allowances untouched.
+- A holder with a positive lock can request a specific eligible destination, replace it or cancel. Only the Safe can accept the current destination with `moveLockedGrant(from, to, grantId, expectedLockedAmount, requestId)`. A zero or stale ID must revert without consuming a fresh request, even for identical wallets and amounts after reissue. Recheck eligibility at execution. No ERC-20 allowance or permit can authorise a move. Requests, moves and returns leave ordinary allowances untouched.
 - A move, return or increase in cumulative basis points clears any pending request. Include rounding cases where the locked balance stays the same, a full release, address reuse and intervening transactions. Check the request and clearing events against state.
 - Only `moveLockedGrant` and `returnLockedGrant(expectedAmount)` permit pre-listing holder debits. Both call the inherited `_update` directly. Verify unchanged supply, delegated votes, checkpoints and unrelated balances. A move carries the ID, original amount and release history to the new address, leaving no source grant.
 - Only the holder can return the full current positive lock to the immutable Foundation Safe. Check zero, partial, stale and repeated returns. The Safe receives an unrestricted balance. A reissue starts a new grant with its own release basis. Control follows the current grant address. A recipient authorised by the original holder can subsequently return the lock.
@@ -19,7 +37,7 @@ Review the movement and return paths against `test/ManualGrants.t.sol`, `test/Ne
 - Check the [deployment tests](test/deploy-preflight.sh) against the exact creation input and proposed limit. Review the Anvil receipts, independent Amsterdam Geth replay, runtime equality and gas headroom. Test stubs do not validate hardware signing, live RPC rules or the production Safe.
 - Check the standalone listing transaction and subsequent releases against the live roster. A returned grant can invalidate a queued release. Review Safe quorum, signer replacement and recovery arrangements over the whole schedule.
 
-Cure53 verified fixes on v19. RC20 still needs independent review. The remaining sections record the historical audit scope and assumptions.
+Cure53 verified the WP1 fixes on v19. The WP2 findings on v20 still need a fix review. The remaining sections record the historical audit scope and assumptions.
 
 ## Frozen version
 
