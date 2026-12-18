@@ -158,6 +158,7 @@ grep -q '^Forge gas limit to sign: 26000000$' "$work/ceiling.log"
 expect_rejection 'Forge gas limit exceeds 26000000' TEST_GAS_LIMIT=26000001
 expect_rejection 'less than 15% network headroom' TEST_ESTIMATE="$((max_estimate + 1))"
 expect_rejection 'could not hash creation input' FAIL_HASH=1
+expect_rejection 'deployer address must be checksummed' DEPLOYER=0x7e5f4552091a69125d5dfcb7b8c2659029395bdf
 expect_rejection 'expected token address' EXPECTED_TOKEN_ADDRESS="$FOUNDATION_SAFE_ADDRESS"
 expect_rejection 'expected token address' EXPECTED_NONCE=1
 next_address=$(cast compute-address "$DEPLOYER" --nonce 1 | awk '{print $NF}')

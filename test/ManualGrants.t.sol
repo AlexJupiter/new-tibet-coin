@@ -149,6 +149,8 @@ contract ManualGrantsTest is Test {
         token.moveLockedGrant(ALICE, BOB, 1, 749 ether, 2);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
         token.moveLockedGrant(ALICE, BOB, 1, 750 ether, 1);
+        vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 750 ether, 0);
         _assertRequest(BOB, 2);
         assertEq(token.balanceOf(BOB), 0);
         token.moveLockedGrant(ALICE, BOB, 1, 750 ether, 2);
@@ -195,6 +197,10 @@ contract ManualGrantsTest is Test {
         emit NewTibetCoin.GrantMoveRequested(ALICE, carol, 100, 2);
         token.requestGrantMove(carol);
         token.requestGrantMove(BOB);
+        vm.expectEmit(address(token));
+        emit NewTibetCoin.PendingGrantMoveCleared(ALICE, BOB);
+        vm.expectEmit(address(token));
+        emit NewTibetCoin.GrantMoveRequested(ALICE, BOB, 100, 4);
         token.requestGrantMove(BOB);
         vm.stopPrank();
         _assertRequest(BOB, 4);
@@ -377,6 +383,8 @@ contract ManualGrantsTest is Test {
         token.distributeLocked(ALICE, 100);
         vm.prank(ALICE);
         token.approve(address(this), 100);
+        vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 0);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
         token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
 

@@ -34,18 +34,35 @@ cat >"$work/cast" <<'MOCK'
 set -eu
 case "$1" in
     rpc) echo 'invalid opcode' >&2; exit 1 ;;
-    chain-id) echo 11155111 ;;
+    chain-id)
+        if [[ -e "$work/signed" && "$CHANGE" == chain_after_sign ]]; then echo 1; else echo 11155111; fi ;;
+    balance)
+        if [[ -n "${TEST_BALANCE:-}" ]]; then echo "$TEST_BALANCE"
+        elif [[ "$CHANGE" == balance ]]; then echo 329999999999999
+        else echo 330000000000000; fi ;;
     nonce)
         if [[ -e "$work/signed" && "$CHANGE" == pending && "$*" == *pending* ]]; then echo 4; else echo 3; fi ;;
     estimate)
-        if [[ -e "$work/signed" && "$CHANGE" == estimate ]]; then echo 140000; else echo 110000; fi ;;
+        if [[ -e "$work/signed" && "$CHANGE" == estimate_error ]]; then echo 'RPC timeout' >&2; exit 1
+        elif [[ -e "$work/signed" && "$CHANGE" == estimate ]]; then echo 140000
+        else echo 110000; fi ;;
     wallet)
         [[ "$2" == address && "$3" == "--$DEPLOYER_WALLET" ]]
+        if [[ -n "${DEPLOYER_HD_PATH:-}" ]]; then
+            [[ "$4" == --mnemonic-derivation-path && "$5" == "$DEPLOYER_HD_PATH" ]]
+        else
+            [[ $# == 3 ]]
+        fi
         if [[ "$CHANGE" == account ]]; then echo "$FOUNDATION_SAFE_ADDRESS"; else echo "$DEPLOYER"; fi ;;
     mktx)
         [[ "$2" == --rpc-url && "$3" == "$RPC_URL" && "$4" == "--$DEPLOYER_WALLET" ]]
-        [[ "$5" == --from && "$6" == "$DEPLOYER" ]]
-        shift 6
+        shift 4
+        if [[ -n "${DEPLOYER_HD_PATH:-}" ]]; then
+            [[ "$1" == --mnemonic-derivation-path && "$2" == "$DEPLOYER_HD_PATH" ]]
+            shift 2
+        fi
+        [[ "$1" == --from && "$2" == "$DEPLOYER" ]]
+        shift 2
         args=("$@")
         key=1
         case "$CHANGE" in
@@ -58,15 +75,21 @@ case "$1" in
             value) args[11]=1 ;;
             data) args[13]=0x5678 ;;
             recipient) args[12]="$FOUNDATION_SAFE_ADDRESS"; unset 'args[13]' ;;
+            access_list) args=(--access-list "[{\"address\":\"$FOUNDATION_SAFE_ADDRESS\",\"storageKeys\":[]}]" "${args[@]}") ;;
             refused) exit 1 ;;
         esac
         "$REAL_CAST" mktx --private-key "$(printf '%064d' "$key")" "${args[@]}" >"$work/signed"
+        if [[ "$CHANGE" == trailing_bytes ]]; then printf '%s00\n' "$(cat "$work/signed")" >"$work/signed"; fi
         cat "$work/signed" ;;
     publish)
         [[ "$2" == --rpc-url && "$3" == "$RPC_URL" && "$4" == --async && "$5" == "$(cat "$work/signed")" ]]
         [[ ! -e "$work/published" ]]
         touch "$work/published"
-        "$REAL_CAST" keccak "$5" ;;
+        if [[ "$CHANGE" == publish_hash ]]; then
+            echo 0x0000000000000000000000000000000000000000000000000000000000000000
+        else
+            "$REAL_CAST" keccak "$5"
+        fi ;;
     *) exec "$REAL_CAST" "$@" ;;
 esac
 MOCK
@@ -76,18 +99,25 @@ attempt() {
     rm -f "$work/simulated" "$work/signed" "$work/published"
     CHANGE="$1" scripts/deploy.sh >"$work/log" 2>&1
 }
-for change in signer chain nonce gas fee tip value data recipient pending estimate account refused; do
+for change in signer chain nonce gas fee tip value data recipient access_list trailing_bytes \
+    pending chain_after_sign estimate estimate_error balance account refused; do
     if attempt "$change" || [[ -e "$work/published" ]]; then
         echo "Unexpected broadcast for $change" >&2; exit 1
     fi
     case "$change" in
         pending) grep -q 'latest and pending' "$work/log" ;;
+        chain_after_sign) grep -q 'wrong RPC chain' "$work/log" ;;
         estimate) grep -q 'no longer has 15%' "$work/log" ;;
+        estimate_error) grep -q 'transaction was not published' "$work/log" ;;
+        balance) [[ ! -e "$work/signed" ]] && grep -q 'below maximum transaction cost' "$work/log" ;;
         account) grep -q 'hardware account' "$work/log" ;;
         refused) [[ ! -e "$work/signed" ]] ;;
         *) grep -q 'signed transaction does not match' "$work/log" || { cat "$work/log"; exit 1; } ;;
     esac
 done
+if attempt publish_hash || ! grep -q 'unexpected RPC transaction hash' "$work/log"; then
+    echo 'Unexpected acceptance of mismatched publish hash' >&2; exit 1
+fi
 for setting in APPROVED_INPUT_HASH=0x00 APPROVED_GAS_LIMIT=150001 DEPLOYER_WALLET=browser \
     EXPECTED_TOKEN_ADDRESS="$FOUNDATION_SAFE_ADDRESS" PRIORITY_FEE_WEI=3000000000; do
     rm -f "$work/simulated" "$work/signed" "$work/published"
@@ -95,6 +125,22 @@ for setting in APPROVED_INPUT_HASH=0x00 APPROVED_GAS_LIMIT=150001 DEPLOYER_WALLE
         echo "Unexpected signing for $setting" >&2; exit 1
     fi
 done
+rm -f "$work/simulated" "$work/signed" "$work/published"
+if env CHANGE=none DEPLOYER=0x7e5f4552091a69125d5dfcb7b8c2659029395bdf scripts/deploy.sh >"$work/log" 2>&1 ||
+    [[ -e "$work/simulated" || -e "$work/signed" || -e "$work/published" ]] ||
+    ! grep -q 'deployer address must be checksummed' "$work/log"; then
+    echo 'Unexpected acceptance of non-checksummed DEPLOYER' >&2; exit 1
+fi
+# Exercise 18-digit MAX_FEE_WEI (>64-bit product) with PRIORITY_FEE_WEI=0.
+if MAX_FEE_WEI=999999999999999999 PRIORITY_FEE_WEI=0 TEST_BALANCE=149999999999999999849999 \
+    attempt none || [[ -e "$work/signed" || -e "$work/published" ]]; then
+    echo 'Unexpected signing for 1-wei short big-int balance' >&2; exit 1
+fi
+MAX_FEE_WEI=999999999999999999 PRIORITY_FEE_WEI=0 TEST_BALANCE=149999999999999999850000 \
+    attempt none || { cat "$work/log"; exit 1; }
+[[ -f "$work/published" ]]
+DEPLOYER_HD_PATH="m/44'/60'/0'/0/0" attempt none || { cat "$work/log"; exit 1; }
+[[ -f "$work/published" ]]
 for wallet in ledger trezor; do
     DEPLOYER_WALLET="$wallet" attempt none || { cat "$work/log"; exit 1; }
     [[ -f "$work/published" ]]

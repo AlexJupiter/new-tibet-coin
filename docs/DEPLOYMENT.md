@@ -324,6 +324,8 @@ At **Deployer address**, paste the approved production hardware-wallet account i
 <p>Fills in the public Sepolia endpoint if you left its prompt blank.</p></li>
 <li><p><code>[[ "$DEPLOYER" =~ ^0x[[:xdigit:<wbr>]]{40}$ ]] || stop 'Invalid deployer address'</code></p>
 <p>Checks that the deployer address has <code>0x</code> followed by 40 hexadecimal characters.</p></li>
+<li><p><code>[[ "$(cast to-check-sum-address "$DEPLOYER")" == "$DEPLOYER" ]] || stop 'Deployer address must be checksummed'</code></p>
+<p>Confirms the EIP-55 checksum before locking the deployer address for this shell session.</p></li>
 <li><p><code>actual_chain=<wbr>"$(cast chain-id --rpc-url "$RPC_URL")"</code></p>
 <p>Asks the RPC provider which chain it serves.</p></li>
 <li><p><code>[[ "$actual_<wbr>chain" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'RPC returned a different chain ID'</code></p>
@@ -654,9 +656,11 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 <p>Copy the single 66-character value including <code>0x</code> from step 4a after both independent builds agree. Do not include spaces or line breaks.</p></li>
 <li><p><code>export APPROVED_GAS_LIMIT="&lt;FORGE GAS LIMIT TO SIGN&gt;"</code></p>
 <p>Use the exact decimal <strong>Forge gas limit to sign</strong> from step 4a, without commas. The network estimate and minimum are different values.</p></li>
-<li><p><code>export MAX_FEE_WEI="&lt;APPROVED MAXIMUM WEI PER GAS&gt;"</code></p>
+<li><p><code>cast base-fee latest --rpc-url "$RPC_URL"</code></p>
+<p><code>cast balance "$DEPLOYER" --block latest --rpc-url "$RPC_URL"</code></p>
+<p><code>export MAX_FEE_WEI="&lt;APPROVED MAXIMUM WEI PER GAS&gt;"</code></p>
 <p><code>export PRIORITY_FEE_WEI="&lt;APPROVED TIP IN WEI PER GAS&gt;"</code></p>
-<p>Both operators agree on current fee caps for this network. Use whole decimal wei per gas. For example, 2 gwei is 2000000000 wei. The tip cannot exceed the maximum. Multiply the gas limit by the maximum fee per gas for the maximum cost in wei. Check funding and the approved budget. Record these inputs with the device type and path.</p></li>
+<p>Read the current base fee and deployer balance in wei. Both operators agree on current fee caps for this network with headroom above the base fee. Use whole decimal wei per gas. For example, 2 gwei is 2000000000 wei. The tip cannot exceed the maximum. Multiply the gas limit by the maximum fee per gas for the maximum cost in wei; the helper rejects signing if the deployer balance is below that maximum cost. Record these inputs with the device type and path.</p></li>
 </ol>
 
 </details>

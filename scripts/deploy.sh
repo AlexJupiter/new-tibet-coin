@@ -13,6 +13,8 @@ stop() { printf 'Stop: %s\n' "$*" >&2; exit 1; }
 : "${EXPECTED_TOKEN_ADDRESS:?set the approved token address}"
 [[ "$DEPLOYER" =~ ^0x[[:xdigit:]]{40}$ && "$EXPECTED_TOKEN_ADDRESS" =~ ^0x[[:xdigit:]]{40}$ ]] ||
     stop 'invalid deployer or approved token address'
+checksummed_deployer="$(cast to-check-sum-address "$DEPLOYER")" || stop 'invalid deployer address'
+[[ "$checksummed_deployer" == "$DEPLOYER" ]] || stop 'deployer address must be checksummed'
 computed="$(cast compute-address "$DEPLOYER" --nonce "$EXPECTED_NONCE" | awk '{print $NF}')"
 [[ "$computed" =~ ^0x[[:xdigit:]]{40}$ && "$computed" == "$EXPECTED_TOKEN_ADDRESS" ]] ||
     stop 'expected token address must equal the checksummed address computed from deployer and nonce'
@@ -87,6 +89,20 @@ fi
 [[ "${MAX_FEE_WEI:-}" =~ ^[1-9][0-9]{0,17}$ && "${PRIORITY_FEE_WEI:-}" =~ ^(0|[1-9][0-9]{0,17})$ ]] ||
     stop 'enter both fees in whole decimal wei per gas'
 (( PRIORITY_FEE_WEI <= MAX_FEE_WEI )) || stop 'priority fee exceeds maximum fee'
+# Compute gas_limit * MAX_FEE_WEI exactly without overflowing 64-bit shell integers.
+if (( ${#MAX_FEE_WEI} > 9 )); then
+    fee_split=$(( ${#MAX_FEE_WEI} - 9 ))
+    fee_hi=$(( 10#${MAX_FEE_WEI:0:fee_split} ))
+    fee_lo=$(( 10#${MAX_FEE_WEI:fee_split} ))
+    low_prod=$(( gas_limit * fee_lo ))
+    printf -v max_cost '%d%09d' "$(( gas_limit * fee_hi + low_prod / 1000000000 ))" "$(( low_prod % 1000000000 ))"
+else
+    max_cost=$(( gas_limit * MAX_FEE_WEI ))
+fi
+balance="$(cast balance "$DEPLOYER" --block latest "${rpc[@]}")" || stop 'could not read deployer balance'
+[[ "$balance" =~ ^(0|[1-9][0-9]*)$ ]] || stop 'invalid deployer balance'
+(( ${#balance} > ${#max_cost} )) || { (( ${#balance} == ${#max_cost} )) && [[ ! "$balance" < "$max_cost" ]]; } ||
+    stop "deployer balance $balance wei is below maximum transaction cost $max_cost wei"
 device="$(cast wallet address "${wallet[@]}")"
 [[ "$device" == "$DEPLOYER" ]] || stop 'hardware account must equal the checksummed deployer address'
 printf 'Sign CREATE on chain %s from %s to deploy %s, value 0 ETH\n' "$EXPECTED_CHAIN_ID" "$DEPLOYER" "$computed"
@@ -119,7 +135,8 @@ cast decode-transaction --json "$raw" | jq -e \
 
 # A hardware prompt may have remained open for some time. Repeat live checks on the
 # same bytes. Never re-simulate in Forge, rebuild, or automatically retry a submission.
-fresh="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")"
+fresh="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")" ||
+    stop 'could not recheck network gas estimate; transaction was not published'
 [[ "$fresh" =~ ^[1-9][0-9]{0,11}$ ]] && (( gas_limit * 100 >= fresh * 115 )) ||
     stop 'signed transaction no longer has 15% network headroom'
 check_network
