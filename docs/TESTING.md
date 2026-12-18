@@ -459,7 +459,10 @@ Query `lockedBalanceOf` with the **Grant Receiver’s Second Address** once more
 
 ### Return and reissue
 
-1. Query `lockedBalanceOf` with the **Grant Receiver’s Second Address**. Connect that wallet to **Write Contract** or open its own Safe. Select `returnLockedGrant`, enter the full result (`1000000000000000000000`) in **expectedAmount** and execute. The token sends the lock directly to the Foundation Multisig.
+1. In **Read Contract**, query `grants` and `lockedBalanceOf` with the **Grant Receiver’s Second Address**. Connect that wallet to **Write Contract** or open its own Safe. Select `returnLockedGrant`. Enter the third result from `grants` in **grantId** and the full locked balance (`1000000000000000000000`) in **expectedAmount**. Send **0 ETH**. Check both fields and execute. The token sends the lock directly to the Foundation Multisig.
+
+   ![Example holder Safe form for returning grant ID 1 with 1,000 TIBET locked. Use the live token address and grant ID.](images/manual-return.svg)
+
 2. [Open the return transaction’s logs](#find-an-event-on-sepolia-etherscan) and find `LockedGrantReturned` with the same ID and a `Transfer` of 1,000 TIBET to the Foundation Multisig. Query `grants` with each receiver address. Both should return three zeros.
 3. In the **Foundation Multisig**, [issue 1,000 locked TIBET to the Grant Receiver’s First Address again](#issue-the-grant). Expect 1,000 locked at the first address, zero at the second and `transfersEnabled()` still `false`.
 
@@ -621,7 +624,7 @@ In the **Foundation Multisig**, select `setReleasedBps` again. The second addres
 
 ### Return the remaining 500 TIBET
 
-1. Connect the **Grant Receiver’s Second Address**. Select `returnLockedGrant`. In **expectedAmount**, enter the full `lockedBalanceOf` result for this address (`500000000000000000000`) and execute.
+1. Connect the **Grant Receiver’s Second Address**. [Open the return form](#return-and-reissue). Enter the third result from `grants` for this address in **grantId**. It must match the reissued grant from step 10a. In **expectedAmount**, enter the full `lockedBalanceOf` result (`500000000000000000000`). Send **0 ETH** and execute.
 2. [Open the return transaction’s logs](#find-an-event-on-sepolia-etherscan) and find `LockedGrantReturned` with the same ID and a `Transfer` of 500 TIBET to the Foundation Multisig.
 3. Query `grants` with each grant receiver address. Both should return three zeros. `totalSupply()` should still match step 11.
 
@@ -645,7 +648,7 @@ This test shows how to [cancel a stale release](FOUNDATION.md#resolve-a-stale-sa
 
 1. In the **Foundation Multisig**, call `distributeLocked` twice. Enter the **Grant Receiver’s First Address** in `holder` for the first grant and the **Grant Receiver’s Second Address** for the second. Enter `100000000000000000000` (100 TIBET) in `amount` for each. [Look up and record each new ID](#find-the-grant-id-on-etherscan) using its own holder address.
 2. Queue two separate `setReleasedBps` proposals in the **Foundation Multisig**. Use the first address and its new ID, then the second address and its new ID. Set `releasedBps` to `2500` for both. Check that the second proposal’s Safe nonce is one higher than the first. Leave both unexecuted.
-3. From the **Grant Receiver’s First Address**, call `returnLockedGrant(100000000000000000000)`. Query `grants` with that address and expect three zeros. The first proposal now refers to a grant that has ended.
+3. From the **Grant Receiver’s First Address**, select `returnLockedGrant`. Enter this address’s new ID from step 1 in **grantId** and `100000000000000000000` in **expectedAmount**. Execute with **0 ETH**. Query `grants` with that address and expect three zeros. The first proposal now refers to a grant that has ended.
 4. In the **Foundation Multisig**, open the first proposal, select **Reject** and choose on-chain cancellation. Sign and execute the cancellation at the first proposal’s nonce. Wait until the Safe’s next nonce equals the second proposal’s nonce.
 5. Check that `grants` still returns three zeros for the first address. Query `grants` with the **Grant Receiver’s Second Address**. Execute the second proposal only if its `holder` matches that address and its `grantId` matches the third result.
 

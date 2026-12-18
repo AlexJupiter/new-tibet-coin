@@ -19,7 +19,7 @@ The **Foundation Multisig** is the Foundation Safe named in the deployment instr
 | The Foundation Multisig [executes the move](TESTING.md#execute-the-move). | 250 spendable | 750 locked |
 | At month 3, the Foundation Multisig [raises the cumulative release to 50%](TESTING.md#raise-the-release-to-50-at-the-second-address). | 250 spendable | 250 spendable, 500 locked |
 
-The token assigns a [grant ID](TESTING.md#find-the-grant-id-on-etherscan) when the distribution succeeds. A [move](FOUNDATION.md#move-a-locked-grant) preserves that ID, the original amount and the release percentage. Reissuing a returned grant creates a new ID. Queued moves and releases for the old ID will fail. [Check the Safe nonce before replacing a stale proposal](FOUNDATION.md#resolve-a-stale-safe-transaction).
+The token assigns a [grant ID](TESTING.md#find-the-grant-id-on-etherscan) when the distribution succeeds. A [move](FOUNDATION.md#move-a-locked-grant) preserves that ID, the original amount and the release percentage. Reissuing a returned grant creates a new ID. Queued moves, releases and returns for the old ID will fail, even if the new grant has the same amount. [Check the Safe nonce before replacing a stale proposal](FOUNDATION.md#resolve-a-stale-safe-transaction).
 
 | At listing · 25% at the first address | Month 3 · 50% at the second address |
 | --- | --- |
@@ -59,7 +59,7 @@ A `Transfer` value of `1000000000000000000` records a transfer of one TIBET. A `
 | Goal | Who acts | What happens to the grant |
 | --- | --- | --- |
 | [Move the remaining lock](FOUNDATION.md#move-a-locked-grant) | The receiver requests the destination. The Foundation Multisig executes. | The ID, original amount and release history follow the lock. The first wallet keeps its spendable tokens. |
-| [Return the remaining lock](FOUNDATION.md#return-a-grant-to-the-foundation-safe) | The current receiver submits the exact locked balance. | The Foundation Multisig receives the remaining tokens. The grant ends. |
+| [Return the remaining lock](FOUNDATION.md#return-a-grant-to-the-foundation-safe) | The current receiver submits the grant ID and exact locked balance. | The Foundation Multisig receives the remaining tokens. The grant ends. |
 | [Cancel a pending move](FOUNDATION.md#move-a-locked-grant) | The current receiver calls `cancelGrantMove()` before execution. | Tokens stay put. Read `pendingGrantMove` with the current address and expect the zero address and request ID `0`. |
 
 The token accepts one outstanding lock per address. A second `distributeLocked` to the same address fails with `InvalidGrant()` while any amount is still locked. The original grant stays intact and the Foundation keeps the proposed second allocation. A fully released, moved or returned grant leaves the original address available for another distribution.
@@ -68,7 +68,7 @@ The token accepts one outstanding lock per address. A second `distributeLocked` 
 
 - **Receiving wallet.** Before sending or moving a grant, [confirm who controls the wallet](FOUNDATION.md#verify-the-destination) and that it holds funds for just that person. The lock applies to the whole address. Using an exchange deposit address or a shared pool could freeze someone else’s tokens. The Foundation [cannot recover a mistaken grant on its own](FOUNDATION.md#if-a-grant-goes-to-the-wrong-address), even before listing.
 - **Move.** Before or after listing, the holder calls `requestGrantMove(to)`. Only the Foundation Multisig can execute `moveLockedGrant(from, to, grantId, expectedLockedAmount, requestId)` for that destination and the current grant. The holder may replace the request or call `cancelGrantMove()`. A release, move or return clears it. When a move and release are both due, [move first, then release at the new address](FOUNDATION.md#move-a-locked-grant) with the same ID. ERC-20 approvals and permits stay separate.
-- **Return.** The holder can [return the entire lock](FOUNDATION.md#return-a-grant-to-the-foundation-safe) to the Foundation Multisig with `returnLockedGrant(expectedAmount)`. The grant ends. Reissuing 750 starts at 0% on a new basis, so 50% would release 375.
+- **Return.** The holder can [return the entire lock](FOUNDATION.md#return-a-grant-to-the-foundation-safe) to the Foundation Multisig with `returnLockedGrant(grantId, expectedAmount)`. The grant ends. Reissuing 750 starts at 0% on a new basis, so 50% would release 375.
 - **Timing.** The Foundation keeps the timetable off-chain. A quorum can release early or omit someone. Permanent loss of quorum can leave grants locked indefinitely.
 
 Track each allocation by its indexed `grantId` in `GrantDistributed`, `ReleaseUpdated`, `LockedGrantMoved` and `LockedGrantReturned`. A move keeps the ID. A return records it one last time before any new allocation.

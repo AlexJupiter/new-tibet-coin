@@ -1,10 +1,10 @@
 # New Tibet Coin (`TIBET`)
 
-New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https://newtibet.com/) sends grants directly to recipients’ wallets and uses its multisig to release each grant in stages.
+New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https://newtibet.com/) sends grants directly to recipients’ wallets and uses its existing **3-of-5 Foundation Safe** to release each grant in stages.
 
 > **Under review** · Proposed fixes following [audit-candidate-v20](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20)
 >
-> Cure53 verified the first two findings in v19. Its December review of v20 identified two further low-severity issues. This branch changes the move form and deployment process. It has no release tag or deployment approval. Use the [review checklist](AUDIT_SCOPE.md#manual-per-holder-candidate) before a new rehearsal.
+> Cure53 verified the first two findings in v19. Its December review of v20 identified two further low-severity issues. This branch changes the move and return forms and the deployment process. It has no release tag or deployment approval. Use the [review checklist](AUDIT_SCOPE.md#manual-per-holder-candidate) before a new rehearsal.
 
 ## Choose a guide
 
@@ -53,7 +53,7 @@ For an early investor with **1,000 TIBET** and no other activity, the percentage
 | The next quarterly release takes it to 75% | 750 | 250 |
 | The final release takes the total to 100% | 1,000 | 0 |
 
-Each address can hold one active lock. A move keeps the grant ID. Each request gets its own request ID. The Foundation approves both IDs and the exact remaining lock. A return ends the grant, and a new distribution gets a fresh ID.
+Each address can hold one active lock. A move keeps the grant ID. Each request gets its own request ID. The Foundation approves both IDs and the exact remaining lock. To return a lock, the holder provides the grant ID and exact remaining amount. A return ends the grant. A new distribution gets a fresh ID.
 
 > **Before signing a release**, [check the current wallet and grant ID](docs/FOUNDATION.md#verify-safe-transactions) against the approved record, including any move. The percentage is cumulative. Opening transfers and increasing a release are both irreversible.
 

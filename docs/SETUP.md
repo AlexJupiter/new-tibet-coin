@@ -13,6 +13,7 @@ Start here on a new Mac. Steps 1a and 1b use a pinned checkout and run locally. 
 
    ```sh
    brew install git jq pipx
+   command -v bc >/dev/null || brew install bc
    pipx ensurepath
    pipx install slither-analyzer==0.11.6
    ```
@@ -37,6 +38,7 @@ Run each command below. The versions must match before you start step 1a.
 | `slither --version` | `0.11.6` |
 | `git --version` | A version is printed |
 | `jq --version` | A version is printed |
+| `command -v bc` | A path is printed. The signing checks use this calculator for exact values in wei. |
 | `docker version` | Client and server versions are printed |
 
 Forge downloads Solidity `0.8.37` during the first build.
@@ -83,7 +85,7 @@ coverage for `src/NewTibetCoin.sol`.
 
 ## What CI verifies
 
-Run `test/deploy-preflight.sh` with Foundry, jq and Docker. CI checks that the preflight leaves the nonce and predicted address untouched, then mines a contract creation on each disposable Anvil chain. It verifies the preflight input hash and gas limit, receipt, expected address, deployed code, nonce and closed transfer gate. The test substitutes a public test key for the hardware device, exercises the production signing and publication checks and sends only to loopback. Run `bash test/deploy-signing.sh` separately for offline checks of altered signed fields, changed RPC state and device rejection. These tests simulate device responses. A physical rehearsal is still required. The network IDs model Sepolia and mainnet on loopback.
+Run `test/deploy-preflight.sh` with Foundry, jq, bc and Docker. CI checks that the preflight leaves the nonce and predicted address untouched, then mines a contract creation on each disposable Anvil chain. It verifies the preflight input hash and gas limit, receipt, expected address, deployed code, nonce and closed transfer gate. The test substitutes a public test key for the hardware device, exercises the production signing and publication checks and sends only to loopback. Run `bash test/deploy-signing.sh` separately for offline checks of altered signed fields, changes to the base fee and balance, nonce drift and device rejection. These tests simulate device responses. A physical rehearsal is still required. The network IDs model Sepolia and mainnet on loopback.
 
 Anvil 1.8.4 can underestimate Amsterdam state gas. Its optional total transaction cap is enabled only for Osaka. CI independently replays the signed Amsterdam creation offline with pinned Geth, compares runtime code and checks both the code deposit cost and 15% headroom over receipt gas. The Safe and empty system queues are test stubs. This checks the creation transaction only.
 
@@ -142,7 +144,7 @@ safe_call 'setReleasedBps(address,uint64,uint16)' "$destination" "$grant_id" 500
 read_token 'lockedBalanceOf(address)(uint256)' "$destination"    # 500 TIBET
 read_token 'spendableBalanceOf(address)(uint256)' "$destination" # 250 TIBET
 cast send --unlocked --from "$destination" --json "$token" \
-  'returnLockedGrant(uint256)' "$(cast to-wei 500)"
+  'returnLockedGrant(uint64,uint256)' "$grant_id" "$(cast to-wei 500)"
 read_token 'lockedBalanceOf(address)(uint256)' "$destination"    # zero locked
 read_token 'balanceOf(address)(uint256)' "$destination"          # 250 TIBET
 ```

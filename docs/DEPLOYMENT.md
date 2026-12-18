@@ -221,30 +221,30 @@ Run each build and test check below and save its output.
 <table>
 <thead><tr><th>Column</th><th>Expected bytes</th></tr></thead>
 <tbody>
-<tr><td>Runtime Size (B)</td><td>11,228</td></tr>
-<tr><td>Initcode Size (B)</td><td>14,530</td></tr>
+<tr><td>Runtime Size (B)</td><td>11,304</td></tr>
+<tr><td>Initcode Size (B)</td><td>14,606</td></tr>
 </tbody>
 </table>
 <p>Both sizes must match. Stop on a size mismatch, compiler errors or unexpected warnings in <code>src/NewTibetCoin.sol</code>.</p>
 </li>
 <li><p><code>forge test -vvv</code></p>
-<p>Wait for the final summary. Expect <code>46 tests passed, 0 failed, 0 skipped (46 total tests)</code>.</p>
+<p>Wait for the final summary. Expect <code>47 tests passed, 0 failed, 0 skipped (47 total tests)</code>.</p>
 <table>
 <thead><tr><th>Output section</th><th>Expected result</th></tr></thead>
 <tbody>
 <tr><td>Base token tests</td><td>18 passed</td></tr>
-<tr><td>Manual grant tests</td><td>25 passed</td></tr>
+<tr><td>Manual grant tests</td><td>26 passed</td></tr>
 <tr><td>Gas comparison tests</td><td>2 passed</td></tr>
 <tr><td>Invariant suite</td><td>1 passed, 0 failed, 0 skipped</td></tr>
 </tbody>
 </table>
-<p>The six invariant checks each show <code>[PASS]</code> inside one grouped suite. Each fuzz test must show <code>runs: 1000</code>. The invariant group must show <code>runs: 256, calls: 16384</code>. Gas, timings and individual handler call counts vary between runs.</p>
+<p>The seven invariant checks each show <code>[PASS]</code> inside one grouped suite. Each fuzz test must show <code>runs: 1000</code>. The invariant group must show <code>runs: 256, calls: 16384</code>. Gas, timings and individual handler call counts vary between runs.</p>
 <p>Save the output. Stop if a test fails, is skipped, or any of these totals differ.</p>
 </li>
 <li><p><code>forge test --hardfork amsterdam</code></p>
-<p>Run the same 46 tests under Amsterdam rules. Require zero failures and zero skips. This changes the test execution rules only. Keep the Solidity build target at <code>cancun</code>.</p></li>
+<p>Run the same 47 tests under Amsterdam rules. Require zero failures and zero skips. This changes the test execution rules only. Keep the Solidity build target at <code>cancun</code>.</p></li>
 <li><p><code>forge coverage --report summary --no-match-coverage "(script|test)/"</code></p>
-<p>For <code>src/NewTibetCoin.sol</code> expect 100% coverage of 78 lines, 90 statements, 29 branches and 15 functions.</p></li>
+<p>For <code>src/NewTibetCoin.sol</code> expect 100% coverage of 78 lines, 90 statements, 31 branches and 15 functions.</p></li>
 <li><p><code>bash test/deploy-<wbr>preflight.sh</code></p>
 <p>Runs the preflight and mines a creation transaction on each disposable Anvil chain, Amsterdam and Osaka. Geth independently replays the signed Amsterdam transaction offline. Neither test uses a public network or the operator’s wallet.</p>
 <p>Check both <code>Anvil mined CREATE</code> lines and <code>Geth Amsterdam gas used</code>. Require a successful exit and the final line <code>Local creation and preflight checks passed.</code></p>
@@ -580,7 +580,7 @@ Confirm the provider is on **Ethereum mainnet**. Complete the checks below befor
 </tbody>
 </table>
 <p>Record the ceiling and multiplier. Stop if the probe fails, the result disagrees with the network rules or the helper returns an error. Verify the provider and rerun without overriding the checks.</p>
-<p>With the exact build and Safe in step 2b, the expected creation input hash is <code>0x7c0f0d11<wbr>74784730<wbr>cadb2006<wbr>f5982162<wbr>95a52974<wbr>fef9150f<wbr>f1c59927<wbr>18d485d9</code>. Each operator must reproduce it independently from the build and ABI-encoded Safe argument. A deployment address can differ between networks even when this input hash is identical.</p>
+<p>With the exact build and Safe in step 2b, the expected creation input hash is <code>0x2b2126fa<wbr>0c147937<wbr>9ee4f4f9<wbr>effe42e0<wbr>a3086a4b<wbr>071ae2c6<wbr>0d6ebe6e<wbr>b6000889</code>. Each operator must reproduce it independently from the build and ABI-encoded Safe argument. A deployment address can differ between networks even when this input hash is identical.</p>
 <p><code>creation="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)"</code></p>
 <p><code>args="$(cast abi-encode 'constructor(address)' "$FOUNDATION_SAFE_ADDRESS")"</code></p>
 <p><code>cast keccak "${creation}${args#0x}"</code></p>
@@ -660,7 +660,7 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 <p><code>cast balance "$DEPLOYER" --block latest --rpc-url "$RPC_URL"</code></p>
 <p><code>export MAX_FEE_WEI="&lt;APPROVED MAXIMUM WEI PER GAS&gt;"</code></p>
 <p><code>export PRIORITY_FEE_WEI="&lt;APPROVED TIP IN WEI PER GAS&gt;"</code></p>
-<p>Read the current base fee and deployer balance in wei. Both operators agree on current fee caps for this network with headroom above the base fee. Use whole decimal wei per gas. For example, 2 gwei is 2000000000 wei. The tip cannot exceed the maximum. Multiply the gas limit by the maximum fee per gas for the maximum cost in wei; the helper rejects signing if the deployer balance is below that maximum cost. Record these inputs with the device type and path.</p></li>
+<p>Read the current base fee and deployer balance in wei. Both operators agree on current fee caps for this network with headroom above the base fee. Use whole decimal wei per gas. For example, 2 gwei is 2000000000 wei. The tip cannot exceed the maximum. Multiply the gas limit by the maximum fee per gas for the maximum cost in wei. Before signing and again before submission, the helper uses <code>bc</code> to check that the maximum fee covers the latest base fee and the deployer balance covers the maximum cost. A failed read or shortfall stops the run. The helper never raises an approved fee. Record these inputs with the device type and path.</p></li>
 </ol>
 
 </details>
@@ -671,7 +671,7 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 <ul>
 <li><p><code>scripts/<wbr>deploy.sh</code></p>
 <p><strong>Run once.</strong> The helper simulates once, repeats the network checks and compares the new creation hash and gas limit with the values approved in step 4a. Save the ceiling, multiplier and five lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. If a check fails, stop. Review any change with both operators before repeating step 4a.</p>
-<p>Both operators verify the chain, deployer, contract creation, zero ETH value, nonce, gas limit and fee caps. Compare the prompts with the record. Cancel on a mismatch or missing required field. Approval signs the transaction. The helper decodes those exact signed bytes and verifies the recovered signer, chain, nonce, creation data, gas, fees, empty access list, zero value and transaction hash. It rechecks network headroom and the confirmed and pending nonces before submitting the same bytes to the approved RPC.</p>
+<p>Both operators verify the chain, deployer, contract creation, zero ETH value, nonce, gas limit and fee caps. Compare the prompts with the record. Cancel on a mismatch or missing required field. Approval signs the transaction. The helper decodes those exact signed bytes and verifies the recovered signer, chain, nonce, creation data, gas, fees, empty access list, zero value and transaction hash. It rechecks network headroom, base fee, available balance and the confirmed and pending nonces before submitting the same bytes to the approved RPC.</p>
 <p>Record <code>Verified signed transaction hash:</code> and <code>Submitted transaction hash:</code>. These must match. Submission does not confirm success. Check the receipt in step 5. If submission is uncertain, use the verified signed hash to investigate before any retry. Treat any signed transaction as potentially usable until the nonce is consumed. Never share signed bytes.</p>
 <p>Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.</p>
 </li>

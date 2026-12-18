@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Approvals](DEPLOYMENT.md#before-mainnet) · [Prepare a transaction](#prepare-the-safe-transaction) · [Signing timetable](#foundation-signing-timetable) · [Queue recovery](#resolve-a-stale-safe-transaction)
 
-Use this guide for approved Foundation operations. The **Foundation Multisig** is the Safe returned by `foundationSafe()`. The **Token Contract** is the verified token address in the [deployment record](DEPLOYMENT.md#deployment-record). Use the signed allocation list for every recipient, amount, grant ID and due date.
+Use this guide for approved Foundation operations. The **Foundation Multisig** is the existing 3-of-5 Safe returned by `foundationSafe()`. Verify the [address, five owners and threshold](DEPLOYMENT.md#step-2b) on the selected network. The **Token Contract** is the verified token address in the [deployment record](DEPLOYMENT.md#deployment-record). Use the signed allocation list for every recipient, amount, grant ID and due date.
 
 > **Opening transfers and increasing a release are irreversible.** Before launch, complete the [mainnet approvals](DEPLOYMENT.md#before-mainnet) and [deployment verification](DEPLOYMENT.md#step-6). Only use approved production values. The screenshots use example addresses.
 
@@ -145,8 +145,8 @@ For a 1,000 TIBET grant at 25% released, the destination receives 750 locked TIB
 
 **A return ends the grant.** Only the holder can send the entire locked remainder to the existing `foundationSafe()`, before or after listing. The Safe can immediately redistribute those tokens. Use [a move](#move-a-locked-grant) to keep the original release terms.
 
-1. From the grant wallet, verify the token, network and Safe. Read `lockedBalanceOf(holder)` in base units. For 750 TIBET the exact value is `750000000000000000000`.
-2. Call `returnLockedGrant(expectedAmount)` with that positive value and **0 ETH**. A mismatch reverts. Recheck the grant if anything has changed. No approval or Safe countersignature is required.
+1. Verify the token, network and Foundation Safe. On Etherscan, open **Contract → Read Contract**. Enter the current holder address in `grants` and copy the third result, **grantId**. Query `lockedBalanceOf` with the same address and copy the full number as **expectedAmount**.
+2. Connect the grant wallet to **Write Contract** or use that wallet’s Safe Transaction Builder. Select `returnLockedGrant(grantId, expectedAmount)` and enter both results in order with **0 ETH**. For ID 1 with 750 TIBET locked, enter `1` and `750000000000000000000`. [See the example form](TESTING.md#return-and-reissue). The Foundation does not countersign. A mismatched ID or amount reverts, even if another grant of the same size has replaced the original.
 3. Match the indexed ID in `LockedGrantReturned(holder, grantId, amount)` to the grant before return. Verify `Transfer` and the cleared grant and move request. Unspent releases, independent purchases and ERC-20 allowances stay in place. Remove the grant from the roster and retire pending release calls before reusing the address.
 
 A fresh `distributeLocked` gets a new ID and starts at 0% with a new original amount. Reissuing 750 from a 1,000 grant after its first 25% release means **5000 now releases 375**, exceeding the old 250 instalment by 125. Exactly one third cannot be expressed in whole basis points. Agree a fresh schedule for a new grant.
