@@ -25,7 +25,7 @@ and the Safe in [step 2b](DEPLOYMENT.md#step-2b).
 
 The 1 December token is [0x26E5…9fC2](https://sepolia.etherscan.io/address/0x26E5Fa858C4231A85beE8B67D07Ac2850d959fC2).
 The 2 December token is [<code>0x8C73470F<wbr>00dBD32E<wbr>86560BEb<wbr>A10b385C<wbr>955D1ee5</code>](https://sepolia.etherscan.io/address/0x8C73470F00dBD32E86560BEbA10b385C955D1ee5).
-Both mined creation-input hashes matched the earlier reference <code>0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code>. Use the v20 hash in [step 4a](DEPLOYMENT.md#step-4) for the new candidate. Earlier checkout SHAs and
+Both mined creation-input hashes matched the earlier reference <code>0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code>. For v21, use the [solo 2-of-3 hash](SOLO-SEPOLIA.md#recalculate-the-creation-input-hash) or the [Foundation 3-of-5 hash](DEPLOYMENT.md#step-4) for the selected Safe. Earlier checkout SHAs and
 pre-signing approval records remain to be reconciled.
 
 **Historical v19 rehearsal.** The operator confirmed completion of deployment steps 1–6 on

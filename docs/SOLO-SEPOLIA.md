@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Recalculate the hash](#recalculate-the-creation-input-hash) · [Token exercises](TESTING.md) · [Foundation deployment](DEPLOYMENT.md)
 
-Use this walkthrough to practise with a fresh test token before the release candidate is frozen. **Sepolia only, chain ID `11155111`.** You can do this alone if you control **two different owner accounts** on the test Safe. Each Safe transaction still needs two approvals.
+Use [`audit-candidate-v21`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21) to rehearse with a fresh test token. **Sepolia only, chain ID `11155111`.** You can do this alone if you control **two different owner accounts** on the test Safe. Each Safe transaction still needs two approvals.
 
 | Role | What to use |
 | --- | --- |
@@ -12,9 +12,9 @@ Use this walkthrough to practise with a fresh test token before the release cand
 
 The token permanently records this Safe as its administrator and mints all 13 billion test TIBET to it. Leave the Foundation Safe and its owners untouched. The [formal rehearsal and production procedure](DEPLOYMENT.md) still requires a tagged build, two independent operators and the existing 3-of-5 Foundation Safe. A solo run cannot satisfy those approvals.
 
-## 1. Pin the build without creating a tag
+## 1. Check out audit candidate 21
 
-[Install and check the tools](SETUP.md#set-up-a-new-mac). From [PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46/commits), copy the full 40-character commit SHA you want to practise with. Confirm [Solidity CI](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) passed for that exact commit. Start a [deployment note](DEPLOYMENT.md#keep-a-deployment-note) labelled **Solo Sepolia**. Record the SHA, CI run and your name. Use the test Safe for the Safe field throughout.
+[Install and check the tools](SETUP.md#set-up-a-new-mac). Copy the full 40-character **merge commit SHA** for [PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46). The commands below check that the annotated `audit-candidate-v21` tag points to this commit. Confirm [Solidity CI](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) passed for that exact commit. Start a [deployment note](DEPLOYMENT.md#keep-a-deployment-note) labelled **Solo Sepolia**. Record the tag, SHA, CI run and your name. Use the test Safe for the Safe field throughout.
 
 Open a fresh Terminal tab in a folder that has no `new-tibet-coin-solo` subfolder. Type `bash` and press Return. Keep this shell for the whole run. Replace the placeholder below. Stop on any error or unexpected output. If a check exits Bash, start again in a fresh tab.
 
@@ -23,14 +23,14 @@ review_sha="<FULL COMMIT SHA>"
 [[ "$review_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
 git clone --no-checkout https://github.com/AlexJupiter/new-tibet-coin.git new-tibet-coin-solo || exit 1
 cd new-tibet-coin-solo || exit 1
-git checkout --detach "$review_sha" || exit 1
+git checkout --detach 'refs/tags/audit-candidate-v21^{tag}' || exit 1
 [[ "$(git rev-parse HEAD)" == "$review_sha" ]] || exit 1
 git submodule update --init --recursive || exit 1
 git status --short
 git submodule status --recursive
 ```
 
-Expect a clean checkout. Compare all five submodule revisions with the list at the end of [step 1a](DEPLOYMENT.md#step-1), then complete [step 1b, build and test](DEPLOYMENT.md#step-1b). Return here for step 2. Use the other guide’s tagged checkout and 3-of-5 settings only for a formal run.
+Expect a clean checkout. Compare all five submodule revisions with the list at the end of [step 1a](DEPLOYMENT.md#step-1), then complete [step 1b, build and test](DEPLOYMENT.md#step-1b). Return here for step 2. Use the other guide’s 3-of-5 settings only for a formal run.
 
 ## 2. Verify your Sepolia Safe
 
@@ -85,7 +85,7 @@ Use [steps 3a and 3b](DEPLOYMENT.md#step-3) in the Sepolia column. Perform the c
 
 ## Recalculate the creation-input hash
 
-The hash covers the compiled creation bytecode followed by the ABI-encoded Safe address. Changing the Safe changes this hash. The owner list and threshold are checked separately. Compare your result with the **solo Sepolia reference** for this PR.
+The hash covers the compiled creation bytecode followed by the ABI-encoded Safe address. Changing the Safe changes this hash. The owner list and threshold are checked separately. Compare your result with the **solo Sepolia reference** for v21.
 
 ```text
 0x6ddf4f82ded4e3ee4d2b2184f965e03071907c7fbc80db1f6e77a148335ebca5

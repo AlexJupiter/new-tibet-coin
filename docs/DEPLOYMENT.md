@@ -2,9 +2,9 @@
 
 [← README](../README.md) · [Setup](SETUP.md) · [Approvals](#before-mainnet) · [Deployment record](#deployment-record) · [Notes](#keep-a-deployment-note) · [Steps 1–6](#deployment-steps)
 
-> **Practising without Foundation signers?** Use the [solo Sepolia guide](SOLO-SEPOLIA.md) for the 2-of-3 test Safe and its [own creation-input hash](SOLO-SEPOLIA.md#recalculate-the-creation-input-hash). It uses an exact, tested commit and requires no release tag. The two columns below cover the formal Foundation runs with the existing 3-of-5 Safe.
+> **Practising without Foundation signers?** Use the [solo Sepolia guide](SOLO-SEPOLIA.md) for the 2-of-3 test Safe and its [own creation-input hash](SOLO-SEPOLIA.md#recalculate-the-creation-input-hash). Use the same v21 commit for both rehearsal paths. The two columns below cover the formal Foundation runs with the existing 3-of-5 Safe.
 
-**Review branch. No new release is tagged.** Use [the review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks. Wait for an approved tag and commit before the formal Sepolia rehearsal or a mainnet deployment. The [previous Sepolia deployments](HISTORY.md#recent-sepolia-deployment-attempts) use older bytecode. Keep each attempt separate. The mainnet column applies only after [production approval](#before-mainnet).
+**Sepolia rehearsal · [`audit-candidate-v21`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21).** Use [the review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks. Mainnet requires its own approved release tag. The [previous Sepolia deployments](HISTORY.md#recent-sepolia-deployment-attempts) use older bytecode. Keep each attempt separate. The mainnet column applies only after [production approval](#before-mainnet).
 
 Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 
@@ -114,7 +114,7 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 Run the commands below one at a time. Paste these exact values when Terminal asks.
 
-- **Tag:** Use the approved annotated rehearsal tag from the Foundation record. The v20 tag does not include these changes.
+- **Tag:** Enter `audit-candidate-v21` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
 - **Commit SHA:** Match the full 40-character commit behind that tag to the approved record and a successful [Solidity CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) on that commit.
 
 Save both values to Notes. An annotated tag has its own object ID. Use the commit SHA it points to, even if `main` has advanced.

@@ -47,7 +47,7 @@ Forge downloads Solidity `0.8.37` during the first build.
 
 **Deploying to Sepolia or mainnet?** Open the [deployment guide](DEPLOYMENT.md#before-you-begin) now. Start your record before checkout and follow steps 1–6 there. The instructions below are for local work.
 
-1. Follow [step 1a](DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it) for an approved tag. For an untagged review, use the [exact review commit](../AUDIT_SCOPE.md#manual-per-holder-candidate) instead. Check every dependency revision.
+1. Follow [step 1a](DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it) for an approved tag. For the [v21 fix review](../AUDIT_SCOPE.md#manual-per-holder-candidate), verify `audit-candidate-v21` against the full review commit SHA. Check every dependency revision.
 2. Continue through [step 1b](DEPLOYMENT.md#step-1b). It lists every command with its expected output, including code sizes, both test runs, coverage, the deployment preflight and Slither.
 3. Stop after Slither. To try a grant on your own machine, use the [Anvil example](#local-anvil-example) below.
 

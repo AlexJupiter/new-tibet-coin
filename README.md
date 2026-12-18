@@ -2,9 +2,9 @@
 
 New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https://newtibet.com/) sends grants directly to recipients’ wallets and uses its existing **3-of-5 Foundation Safe** to release each grant in stages.
 
-> **Under review** · Proposed fixes following [audit-candidate-v20](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20)
+> **[Audit candidate 21](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21)** · [Rehearse on Sepolia with the 2-of-3 test Safe](docs/SOLO-SEPOLIA.md) · [Formal 3-of-5 Foundation rehearsal](docs/DEPLOYMENT.md)
 >
-> Cure53 verified the first two findings in v19. Its December review of v20 identified two further low-severity issues. This branch changes the move and return forms and the deployment process. It has no release tag or deployment approval. Use the [review checklist](AUDIT_SCOPE.md#manual-per-holder-candidate) before a new rehearsal.
+> Use `audit-candidate-v21` for Sepolia rehearsal and [focused fix review](AUDIT_SCOPE.md#manual-per-holder-candidate). It changes the move and return forms and the deployment process. Cure53 verification of the two v20 fixes and Foundation approval for mainnet are still pending.
 
 ## Choose a guide
 
@@ -95,7 +95,7 @@ Cure53’s 17 December follow-up covers v20. Both findings below await independe
 | NTF-01-003 · Queued grant moves | [Verify the exact amount and the current request ID](docs/FOUNDATION.md#move-a-locked-grant). Replacing a request clears the old one, even for the same destination. |
 | NTF-01-004 · Deployment signing | [Sign the checked creation](docs/DEPLOYMENT.md#step-4b) directly on the hardware wallet. Compare the signed fields before publishing. |
 
-Review [the changes since v19](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v19...audit-candidate-v20) with the [candidate audit scope](AUDIT_SCOPE.md#manual-per-holder-candidate). The [deployment record](docs/DEPLOYMENT.md#deployment-record) lists what to verify.
+Review [the changes from v20 to v21](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v20...audit-candidate-v21) with the [candidate audit scope](AUDIT_SCOPE.md#manual-per-holder-candidate). The [deployment record](docs/DEPLOYMENT.md#deployment-record) lists what to verify.
 
 [Automated test runs](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) · [What CI checks](docs/SETUP.md#what-ci-verifies) · [Review the frozen audit baseline](AUDIT_SCOPE.md#frozen-version)
 

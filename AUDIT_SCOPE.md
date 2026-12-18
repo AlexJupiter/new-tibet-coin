@@ -8,10 +8,10 @@
 
 ### Focused fix review
 
-Compare the exact proposed commit with the v20 baseline above. This work is untagged. Keep the reviewed baseline intact. For a complete checkout, clone the repository and use the full review SHA provided separately.
+Compare [`audit-candidate-v21`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21) with the reviewed v20 baseline above. In a fresh clone, set `REVIEW_SHA` to the full commit SHA supplied for v21. The annotated tag has a separate object ID.
 
 ```sh
-git checkout --detach "$REVIEW_SHA"
+git checkout --detach 'refs/tags/audit-candidate-v21^{tag}' || exit 1
 test "$(git rev-parse HEAD)" = "$REVIEW_SHA" || exit 1
 git submodule update --init --recursive
 git submodule status --recursive
