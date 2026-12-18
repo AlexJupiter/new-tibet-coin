@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Approvals](DEPLOYMENT.md#before-mainnet) · [Prepare a transaction](#prepare-the-safe-transaction) · [Signing timetable](#foundation-signing-timetable) · [Queue recovery](#resolve-a-stale-safe-transaction)
 
-Use this guide for approved Foundation operations. The **Foundation Multisig** is the Safe returned by `foundationSafe()`. The **Token Contract** is the verified token address in the [deployment record](DEPLOYMENT.md#deployment-record). Use the signed allocation list for every recipient, amount, grant ID and due date.
+Use this guide for approved Foundation operations. The **Foundation Multisig** is the existing 3-of-5 Safe returned by `foundationSafe()`. Verify the [address, five owners and threshold](DEPLOYMENT.md#step-2b) on the selected network. The **Token Contract** is the verified token address in the [deployment record](DEPLOYMENT.md#deployment-record). Use the signed allocation list for every recipient, amount, grant ID and due date.
 
 > **Opening transfers and increasing a release are irreversible.** Before launch, complete the [mainnet approvals](DEPLOYMENT.md#before-mainnet) and [deployment verification](DEPLOYMENT.md#step-6). Only use approved production values. The screenshots use example addresses.
 
@@ -23,13 +23,13 @@ Open **New transaction → Transaction Builder** in the Foundation Multisig. Pas
 | `distributeLocked` | `holder`, `amount` in base units | Check the full recipient address and confirm `lockedBalanceOf(holder)` is zero. The contract assigns the new ID. |
 | `enableTransfers` | None | Confirm launch approval. Submit this call separately with zero ETH. |
 | `setReleasedBps` | `holder`, `grantId`, `releasedBps` | Match the current address, third result of `grants(holder)`, due date and cumulative target. |
-| `moveLockedGrant` | `from`, `to`, `grantId` | Match `pendingGrantMove(from)` to `to`. Check the destination, current ID and remaining lock again before execution. |
+| `moveLockedGrant` | `from`, `to`, `grantId`, `expectedLockedAmount`, `requestId` | Check both results of `pendingGrantMove(from)`, the original grant ID and the exact remaining lock. |
 
 The grant receiver signs move requests, cancellations of those requests and returns from the wallet holding the grant. Signers must never request a receiver’s private key.
 
 **Read a grant before signing.** On the verified Token Contract in Etherscan, select **Contract → Read Contract → grants**. Paste the current receiver’s address and choose **Query**. Compare the original amount, cumulative release and grant ID with the approved record. If the ID is zero or any field differs, stop and resolve the discrepancy.
 
-**Check a move request.** Open the request transaction’s **Logs** tab. Find `GrantMoveRequested` from the Token Contract and compare its holder, destination and amount with the receiver’s instructions. Then query `pendingGrantMove` with the current holder’s address. Only proceed if the live result still matches the agreed destination and `lockedBalanceOf` at that destination is zero.
+**Check a move request.** In the holder’s transaction, open **Logs → GrantMoveRequested**. Check the emitting token, holder, destination, amount and request ID. In the verified token’s **Contract → Read Contract**, query `pendingGrantMove` with the source address. Both the destination and request ID must match. Check the source lock against the event amount and confirm the destination has no lock. A historical log alone cannot establish current consent.
 
 ## Verify the destination
 
@@ -52,8 +52,8 @@ These are Foundation signing rules. There is no on-chain recipient opt-in. Once 
 
 ## Verify Safe transactions
 
-1. **Direct calls.** Verify chain, Safe address, nonce, token target, `CALL`, 0 ETH and decoded calldata against the approved roster. The standalone listing transaction must contain only `0xaf35c6c7`. A separate release uses `setReleasedBps(address,uint64,uint16)` (`0x3f63fc96`). Confirm current holder, grant ID, current and target cumulative basis points, and due date. A standalone move uses `moveLockedGrant(address,address,uint64)` (`0x0bf69ac6`). Verify the source, live requested destination and original grant ID against the signed roster. Discard old two-input move proposals.
-2. **Batches.** For distributions or small later release batches, verify the outer 0 ETH `DELEGATECALL` to the independently verified Safe MultiSend or MultiSendCallOnly deployment for this chain and Safe version. Decode `multiSend(bytes)` and check the count and order. Every inner operation must be a 0 ETH `CALL` to the verified token. Check each selector and all arguments. Reject unexpected calls, nesting, delegates and trailing data. Keep moves separate because holders can cancel or replace requests.
+1. **Direct calls.** Verify chain, Safe address, nonce, token target, `CALL`, 0 ETH and decoded calldata against the approved roster. The standalone listing transaction must contain only `0xaf35c6c7`. A separate release uses `setReleasedBps(address,uint64,uint16)` (`0x3f63fc96`). Confirm current holder, grant ID, current and target cumulative basis points, and due date. A standalone move uses `moveLockedGrant(address,address,uint64,uint256,uint64)` (`0x8c7e48b7`). Verify the source, destination, original grant ID, exact locked base units and live request ID. Discard older move forms and proposals.
+2. **Batches.** For distributions or small later release batches, verify the outer 0 ETH `DELEGATECALL` to the independently verified Safe `MultiSendCallOnly` deployment for this chain and Safe version. Reject the general-purpose `MultiSend` contract. If the wallet cannot use the verified call-only contract, make separate transactions. Decode `multiSend(bytes)` and check the count and order. Every inner operation must be a 0 ETH `CALL` to the verified token. Check each selector and all arguments. Reject unexpected calls, nesting, delegates and trailing data. Keep moves separate because holders can cancel or replace requests.
 3. **Before execution.** Compare the decoded transaction and Safe transaction hash independently, simulate, then recheck the live records. A stale entry reverts the whole batch. Follow the [stale transaction procedure](#resolve-a-stale-safe-transaction). Never swap in a new grant ID without reconciling the allocation.
 4. **After execution.** Confirm Safe execution success, token events and resulting readbacks. Reconcile the indexed `grantId` in `LockedGrantMoved` or `LockedGrantReturned` against the pre-execution record. A mined outer transaction alone does not establish that the inner calls succeeded.
 
@@ -120,10 +120,22 @@ If the release already executed, it cleared the pending request. Recheck the rem
 
    ![Unsigned form example showing the destination as the only requestGrantMove input](images/manual-request.svg)
 
-3. **Change or cancel.** The holder can replace the destination by requesting again or call `cancelGrantMove()` before execution. A successful move, return or percentage increase clears the pending request, even if the rounded balance stays the same. A cancellation must be confirmed before the move to prevent it. A later grant needs fresh consent.
-4. **Verify and execute from the Foundation Safe.** Confirm the live grant details, request hash, chain and full destination with the holder. Check `pendingGrantMove(from) == to`, the positive locked amount and `lockedBalanceOf(to) == 0`. If a release cleared the request, ask for a new one. Match the third field of `grants(from)` to the ID on the original `GrantDistributed` receipt and the approved roster. In Transaction Builder target the token and select `moveLockedGrant(from, to, grantId)`. Enter the source wallet, requested destination and that unscaled ID (`1` below). Send **0 ETH**. A zero or stale ID reverts without consuming the current request. Use a standalone transaction for each move. Simulate and check the inputs again before execution.
+3. **Change or cancel.** The holder can replace the destination by requesting again or call `cancelGrantMove()` before execution. A successful move, return or percentage increase clears the pending request, even if the rounded balance stays the same. A cancellation must be confirmed before the move to prevent it. A replacement emits `PendingGrantMoveCleared` before `GrantMoveRequested`. Even a repeated request for the same address and amount requires a fresh Safe proposal and signatures. A later grant needs fresh consent.
+4. **Verify and execute from the Foundation Safe.** Open the verified token on Etherscan and choose **Contract → Read Contract**. In Safe, choose **Apps → Transaction Builder**, paste the token contract into **To Address** and choose `moveLockedGrant`. Enter the following five fields.
 
-   ![Illustrated Safe form with the source wallet, requested address and grant ID 1](images/manual-move.svg)
+   | Safe input | Where to get it |
+   | --- | --- |
+   | `from` | The current holder on the Foundation’s grant record. Confirm it with the holder. |
+   | `to` | First result of `pendingGrantMove(from)`. Match it to the verified destination and latest request. |
+   | `grantId` | Third result of `grants(from)`. Match it to the original distribution. |
+   | `expectedLockedAmount` | Entire `lockedBalanceOf(from)` result. Copy all digits exactly. For 750 TIBET enter `750000000000000000000`. |
+   | `requestId` | Second result of `pendingGrantMove(from)`. Match it to the latest `GrantMoveRequested` event. Enter the unscaled number. |
+
+   Check `lockedBalanceOf(to)` is zero. Both IDs and the source lock must be positive. Compare the request hash with the holder, simulate the single call with **0 ETH** and recheck the five fields before execution. Stop on any difference and [resolve the old Safe proposal](#resolve-a-stale-safe-transaction). Never reuse signatures or guess a new ID. A failed move leaves the live request intact.
+
+   ![Illustrated Safe move of 750 TIBET with example grant ID 1 and request ID 2](images/manual-move-partial.svg)
+
+   *Example after a 25% release. Copy the live values for your own grant.*
 
 5. **Reconcile.** Verify `PendingGrantMoveCleared`, `LockedGrantMoved(from, to, grantId, amount)`, `Transfer`, both balances and grant records. The source grant and request must be empty. Verify that the grant ID at the new address matches the source ID recorded before the move. Update the release roster, retire pending calls for the old address and give the holder the transaction hash. An unrelated allowance stays in force until spent or revoked.
 
@@ -133,8 +145,8 @@ For a 1,000 TIBET grant at 25% released, the destination receives 750 locked TIB
 
 **A return ends the grant.** Only the holder can send the entire locked remainder to the existing `foundationSafe()`, before or after listing. The Safe can immediately redistribute those tokens. Use [a move](#move-a-locked-grant) to keep the original release terms.
 
-1. From the grant wallet, verify the token, network and Safe. Read `lockedBalanceOf(holder)` in base units. For 750 TIBET the exact value is `750000000000000000000`.
-2. Call `returnLockedGrant(expectedAmount)` with that positive value and **0 ETH**. A mismatch reverts. Recheck the grant if anything has changed. No approval or Safe countersignature is required.
+1. Verify the token, network and Foundation Safe. On Etherscan, open **Contract → Read Contract**. Enter the current holder address in `grants` and copy the third result, **grantId**. Query `lockedBalanceOf` with the same address and copy the full number as **expectedAmount**.
+2. Connect the grant wallet to **Write Contract** or use that wallet’s Safe Transaction Builder. Select `returnLockedGrant(grantId, expectedAmount)` and enter both results in order with **0 ETH**. For ID 1 with 750 TIBET locked, enter `1` and `750000000000000000000`. [See the example form](TESTING.md#return-and-reissue). The Foundation does not countersign. A mismatched ID or amount reverts, even if another grant of the same size has replaced the original.
 3. Match the indexed ID in `LockedGrantReturned(holder, grantId, amount)` to the grant before return. Verify `Transfer` and the cleared grant and move request. Unspent releases, independent purchases and ERC-20 allowances stay in place. Remove the grant from the roster and retire pending release calls before reusing the address.
 
 A fresh `distributeLocked` gets a new ID and starts at 0% with a new original amount. Reissuing 750 from a 1,000 grant after its first 25% release means **5000 now releases 375**, exceeding the old 250 instalment by 125. Exactly one third cannot be expressed in whole basis points. Agree a fresh schedule for a new grant.

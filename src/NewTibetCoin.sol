@@ -15,6 +15,12 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     address public immutable foundationSafe;
     bool public transfersEnabled;
     uint64 private _lastGrantId;
+    uint64 private _lastMoveRequestId; // Never reset on cancellation, release or wallet reuse.
+
+    struct MoveRequest {
+        address to;
+        uint64 requestId;
+    }
 
     struct Grant {
         uint128 amount;
@@ -23,7 +29,7 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     mapping(address => Grant) public grants;
-    mapping(address => address) public pendingGrantMove;
+    mapping(address => MoveRequest) public pendingGrantMove;
 
     error InvalidGrant();
     error InvalidRelease();
@@ -36,7 +42,9 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     event TransfersEnabled();
     event GrantDistributed(address indexed holder, uint64 indexed grantId, uint128 amount);
-    event GrantMoveRequested(address indexed holder, address indexed to, uint256 amount);
+    event GrantMoveRequested(
+        address indexed holder, address indexed to, uint256 amount, uint64 indexed requestId
+    );
     event PendingGrantMoveCleared(address indexed holder, address indexed to);
     event LockedGrantMoved(
         address indexed from, address indexed to, uint64 indexed grantId, uint256 amount
@@ -83,19 +91,21 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
         address holder = _msgSender();
         uint256 locked = lockedBalanceOf(holder);
         _checkGrant(to, locked);
-        pendingGrantMove[holder] = to;
-        emit GrantMoveRequested(holder, to, locked);
+        _clearGrantMove(holder);
+        uint64 requestId = ++_lastMoveRequestId;
+        pendingGrantMove[holder] = MoveRequest(to, requestId);
+        emit GrantMoveRequested(holder, to, locked, requestId);
     }
 
     /// @notice Withdraw your pending request before the Safe executes it.
     function cancelGrantMove() external {
         address holder = _msgSender();
-        require(pendingGrantMove[holder] != address(0), InvalidMoveRequest());
+        require(pendingGrantMove[holder].to != address(0), InvalidMoveRequest());
         _clearGrantMove(holder);
     }
 
     function _clearGrantMove(address holder) private {
-        address to = pendingGrantMove[holder];
+        address to = pendingGrantMove[holder].to;
         if (to != address(0)) {
             delete pendingGrantMove[holder];
             emit PendingGrantMoveCleared(holder, to);
@@ -104,11 +114,21 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
 
     /// @notice Accept the holder's chosen destination and preserve the original release basis.
     /// @param grantId ID of the source grant approved by the Safe, preserved across the move.
-    function moveLockedGrant(address from, address to, uint64 grantId) external onlyFoundation {
+    /// @param expectedLockedAmount Entire remaining lock in base units, as reviewed by the Safe.
+    /// @param requestId The specific holder request reviewed by the Safe, even for identical moves.
+    function moveLockedGrant(
+        address from,
+        address to,
+        uint64 grantId,
+        uint256 expectedLockedAmount,
+        uint64 requestId
+    ) external onlyFoundation {
         uint256 locked = lockedBalanceOf(from);
         _checkGrant(to, locked);
         require(grantId != 0 && grants[from].grantId == grantId, InvalidGrant());
-        require(pendingGrantMove[from] == to, InvalidMoveRequest());
+        require(locked == expectedLockedAmount, InvalidGrant());
+        MoveRequest memory request = pendingGrantMove[from];
+        require(request.to == to && request.requestId == requestId, InvalidMoveRequest());
 
         _clearGrantMove(from);
         grants[to] = grants[from];
@@ -119,13 +139,13 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     /// @notice Return the caller's entire locked remainder to the Foundation Safe for reuse.
+    /// @param grantId ID of the caller's grant, to protect a later grant of the same size.
     /// @param expectedAmount Exact locked balance in base units. Partial returns are invalid.
-    function returnLockedGrant(uint256 expectedAmount) external {
+    function returnLockedGrant(uint64 grantId, uint256 expectedAmount) external {
         address holder = _msgSender();
         uint256 locked = lockedBalanceOf(holder);
         require(locked != 0 && locked == expectedAmount, InvalidGrant());
-
-        uint64 grantId = grants[holder].grantId;
+        require(grantId != 0 && grants[holder].grantId == grantId, InvalidGrant());
         _clearGrantMove(holder);
         delete grants[holder];
         // Like a grant move, this works before listing. The Safe receives no lock.

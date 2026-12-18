@@ -13,9 +13,20 @@ contract NewTibetCoinHandler is CommonBase {
         "Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)"
     );
 
+    struct Move {
+        address from;
+        address to;
+        uint64 grantId;
+        uint256 amount;
+        uint64 requestId;
+    }
+
+    Move[] internal history;
+    bool public invalidMoveAccepted;
     bool public forbiddenDebit;
     bool public releaseObserved;
     uint64 internal lastId;
+    mapping(address => uint64) public requestedId;
     mapping(address => uint64) public expectedId;
     mapping(address => uint128) public originalAmount;
     mapping(address => uint16) public expectedBps;
@@ -113,6 +124,7 @@ contract NewTibetCoinHandler is CommonBase {
         token.setReleasedBps(holder, expectedId[holder], next);
         expectedBps[holder] = next;
         delete requested[holder];
+        delete requestedId[holder];
     }
 
     function requestMove(uint256 fromSeed, uint256 toSeed) external {
@@ -122,6 +134,27 @@ contract NewTibetCoinHandler is CommonBase {
         vm.prank(from);
         token.requestGrantMove(to);
         requested[from] = to;
+        // The model counts every request, including cancellations and identical replacements.
+        uint64 id = uint64(history.length + 1);
+        requestedId[from] = id;
+        history.push(Move(from, to, expectedId[from], token.lockedBalanceOf(from), id));
+    }
+
+    // Replay old Safe calldata across releases, cancellations, moves and wallet reuse.
+    // If still live, change exactly one field. Even a successful no-op is a failure.
+    function rejectInvalidMove(uint256 index, uint8 field) external {
+        if (history.length == 0) return;
+        Move memory m = history[index % history.length];
+        if (requestedId[m.from] == m.requestId) {
+            if (field % 3 == 0) ++m.amount;
+            else if (field % 3 == 1) ++m.grantId;
+            else --m.requestId;
+        }
+        // Reverts roll back all token state. Record unexpected success outside the call
+        // so the invariant sees it even with fail_on_revert disabled.
+        try token.moveLockedGrant(m.from, m.to, m.grantId, m.amount, m.requestId) {
+            invalidMoveAccepted = true;
+        } catch { }
     }
 
     function cancelMove(uint256 actorSeed) external {
@@ -130,13 +163,16 @@ contract NewTibetCoinHandler is CommonBase {
         vm.prank(from);
         token.cancelGrantMove();
         delete requested[from];
+        delete requestedId[from];
     }
 
     function moveGrant(uint256 fromSeed) external {
         address from = actorAddress(fromSeed);
         address to = requested[from];
         if (to == address(0) || token.lockedBalanceOf(to) != 0) return;
-        token.moveLockedGrant(from, to, expectedId[from]);
+        token.moveLockedGrant(
+            from, to, expectedId[from], token.lockedBalanceOf(from), requestedId[from]
+        );
         expectedId[to] = expectedId[from];
         delete expectedId[from];
         originalAmount[to] = originalAmount[from];
@@ -144,6 +180,7 @@ contract NewTibetCoinHandler is CommonBase {
         delete originalAmount[from];
         delete expectedBps[from];
         delete requested[from];
+        delete requestedId[from];
     }
 
     function returnGrant(uint256 actorSeed) external {
@@ -151,11 +188,12 @@ contract NewTibetCoinHandler is CommonBase {
         uint256 locked = token.lockedBalanceOf(holder);
         if (locked == 0) return;
         vm.prank(holder);
-        token.returnLockedGrant(locked);
+        token.returnLockedGrant(expectedId[holder], locked);
         delete expectedId[holder];
         delete originalAmount[holder];
         delete expectedBps[holder];
         delete requested[holder];
+        delete requestedId[holder];
     }
 
     function actorAddress(uint256 seed) public view returns (address) {
@@ -176,7 +214,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         token = new NewTibetCoin(address(handler));
         handler.initialize(token);
 
-        bytes4[] memory selectors = new bytes4[](13);
+        bytes4[] memory selectors = new bytes4[](14);
         selectors[0] = handler.distribute.selector;
         selectors[1] = handler.burnFromFoundation.selector;
         selectors[2] = handler.approve.selector;
@@ -190,6 +228,7 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         selectors[10] = handler.cancelMove.selector;
         selectors[11] = handler.moveGrant.selector;
         selectors[12] = handler.returnGrant.selector;
+        selectors[13] = handler.rejectInvalidMove.selector;
         targetContract(address(handler));
         targetSelector(FuzzSelector({ addr: address(handler), selectors: selectors }));
     }
@@ -206,12 +245,18 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
         if (handler.releaseObserved()) assertTrue(token.transfersEnabled());
     }
 
+    function invariant_StaleOrAlteredMovesAlwaysRevert() public view {
+        assertFalse(handler.invalidMoveAccepted());
+    }
+
     function invariant_GrantProgressAndHolderFloors() public view {
         for (uint256 i; i < 3; ++i) {
             address who = handler.actorAddress(i);
             (uint128 amount, uint16 bps, uint64 grantId) = token.grants(who);
             assertEq(grantId, handler.expectedId(who));
-            assertEq(token.pendingGrantMove(who), handler.requested(who));
+            (address destination, uint64 requestId) = token.pendingGrantMove(who);
+            assertEq(destination, handler.requested(who));
+            assertEq(requestId, handler.requestedId(who));
             assertEq(token.allowance(who, address(handler)), handler.expectedAllowance(who));
             assertEq(amount, handler.originalAmount(who));
             assertEq(bps, handler.expectedBps(who));

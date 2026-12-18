@@ -13,6 +13,7 @@ Start here on a new Mac. Steps 1a and 1b use a pinned checkout and run locally. 
 
    ```sh
    brew install git jq pipx
+   command -v bc >/dev/null || brew install bc
    pipx ensurepath
    pipx install slither-analyzer==0.11.6
    ```
@@ -37,6 +38,7 @@ Run each command below. The versions must match before you start step 1a.
 | `slither --version` | `0.11.6` |
 | `git --version` | A version is printed |
 | `jq --version` | A version is printed |
+| `command -v bc` | A path is printed. The signing checks use this calculator for exact values in wei. |
 | `docker version` | Client and server versions are printed |
 
 Forge downloads Solidity `0.8.37` during the first build.
@@ -45,7 +47,7 @@ Forge downloads Solidity `0.8.37` during the first build.
 
 **Deploying to Sepolia or mainnet?** Open the [deployment guide](DEPLOYMENT.md#before-you-begin) now. Start your record before checkout and follow steps 1–6 there. The instructions below are for local work.
 
-1. Follow [step 1a](DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it) using the Sepolia rehearsal column for RC20. Check the tag, full commit SHA and every dependency revision.
+1. Follow [step 1a](DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it) for an approved tag. For the [v21 fix review](../AUDIT_SCOPE.md#manual-per-holder-candidate), verify `audit-candidate-v21` against the full review commit SHA. Check every dependency revision.
 2. Continue through [step 1b](DEPLOYMENT.md#step-1b). It lists every command with its expected output, including code sizes, both test runs, coverage, the deployment preflight and Slither.
 3. Stop after Slither. To try a grant on your own machine, use the [Anvil example](#local-anvil-example) below.
 
@@ -83,7 +85,7 @@ coverage for `src/NewTibetCoin.sol`.
 
 ## What CI verifies
 
-Run `test/deploy-preflight.sh` with Foundry, jq and Docker. CI checks that the preflight leaves the nonce and predicted address untouched, then mines a contract creation on each disposable Anvil chain. It verifies the preflight input hash and gas limit, receipt, expected address, deployed code, nonce and closed transfer gate. Only the built-in local account signs. The network IDs model Sepolia and mainnet on loopback.
+Run `test/deploy-preflight.sh` with Foundry, jq, bc and Docker. CI checks that the preflight leaves the nonce and predicted address untouched, then mines a contract creation on each disposable Anvil chain. It verifies the preflight input hash and gas limit, receipt, expected address, deployed code, nonce and closed transfer gate. The test substitutes a public test key for the hardware device, exercises the production signing and publication checks and sends only to loopback. Run `bash test/deploy-signing.sh` separately for offline checks of altered signed fields, changes to the base fee and balance, nonce drift and device rejection. These tests simulate device responses. A physical rehearsal is still required. The network IDs model Sepolia and mainnet on loopback.
 
 Anvil 1.8.4 can underestimate Amsterdam state gas. Its optional total transaction cap is enabled only for Osaka. CI independently replays the signed Amsterdam creation offline with pinned Geth, compares runtime code and checks both the code deposit cost and 15% headroom over receipt gas. The Safe and empty system queues are test stubs. This checks the creation transaction only.
 
@@ -125,11 +127,14 @@ read_token 'spendableBalanceOf(address)(uint256)' "$holder"  # 250 TIBET
 destination=$(cast rpc eth_accounts | jq -r '.[2]')
 holder_call() { cast send --unlocked --from "$holder" --json "$token" "$@"; }
 holder_call 'requestGrantMove(address)' "$destination"
-read_token 'pendingGrantMove(address)(address)' "$holder"   # destination
+read_token 'pendingGrantMove(address)(address,uint64)' "$holder"   # destination and request ID 1
 holder_call 'cancelGrantMove()'
-read_token 'pendingGrantMove(address)(address)' "$holder"   # zero
+read_token 'pendingGrantMove(address)(address,uint64)' "$holder"   # zero address and ID 0
 holder_call 'requestGrantMove(address)' "$destination"
-safe_call 'moveLockedGrant(address,address,uint64)' "$holder" "$destination" "$grant_id"
+request_id=$(read_token 'pendingGrantMove(address)(address,uint64)' "$holder" | awk 'NR == 2 {print $1}')
+locked=$(read_token 'lockedBalanceOf(address)(uint256)' "$holder" | awk 'NR == 1 {print $1}')
+test "$request_id" = 2 && test "$locked" = "$(cast to-wei 750)" || exit 1
+safe_call 'moveLockedGrant(address,address,uint64,uint256,uint64)' "$holder" "$destination" "$grant_id" "$locked" "$request_id"
 read_token 'balanceOf(address)(uint256)' "$holder"               # 250 TIBET
 read_token 'lockedBalanceOf(address)(uint256)' "$destination"   # 750 TIBET
 read_token 'grants(address)(uint128,uint16,uint64)' "$destination" # 1000 × 10^18, 2500, 1
@@ -139,8 +144,8 @@ safe_call 'setReleasedBps(address,uint64,uint16)' "$destination" "$grant_id" 500
 read_token 'lockedBalanceOf(address)(uint256)' "$destination"    # 500 TIBET
 read_token 'spendableBalanceOf(address)(uint256)' "$destination" # 250 TIBET
 cast send --unlocked --from "$destination" --json "$token" \
-  'returnLockedGrant(uint256)' "$(cast to-wei 500)"
-read_token 'lockedBalanceOf(address)(uint256)' "$destination"    # zero
+  'returnLockedGrant(uint64,uint256)' "$grant_id" "$(cast to-wei 500)"
+read_token 'lockedBalanceOf(address)(uint256)' "$destination"    # zero locked
 read_token 'balanceOf(address)(uint256)' "$destination"          # 250 TIBET
 ```
 

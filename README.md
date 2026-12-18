@@ -1,16 +1,17 @@
 # New Tibet Coin (`TIBET`)
 
-New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https://newtibet.com/) sends grants directly to recipients’ wallets and uses its multisig to release each grant in stages.
+New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https://newtibet.com/) sends grants directly to recipients’ wallets and uses its existing **3-of-5 Foundation Safe** to release each grant in stages.
 
-> **Release candidate · [audit-candidate-v20](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20)**
+> **[Audit candidate 21](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21)** · [Rehearse on Sepolia with the 2-of-3 test Safe](docs/SOLO-SEPOLIA.md) · [Formal 3-of-5 Foundation rehearsal](docs/DEPLOYMENT.md)
 >
-> This revision introduces manual grant releases. The Cure53 report covers v19. Independent review of v20 and a public Sepolia rehearsal are still pending. Mainnet deployment needs separate Foundation approval.
+> Use `audit-candidate-v21` for Sepolia rehearsal and [focused fix review](AUDIT_SCOPE.md#manual-per-holder-candidate). It changes the move and return forms and the deployment process. Cure53 verification of the two v20 fixes and Foundation approval for mainnet are still pending.
 
 ## Choose a guide
 
 | I want to… | Start here |
 | --- | --- |
 | Install the tools and run the automated tests | [Setup and build](docs/SETUP.md) · [Local grant rehearsal](docs/SETUP.md#local-anvil-example) |
+| Practise on Sepolia without Foundation signers | [Solo rehearsal with the 2-of-3 test Safe](docs/SOLO-SEPOLIA.md) · [Recalculate the creation-input hash](docs/SOLO-SEPOLIA.md#recalculate-the-creation-input-hash) |
 | Deploy and verify the token | [Steps 1–6](docs/DEPLOYMENT.md) · [Deployment note](docs/DEPLOYMENT.md#keep-a-deployment-note) · [Mainnet approvals](docs/DEPLOYMENT.md#before-mainnet) |
 | Test a verified deployment on Sepolia | [Steps 7–12 with screenshots](docs/TESTING.md) · [Grant walkthrough](docs/TESTING.md#10a-rehearse-a-locked-grant-before-listing) |
 | Understand a locked balance or change wallets | [Grants and releases](docs/GRANTS.md) · [Move or return a grant](docs/GRANTS.md#move-or-return-a-grant) |
@@ -18,7 +19,7 @@ New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https:
 | Review the security work | [Audit scope](AUDIT_SCOPE.md) · [Cure53 report for v19](audits/NTF-01-report.v2.pdf) |
 | Check an earlier deployment | [Sepolia history and receipts](docs/HISTORY.md) |
 
-**First deployment?** Start with setup and follow steps 1–6 in order. Keep the same Terminal tab open. Only the Sepolia rehearsal continues to steps 7–12.
+**First deployment?** For individual practice, start with the [solo Sepolia guide](docs/SOLO-SEPOLIA.md). For the formal Foundation rehearsal or mainnet, start with setup and follow steps 1–6 in order. Keep the same Terminal tab open. Only the Sepolia rehearsal continues to steps 7–12.
 
 **Already testing a grant?** [Identify the four addresses](docs/TESTING.md#which-address-goes-where), [find a grant ID](docs/TESTING.md#find-the-grant-id-on-etherscan) or [read a move request on Etherscan](docs/TESTING.md#find-grantmoverequested-on-etherscan).
 
@@ -53,7 +54,7 @@ For an early investor with **1,000 TIBET** and no other activity, the percentage
 | The next quarterly release takes it to 75% | 750 | 250 |
 | The final release takes the total to 100% | 1,000 | 0 |
 
-In RC20 each address can hold one active lock. A move keeps the grant ID. A return ends the grant, and a new distribution gets a fresh ID.
+Each address can hold one active lock. A move keeps the grant ID. Each request gets its own request ID. The Foundation approves both IDs and the exact remaining lock. To return a lock, the holder provides the grant ID and exact remaining amount. A return ends the grant. A new distribution gets a fresh ID.
 
 > **Before signing a release**, [check the current wallet and grant ID](docs/FOUNDATION.md#verify-safe-transactions) against the approved record, including any move. The percentage is cumulative. Opening transfers and increasing a release are both irreversible.
 
@@ -73,9 +74,11 @@ Steps 7–12 are for Sepolia only. For a live release, follow the [Foundation si
 | <a id="12-move-a-partially-released-grant-and-exercise-the-safe-queue"></a><a id="move-the-remaining-750-tibet"></a><a id="raise-the-release-to-50-at-b"></a><a id="raise-the-release-to-50-at-the-second-address"></a><a id="return-the-remaining-500-tibet"></a><a id="test-the-safe-queue"></a>12 · Releases | [Move the remaining lock](docs/TESTING.md#move-the-remaining-750-tibet) · [Raise the target to 50%](docs/TESTING.md#raise-the-release-to-50-at-the-second-address) · [Return the remainder](docs/TESTING.md#return-the-remaining-500-tibet) · [Test the queue](docs/TESTING.md#test-the-safe-queue) |
 | <a id="recent-sepolia-deployment-attempts"></a><a id="previous-sepolia-test-deployment"></a>Past deployments | [Review the October and December attempts](docs/HISTORY.md#recent-sepolia-deployment-attempts) · [September test deployment](docs/HISTORY.md#previous-sepolia-test-deployment) |
 
-## Audit status of the v19 baseline
+<a id="audit-status-of-the-v19-baseline"></a>
 
-[Final Cure53 report (PDF)](audits/NTF-01-report.v2.pdf), updated **2 December 2026**.
+## Audit status
+
+[Cure53 report for v19 (PDF)](audits/NTF-01-report.v2.pdf), updated **2 December 2026**.
 Cure53 confirmed both Low-severity findings addressed in
 [`audit-candidate-v19`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v19),
 commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34a046ec795c1fe87d454d816c23b3527d9).
@@ -85,7 +88,14 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 | NTF-01-001 · Target-network deployment gas checks | Addressed, confirmed by Cure53 |
 | NTF-01-002 · Approved deployment-address binding | Addressed, confirmed by Cure53 |
 
-Review [the changes since v19](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v19...audit-candidate-v20) with the [candidate audit scope](AUDIT_SCOPE.md#manual-per-holder-candidate). The [deployment record](docs/DEPLOYMENT.md#deployment-record) lists what to verify.
+Cure53’s 17 December follow-up covers v20. Both findings below await independent fix verification on a frozen revision.
+
+| Finding | Change under review |
+| --- | --- |
+| NTF-01-003 · Queued grant moves | [Verify the exact amount and the current request ID](docs/FOUNDATION.md#move-a-locked-grant). Replacing a request clears the old one, even for the same destination. |
+| NTF-01-004 · Deployment signing | [Sign the checked creation](docs/DEPLOYMENT.md#step-4b) directly on the hardware wallet. Compare the signed fields before publishing. |
+
+Review [the changes from v20 to v21](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v20...audit-candidate-v21) with the [candidate audit scope](AUDIT_SCOPE.md#manual-per-holder-candidate). The [deployment record](docs/DEPLOYMENT.md#deployment-record) lists what to verify.
 
 [Automated test runs](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) · [What CI checks](docs/SETUP.md#what-ci-verifies) · [Review the frozen audit baseline](AUDIT_SCOPE.md#frozen-version)
 
@@ -93,8 +103,8 @@ Review [the changes since v19](https://github.com/AlexJupiter/new-tibet-coin/com
 
 Never commit private keys, keystores, RPC credentials or API keys. Cure53’s fix review is complete
 for the [reviewed v19 commit](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34a046ec795c1fe87d454d816c23b3527d9),
-as recorded in the [final report](audits/NTF-01-report.v2.pdf).
-For v20, complete independent review, rehearse the exact commit on public Sepolia and obtain [Foundation approval](docs/DEPLOYMENT.md#before-mainnet) before deploying to mainnet.
+as recorded in the [v19 report](audits/NTF-01-report.v2.pdf).
+For the fixes under review, obtain written confirmation from Cure53, rehearse the exact commit on public Sepolia and obtain [Foundation approval](docs/DEPLOYMENT.md#before-mainnet) before deploying to mainnet.
 
 ## License
 

@@ -2,29 +2,31 @@
 
 [← README](../README.md) · [Setup](SETUP.md) · [Approvals](#before-mainnet) · [Deployment record](#deployment-record) · [Notes](#keep-a-deployment-note) · [Steps 1–6](#deployment-steps)
 
-**Use the v20 build checks and the approved record for your network.** The [previous Sepolia deployments](HISTORY.md#recent-sepolia-deployment-attempts) use older bytecode. Keep each attempt separate. The mainnet column applies only after [production approval](#before-mainnet).
+> **Practising without Foundation signers?** Use the [solo Sepolia guide](SOLO-SEPOLIA.md) for the 2-of-3 test Safe and its [own creation-input hash](SOLO-SEPOLIA.md#recalculate-the-creation-input-hash). Use the same v21 commit for both rehearsal paths. The two columns below cover the formal Foundation runs with the existing 3-of-5 Safe.
+
+**Sepolia rehearsal · [`audit-candidate-v21`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21).** Use [the review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks. Mainnet requires its own approved release tag. The [previous Sepolia deployments](HISTORY.md#recent-sepolia-deployment-attempts) use older bytecode. Keep each attempt separate. The mainnet column applies only after [production approval](#before-mainnet).
 
 Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 
-**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). Keep this guide open when you check out the tagged code. The copy of the README inside the tag predates this layout.
+**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). Keep this guide open when you check out the tagged code. Use the instructions for the exact build being rehearsed.
 
 ## Before you begin
 
 **Have these ready for the deployment.**
 
-- **Signing wallet and Safe.** Connect the approved Trezor or Ledger deployer account to [MetaMask](https://metamask.io/download/). Fund that account with ETH on the selected network for gas. Have the approved Foundation Safe address and complete owner list available to both operators.
+- **Signing wallet and Safe.** Use the approved Ledger or Trezor deployer directly with Cast. Confirm its checksummed address and account path on the intended device before the rehearsal. Fund that account with ETH for gas. Have both operators check the approved Safe address, owner list and threshold for this network. If the approved settings differ from step 2b, stop and reconcile them before continuing.
 - **Network access.** The walkthrough supplies a public Sepolia RPC. For mainnet, copy an Ethereum Mainnet HTTPS endpoint from a Foundation-approved RPC provider’s dashboard. For either network, have two independent RPC providers for the receipt checks and an Etherscan API key for source verification.
 - **Release evidence.** For Sepolia, have the candidate tag and its full commit SHA from passing CI. For mainnet, have the approved release tag and the full SHA from the successful Sepolia rehearsal. Open a [deployment record](#deployment-record) for this attempt and complete the [mainnet approvals](#before-mainnet) before a production run. Keep RPC credentials, API keys and wallet secrets out of the record, repository and shell history.
 
-See the [Foundation guide](FOUNDATION.md) for the Safe fields and the [local rehearsal](SETUP.md#local-anvil-example) for the Anvil example. The deployment preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The v19 audit and earlier public rehearsals do not cover this candidate.
+See the [Foundation guide](FOUNDATION.md) for the Safe fields and the [local rehearsal](SETUP.md#local-anvil-example) for the Anvil example. The deployment preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The v20 audit and earlier public rehearsals predate these fixes.
 
-Use [steps 1–6](#deployment-steps) for the pinned build, network checks and signing instructions. Record the commit behind `audit-candidate-v20` and the passing CI run for that exact SHA. Keep separate Sepolia and mainnet records.
+Use [steps 1–6](#deployment-steps) for the pinned build, network checks and signing instructions. Record the commit behind the approved tag and the passing CI run for that exact SHA. Keep separate Sepolia and mainnet records.
 
 After step 6 on **public Sepolia**, follow the [token and grant exercises](TESTING.md) with the intended provider and signing device. Rehearse the exact candidate, verify the signed fields and receipt against the live estimate and approved input hash, and check the actual Safe and token state. Rehearse distribution, standalone listing, release, move, cancellation and return before mainnet. Include the [stale transaction drill](TESTING.md#test-the-safe-queue) with a test Safe.
 
 ## Before mainnet
 
-- Obtain independent review of the manual grant candidate and resolve outstanding findings. Send subsequent changes to the
+- Obtain written verification of the grant move and deployment fixes from Cure53 and resolve outstanding findings. Send subsequent changes to the
   reviewed instructions as a separate diff. Record the report, reviewed commit and any fix review.
 - Obtain Foundation approval for the final token name and symbol, Safe, deployer, deployment
   parameters and launch timing. Create a signed or annotated release tag on the approved commit.
@@ -46,7 +48,7 @@ values with the Foundation's records. Identify RPC providers by name and omit cr
 | --- | --- |
 | Before checkout | Network, chain ID, purpose, date, both operators, approved full commit SHA, CI run, and final tag and approvals for mainnet |
 | After the build | Clean checkout, submodule SHAs, compiler and Foundry versions, EVM target, optimizer settings, build sizes, tests, Anvil creation receipts, Geth replay gas and Slither output |
-| Before signing | Verified Safe address, owner list, threshold and settings. Approved chain, deployer, matching latest and pending nonce, precomputed token address, signed-off simulation and agreed maximum fee |
+| Before signing | Verified Safe address, owner list, threshold and settings. Approved chain, deployer, matching latest and pending nonce, precomputed token address, signed-off simulation, approved gas limit, creation-input hash, maximum fee and priority fee in wei per gas |
 | At the signing prompt | Active network fork or RPC method unavailable, provider, fresh network gas estimate, minimum and proposed gas limits, creation-input hash, and both operators' confirmation of the displayed chain, sender, zero value, nonce, gas limit and fee |
 | For every submission | Transaction hash if available, outcome, and resolution of every failed, pending, uncertain or superseded attempt, including the newly approved nonce and address for any retry |
 | After mining | Each operator's name, independent RPC provider, chain, successful receipt, sender, contract address and comparison of the mined transaction fields and input hash against the preflight |
@@ -71,8 +73,10 @@ Preflight before wallet approval
 [paste the gas ceiling and multiplier from step 4b]
 [paste the five labelled lines from step 4b]
 
-Successful deployment receipt
-[paste the Hash and Contract Address lines from step 4b]
+Device type and account path =
+Maximum fee and priority fee in wei per gas =
+Verified signed transaction hash and submitted transaction hash =
+Mined receipt status and contract address from step 5 =
 
 Mined creation-input hash from step 5 =
 ```
@@ -110,8 +114,8 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 Run the commands below one at a time. Paste these exact values when Terminal asks.
 
-- **Tag:** <code>audit-<wbr>candidate-<wbr>v20</code>
-- **Commit SHA:** Open [the v20 tag](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20) and copy the full 40-character SHA from its linked commit. Match it to the approved rehearsal record and a successful [Solidity CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) on that commit.
+- **Tag:** Enter `audit-candidate-v21` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
+- **Commit SHA:** Match the full 40-character commit behind that tag to the approved record and a successful [Solidity CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) on that commit.
 
 Save both values to Notes. An annotated tag has its own object ID. Use the commit SHA it points to, even if `main` has advanced.
 
@@ -219,34 +223,34 @@ Run each build and test check below and save its output.
 <table>
 <thead><tr><th>Column</th><th>Expected bytes</th></tr></thead>
 <tbody>
-<tr><td>Runtime Size (B)</td><td>10,903</td></tr>
-<tr><td>Initcode Size (B)</td><td>14,205</td></tr>
+<tr><td>Runtime Size (B)</td><td>11,304</td></tr>
+<tr><td>Initcode Size (B)</td><td>14,606</td></tr>
 </tbody>
 </table>
 <p>Both sizes must match. Stop on a size mismatch, compiler errors or unexpected warnings in <code>src/NewTibetCoin.sol</code>.</p>
 </li>
 <li><p><code>forge test -vvv</code></p>
-<p>Wait for the final summary. Expect <code>42 tests passed, 0 failed, 0 skipped (42 total tests)</code>.</p>
+<p>Wait for the final summary. Expect <code>47 tests passed, 0 failed, 0 skipped (47 total tests)</code>.</p>
 <table>
 <thead><tr><th>Output section</th><th>Expected result</th></tr></thead>
 <tbody>
 <tr><td>Base token tests</td><td>18 passed</td></tr>
-<tr><td>Manual grant tests</td><td>21 passed</td></tr>
+<tr><td>Manual grant tests</td><td>26 passed</td></tr>
 <tr><td>Gas comparison tests</td><td>2 passed</td></tr>
 <tr><td>Invariant suite</td><td>1 passed, 0 failed, 0 skipped</td></tr>
 </tbody>
 </table>
-<p>The six invariant checks each show <code>[PASS]</code> inside one grouped suite. Each fuzz test must show <code>runs: 1000</code>. The invariant group must show <code>runs: 256, calls: 16384</code>. Gas, timings and individual handler call counts vary between runs.</p>
+<p>The seven invariant checks each show <code>[PASS]</code> inside one grouped suite. Each fuzz test must show <code>runs: 1000</code>. The invariant group must show <code>runs: 256, calls: 16384</code>. Gas, timings and individual handler call counts vary between runs.</p>
 <p>Save the output. Stop if a test fails, is skipped, or any of these totals differ.</p>
 </li>
 <li><p><code>forge test --hardfork amsterdam</code></p>
-<p>Run the same 42 tests under Amsterdam rules. Require zero failures and zero skips. This changes the test execution rules only. Keep the Solidity build target at <code>cancun</code>.</p></li>
+<p>Run the same 47 tests under Amsterdam rules. Require zero failures and zero skips. This changes the test execution rules only. Keep the Solidity build target at <code>cancun</code>.</p></li>
 <li><p><code>forge coverage --report summary --no-match-coverage "(script|test)/"</code></p>
-<p>For <code>src/NewTibetCoin.sol</code> expect 100% coverage of 74 lines, 85 statements, 27 branches and 15 functions.</p></li>
+<p>For <code>src/NewTibetCoin.sol</code> expect 100% coverage of 78 lines, 90 statements, 31 branches and 15 functions.</p></li>
 <li><p><code>bash test/deploy-<wbr>preflight.sh</code></p>
 <p>Runs the preflight and mines a creation transaction on each disposable Anvil chain, Amsterdam and Osaka. Geth independently replays the signed Amsterdam transaction offline. Neither test uses a public network or the operator’s wallet.</p>
 <p>Check both <code>Anvil mined CREATE</code> lines and <code>Geth Amsterdam gas used</code>. Require a successful exit and the final line <code>Local creation and preflight checks passed.</code></p>
-<p>The v20 test fixture uses a stub Safe. Geth used 17,793,474 gas against a proposed 22,162,203. Use the fresh estimate, limits and creation hash from the actual target in step 4.</p>
+<p>The local test uses a stub Safe and a public test key in place of the device. It also runs <code>bash test/deploy-signing.sh</code> to check rejection of changed fields before publication. Use the fresh estimate, limits and creation hash from the actual target in step 4.</p>
 </li>
 <li><p><code>slither . --config-file slither.<wbr>config.json</code></p>
 <p>Wait for the analysis summary. Expect <code>0 result(s) found</code>. Stop on any finding or analysis error.</p>
@@ -274,7 +278,7 @@ Run each build and test check below and save its output.
 
 **2a. Confirm the network and deployer**
 
-At **Chain ID**, type **`11155111`**. At **RPC URL**, press Return to use the public Sepolia endpoint, or paste your own. At **Deployer address**, paste the approved hardware-wallet test account from MetaMask, funded with Sepolia ETH.
+At **Chain ID**, type **`11155111`**. At **RPC URL**, press Return to use the public Sepolia endpoint, or paste your own. At **Deployer address**, paste the approved hardware-wallet test account in checksummed form, funded with Sepolia ETH.
 
 </td>
 <td width="50%" valign="top">
@@ -283,9 +287,9 @@ At **Chain ID**, type **`11155111`**. At **RPC URL**, press Return to use the pu
 
 At **Chain ID**, type **`1`**. At **RPC URL**, paste the full **Ethereum Mainnet HTTPS endpoint** copied from your Foundation-approved provider’s dashboard. A managed provider such as [Infura](https://docs.infura.io/get-started/infura/) is sufficient. This is what “Foundation RPC” means.
 
-The URL may include your provider API key. Enter it at the hidden prompt below and keep it out of Notes and the repository. It connects the CLI to Ethereum for reads and simulation. Signing stays with MetaMask and your hardware wallet. Continue only when the connection check prints **`Connected to chain 1`**. Step 5 still uses two independent RPC providers.
+The URL may include your provider API key. Enter it at the hidden prompt below and keep it out of Notes and the repository. Cast uses this endpoint for checks and publication. The device signs directly. Continue only when the connection check prints **`Connected to chain 1`**. Step 5 still uses two independent RPC providers.
 
-At **Deployer address**, paste the approved production hardware-wallet account from MetaMask, funded with mainnet ETH.
+At **Deployer address**, paste the approved production hardware-wallet account in checksummed form, funded with mainnet ETH.
 
 </td>
 </tr>
@@ -303,7 +307,7 @@ At **Deployer address**, paste the approved production hardware-wallet account f
 <li><p><code>printf '\n'</code></p>
 <p>Starts a new line after the hidden prompt so the next prompt is legible.</p></li>
 <li><p><code>printf 'Deployer address: ' &amp;&amp; read -r DEPLOYER</code></p>
-<p>Paste the approved hardware-wallet deployer address from the selected account in MetaMask.</p></li>
+<p>Paste the approved checksummed address of the account on your signing device.</p></li>
 </ul>
 
 </details>
@@ -322,6 +326,8 @@ At **Deployer address**, paste the approved production hardware-wallet account f
 <p>Fills in the public Sepolia endpoint if you left its prompt blank.</p></li>
 <li><p><code>[[ "$DEPLOYER" =~ ^0x[[:xdigit:<wbr>]]{40}$ ]] || stop 'Invalid deployer address'</code></p>
 <p>Checks that the deployer address has <code>0x</code> followed by 40 hexadecimal characters.</p></li>
+<li><p><code>[[ "$(cast to-check-sum-address "$DEPLOYER")" == "$DEPLOYER" ]] || stop 'Deployer address must be checksummed'</code></p>
+<p>Confirms the EIP-55 checksum before locking the deployer address for this shell session.</p></li>
 <li><p><code>actual_chain=<wbr>"$(cast chain-id --rpc-url "$RPC_URL")"</code></p>
 <p>Asks the RPC provider which chain it serves.</p></li>
 <li><p><code>[[ "$actual_<wbr>chain" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'RPC returned a different chain ID'</code></p>
@@ -496,7 +502,7 @@ At **Deployer address**, paste the approved production hardware-wallet account f
 
 <ul>
 <li><p><code>EXPECTED_<wbr>TOKEN_ADDRESS=<wbr>"&lt;APPROVED COMPUTED TOKEN ADDRESS&gt;"</code></p>
-<p>Replace the placeholder with the predicted token address both operators approved.</p></li>
+<p>Copy the checksummed address exactly as printed in step 3a. The shell helper independently recomputes it from the approved deployer and nonce and stops on a mismatch.</p></li>
 <li><p><code>export EXPECTED_<wbr>CHAIN_ID RPC_URL DEPLOYER FOUNDATION_<wbr>SAFE_ADDRESS EXPECTED_NONCE EXPECTED_<wbr>TOKEN_ADDRESS</code></p>
 <p>Passes the six existing values to Forge and the deployment helper.</p></li>
 <li><p><code>forge script   script/Deploy<wbr>NewTibetCoin.<wbr>s.sol:Deploy<wbr>NewTibetCoin   --sender "$DEPLOYER"   --sender-nonce "$EXPECTED_<wbr>NONCE"   --rpc-url "$RPC_URL" -vvvv</code></p>
@@ -527,14 +533,14 @@ At **Deployer address**, paste the approved production hardware-wallet account f
 
 **4a. Check the network gas estimate**
 
-Connect the approved Trezor or Ledger account through MetaMask and select **Sepolia**. Close other apps using the device. Never enter the recovery phrase or private key into MetaMask.
+Confirm the provider is on **Sepolia**. Complete the checks below before connecting the device. Never enter a recovery phrase or private key.
 
 </td>
 <td width="50%" valign="top">
 
 **4a. Check the network gas estimate**
 
-Connect the approved Trezor or Ledger account through MetaMask and select **Ethereum mainnet**. Close other apps using the device. Never enter the recovery phrase or private key into MetaMask.
+Confirm the provider is on **Ethereum mainnet**. Complete the checks below before connecting the device. Never enter a recovery phrase or private key.
 
 </td>
 </tr>
@@ -576,7 +582,7 @@ Connect the approved Trezor or Ledger account through MetaMask and select **Ethe
 </tbody>
 </table>
 <p>Record the ceiling and multiplier. Stop if the probe fails, the result disagrees with the network rules or the helper returns an error. Verify the provider and rerun without overriding the checks.</p>
-<p>For v20 with the exact Safe in step 2b, the creation input hash on either chain must be <code>0xe14480e3<wbr>2c776873<wbr>b90f8cac<wbr>73d1ddf0<wbr>491d93ea<wbr>81db4cc1<wbr>978d198e<wbr>eaec18b2</code>. Reproduce it independently from the build and the ABI-encoded Safe constructor argument.</p>
+<p>For the <strong>3-of-5 Foundation Safe</strong> in step 2b and this exact build, the expected creation input hash is <code>0x2b2126fa<wbr>0c147937<wbr>9ee4f4f9<wbr>effe42e0<wbr>a3086a4b<wbr>071ae2c6<wbr>0d6ebe6e<wbr>b6000889</code>. Each operator must reproduce it independently from the build and ABI-encoded Safe argument. A deployment address can differ between networks even when this input hash is identical.</p>
 <p><code>creation="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)"</code></p>
 <p><code>args="$(cast abi-encode 'constructor(address)' "$FOUNDATION_SAFE_ADDRESS")"</code></p>
 <p><code>cast keccak "${creation}${args#0x}"</code></p>
@@ -640,13 +646,35 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 </details>
 
 <details open>
+<summary>Confirm the signing account and fee limits</summary>
+
+<p>Close other apps using the device. Connect and unlock the approved hardware wallet. For Ledger, open its Ethereum app. Cast communicates directly with the device. If it cannot connect or display the necessary details, stop and rehearse the intended setup on Sepolia before continuing. Do not switch to a software key or browser.</p>
+<ol>
+<li><p><code>export DEPLOYER_WALLET=ledger</code></p>
+<p>For Trezor use <code>export DEPLOYER_WALLET=trezor</code> instead. Select one device.</p></li>
+<li><p><code>export DEPLOYER_HD_PATH=""</code></p>
+<p>Leave this empty for the default account. For another account, enter the exact approved derivation path in double quotes. This is an account path, never a seed phrase. The helper reads the device address and stops if it differs from the approved deployer.</p></li>
+<li><p><code>export APPROVED_INPUT_HASH="&lt;FULL VERIFIED CREATION INPUT HASH&gt;"</code></p>
+<p>Copy the single 66-character value including <code>0x</code> from step 4a after both independent builds agree. Do not include spaces or line breaks.</p></li>
+<li><p><code>export APPROVED_GAS_LIMIT="&lt;FORGE GAS LIMIT TO SIGN&gt;"</code></p>
+<p>Use the exact decimal <strong>Forge gas limit to sign</strong> from step 4a, without commas. The network estimate and minimum are different values.</p></li>
+<li><p><code>cast base-fee latest --rpc-url "$RPC_URL"</code></p>
+<p><code>cast balance "$DEPLOYER" --block latest --rpc-url "$RPC_URL"</code></p>
+<p><code>export MAX_FEE_WEI="&lt;APPROVED MAXIMUM WEI PER GAS&gt;"</code></p>
+<p><code>export PRIORITY_FEE_WEI="&lt;APPROVED TIP IN WEI PER GAS&gt;"</code></p>
+<p>Read the current base fee and deployer balance in wei. Both operators agree on current fee caps for this network with headroom above the base fee. Use whole decimal wei per gas. For example, 2 gwei is 2000000000 wei. The tip cannot exceed the maximum. Multiply the gas limit by the maximum fee per gas for the maximum cost in wei. Before signing and again before submission, the helper uses <code>bc</code> to check that the maximum fee covers the latest base fee and the deployer balance covers the maximum cost. A failed read or shortfall stops the run. The helper never raises an approved fee. Record these inputs with the device type and path.</p></li>
+</ol>
+
+</details>
+
+<details open>
 <summary>Sign and broadcast once</summary>
 
 <ul>
 <li><p><code>scripts/<wbr>deploy.sh</code></p>
-<p><strong>Run once.</strong> The helper repeats its preflight and opens the hardware-wallet signing flow. <strong>Before approving, save to Notes</strong> the gas ceiling and multiplier plus the five complete output lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. These contain the estimate, minimum and proposed gas limits, approved nonce and creation-input hash. Forge constructs the final request using <code>--browser --broadcast --slow</code>.</p>
-<p>Before approving, both operators check the selected network (Sepolia or Ethereum mainnet), approved sender, contract creation with zero ETH value and an acceptable maximum fee. <strong>Cancel if the final nonce or gas limit differs from the helper’s output or any required field is hidden.</strong> Then approve on the hardware wallet and record the transaction hash. The device may display raw bytecode. Verify its mined input in step 5.</p>
-<p>After approval, wait for the deployment receipt. <strong>Save to Notes</strong> the complete <code>✅ [Success] Hash:</code> and <code>Contract Address:</code> lines. The transaction hash has 66 characters including <code>0x</code>. The token contract address has 42 characters including <code>0x</code>. Step 5 uses the transaction hash. Step 6 uses the approved token address, which must match the receipt.</p>
+<p><strong>Run once.</strong> The helper simulates once, repeats the network checks and compares the new creation hash and gas limit with the values approved in step 4a. Save the ceiling, multiplier and five lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. If a check fails, stop. Review any change with both operators before repeating step 4a.</p>
+<p>Both operators verify the chain, deployer, contract creation, zero ETH value, nonce, gas limit and fee caps. Compare the prompts with the record. Cancel on a mismatch or missing required field. Approval signs the transaction. The helper decodes those exact signed bytes and verifies the recovered signer, chain, nonce, creation data, gas, fees, empty access list, zero value and transaction hash. It rechecks network headroom, base fee, available balance and the confirmed and pending nonces before submitting the same bytes to the approved RPC.</p>
+<p>Record <code>Verified signed transaction hash:</code> and <code>Submitted transaction hash:</code>. These must match. Submission does not confirm success. Check the receipt in step 5. If submission is uncertain, use the verified signed hash to investigate before any retry. Treat any signed transaction as potentially usable until the nonce is consumed. Never share signed bytes.</p>
 <p>Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.</p>
 </li>
 </ul>
@@ -691,8 +719,8 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 
 <ul>
 <li><p><code>TX_HASH=<wbr>"&lt;DEPLOYMENT TRANSACTION HASH&gt;"</code></p>
-<p>In Terminal, press <strong>⌘F</strong> and search for <code>[Success] Hash:</code> in the output from <code>scripts/<wbr>deploy.sh</code> in step 4b. Copy the full <code>0x</code> value after <code>Hash:</code>, replace the text inside the quotes with it, then press Return. It must contain 66 characters including <code>0x</code>.</p>
-<p>The earlier <code>Creation input hash:</code> identifies the deployment data. Use the <code>Hash:</code> value from the successful deployment receipt for this step. If the receipt has not appeared, check the transaction status from step 4b before continuing.</p></li>
+<p>Copy the full <code>0x</code> value after <code>Submitted transaction hash:</code> in step 4b. It must match the verified signed transaction hash and contain 66 characters including <code>0x</code>.</p>
+<p>The creation input hash identifies the deployment data only. Use the transaction hash for this receipt lookup.</p></li>
 <li><p><code>printf "Verification RPC URL: " &amp;&amp; read -rs CHECK_RPC_URL</code></p>
 <p>For Sepolia, a public verification endpoint is <code>https://<wbr>sepolia.gateway.<wbr>tenderly.co</code>. Paste it at the hidden prompt and press Return. The other operator must use a different RPC provider. For mainnet, enter the operator’s independent mainnet RPC URL.</p></li>
 <li><p><code>printf '\n'</code></p>
@@ -705,9 +733,9 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 </li>
 <li><p><code>MINED_TX=<wbr>"$(cast tx "$TX_HASH" --json --rpc-url "$CHECK_RPC_<wbr>URL" | jq -ce '(.data // .) | select(.input != null)')"</code></p>
 <p>Loads the transaction and extracts its fields from Cast’s JSON response. A successful capture prints nothing. Stop if the command fails.</p></li>
-<li><p><code>jq '{chainId, from, to, nonce, value, gas}'   &lt;&lt;&lt; "$MINED_TX"</code></p>
-<p>Expect six fields with the selected chain, approved sender, approved nonce, zero value and the gas limit that was signed. For Sepolia, <code>chainId</code> is <code>0xaa36a7</code> (11155111). For mainnet, it is <code>0x1</code>. Contract creation has <code>"to": null</code>, and zero ETH value appears as <code>"value": "0x0"</code>.</p>
-<p>Compare the nonce and <code>gas</code> with the signing record from step 4b. Use <code>cast to-dec</code> to compare hexadecimal quantities. Stop if every field is <code>null</code>, a required field is missing, or a value differs from the signing record.</p>
+<li><p><code>jq '{chainId, from, to, nonce, value, gas, maxFeePerGas, maxPriorityFeePerGas}'   &lt;&lt;&lt; "$MINED_TX"</code></p>
+<p>Check the selected chain, approved sender and nonce, zero value, approved gas limit and both fee caps. For Sepolia, <code>chainId</code> is <code>0xaa36a7</code> (11155111). For mainnet, it is <code>0x1</code>. Contract creation has <code>"to": null</code>, and zero ETH value appears as <code>"value": "0x0"</code>.</p>
+<p>Compare the nonce, <code>gas</code> and both fees with the signing record from step 4b. Use <code>cast to-dec</code> to compare hexadecimal quantities. Stop if every field is <code>null</code>, a required field is missing, or a value differs from the signing record.</p>
 </li>
 <li><p><code>MINED_INPUT=<wbr>"$(jq -er '.input' &lt;&lt;&lt; "$MINED_TX")"</code></p>
 <p>Extracts the creation input from the mined transaction. A successful capture prints nothing. You can recreate this temporary value by repeating the read-only commands in step 5 with the transaction hash from Notes.</p></li>
