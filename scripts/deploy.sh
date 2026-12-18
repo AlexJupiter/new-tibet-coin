@@ -89,20 +89,26 @@ fi
 [[ "${MAX_FEE_WEI:-}" =~ ^[1-9][0-9]{0,17}$ && "${PRIORITY_FEE_WEI:-}" =~ ^(0|[1-9][0-9]{0,17})$ ]] ||
     stop 'enter both fees in whole decimal wei per gas'
 (( PRIORITY_FEE_WEI <= MAX_FEE_WEI )) || stop 'priority fee exceeds maximum fee'
-# Compute gas_limit * MAX_FEE_WEI exactly without overflowing 64-bit shell integers.
-if (( ${#MAX_FEE_WEI} > 9 )); then
-    fee_split=$(( ${#MAX_FEE_WEI} - 9 ))
-    fee_hi=$(( 10#${MAX_FEE_WEI:0:fee_split} ))
-    fee_lo=$(( 10#${MAX_FEE_WEI:fee_split} ))
-    low_prod=$(( gas_limit * fee_lo ))
-    printf -v max_cost '%d%09d' "$(( gas_limit * fee_hi + low_prod / 1000000000 ))" "$(( low_prod % 1000000000 ))"
-else
-    max_cost=$(( gas_limit * MAX_FEE_WEI ))
-fi
-balance="$(cast balance "$DEPLOYER" --block latest "${rpc[@]}")" || stop 'could not read deployer balance'
-[[ "$balance" =~ ^(0|[1-9][0-9]*)$ ]] || stop 'invalid deployer balance'
-(( ${#balance} > ${#max_cost} )) || { (( ${#balance} == ${#max_cost} )) && [[ ! "$balance" < "$max_cost" ]]; } ||
-    stop "deployer balance $balance wei is below maximum transaction cost $max_cost wei"
+# The maximum cost can exceed a signed 64-bit integer. Only pass validated decimals to bc.
+command -v bc >/dev/null || stop 'install bc for exact transaction cost checks'
+max_cost="$(printf '%s * %s\n' "$gas_limit" "$MAX_FEE_WEI" | bc)" || stop 'could not calculate maximum cost'
+[[ "$max_cost" =~ ^[1-9][0-9]*$ ]] || stop 'invalid maximum cost'
+covers() {
+    local result
+    result="$(printf '%s >= %s\n' "$1" "$2" | bc)" || stop 'could not compare transaction costs'
+    [[ "$result" == 1 ]]
+}
+check_cost() {
+    local base_fee balance
+    base_fee="$(cast base-fee latest "${rpc[@]}")" || stop 'could not read latest base fee'
+    [[ "$base_fee" =~ ^(0|[1-9][0-9]*)$ ]] || stop 'invalid latest base fee'
+    covers "$MAX_FEE_WEI" "$base_fee" || stop "maximum fee is below latest base fee $base_fee wei/gas"
+    balance="$(cast balance "$DEPLOYER" --block latest "${rpc[@]}")" || stop 'could not read deployer balance'
+    [[ "$balance" =~ ^(0|[1-9][0-9]*)$ ]] || stop 'invalid deployer balance'
+    covers "$balance" "$max_cost" ||
+        stop "deployer balance $balance wei is below maximum transaction cost $max_cost wei"
+}
+check_cost
 device="$(cast wallet address "${wallet[@]}")"
 [[ "$device" == "$DEPLOYER" ]] || stop 'hardware account must equal the checksummed deployer address'
 printf 'Sign CREATE on chain %s from %s to deploy %s, value 0 ETH\n' "$EXPECTED_CHAIN_ID" "$DEPLOYER" "$computed"
@@ -139,6 +145,7 @@ fresh="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" 
     stop 'could not recheck network gas estimate; transaction was not published'
 [[ "$fresh" =~ ^[1-9][0-9]{0,11}$ ]] && (( gas_limit * 100 >= fresh * 115 )) ||
     stop 'signed transaction no longer has 15% network headroom'
+check_cost
 check_network
 printf 'Verified signed transaction hash: %s\n' "$signed_hash"
 published="$(cast publish "${rpc[@]}" --async "$raw")" || stop 'check transaction status before any retry'

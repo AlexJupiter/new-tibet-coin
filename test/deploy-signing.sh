@@ -36,9 +36,21 @@ case "$1" in
     rpc) echo 'invalid opcode' >&2; exit 1 ;;
     chain-id)
         if [[ -e "$work/signed" && "$CHANGE" == chain_after_sign ]]; then echo 1; else echo 11155111; fi ;;
+    base-fee)
+        [[ "$2" == latest && "$3" == --rpc-url && "$4" == "$RPC_URL" ]]
+        case "$CHANGE" in
+            base_fee_error) exit 1 ;;
+            base_fee_invalid) echo '2 gwei' ;;
+            base_fee_high) echo 2200000001 ;;
+            base_fee_after_sign) if [[ -e "$work/signed" ]]; then echo 2200000001; else echo 2200000000; fi ;;
+            base_fee_error_after_sign) if [[ -e "$work/signed" ]]; then exit 1; else echo 2200000000; fi ;;
+            *) echo 2200000000 ;; # Equality with the fee cap is valid.
+        esac ;;
     balance)
         if [[ -n "${TEST_BALANCE:-}" ]]; then echo "$TEST_BALANCE"
         elif [[ "$CHANGE" == balance ]]; then echo 329999999999999
+        elif [[ -e "$work/signed" && "$CHANGE" == balance_after_sign ]]; then echo 329999999999999
+        elif [[ "$CHANGE" == balance_invalid ]]; then echo '1.5'
         else echo 330000000000000; fi ;;
     nonce)
         if [[ -e "$work/signed" && "$CHANGE" == pending && "$*" == *pending* ]]; then echo 4; else echo 3; fi ;;
@@ -55,6 +67,7 @@ case "$1" in
         fi
         if [[ "$CHANGE" == account ]]; then echo "$FOUNDATION_SAFE_ADDRESS"; else echo "$DEPLOYER"; fi ;;
     mktx)
+        touch "$work/prompted"
         [[ "$2" == --rpc-url && "$3" == "$RPC_URL" && "$4" == "--$DEPLOYER_WALLET" ]]
         shift 4
         if [[ -n "${DEPLOYER_HD_PATH:-}" ]]; then
@@ -96,22 +109,33 @@ MOCK
 chmod +x "$work/forge" "$work/cast"
 export PATH="$work:$PATH"
 attempt() {
-    rm -f "$work/simulated" "$work/signed" "$work/published"
+    rm -f "$work/simulated" "$work/prompted" "$work/signed" "$work/published"
     CHANGE="$1" scripts/deploy.sh >"$work/log" 2>&1
 }
 for change in signer chain nonce gas fee tip value data recipient access_list trailing_bytes \
-    pending chain_after_sign estimate estimate_error balance account refused; do
+    pending chain_after_sign estimate estimate_error account refused balance balance_invalid balance_after_sign \
+    base_fee_error base_fee_invalid base_fee_high base_fee_after_sign base_fee_error_after_sign; do
     if attempt "$change" || [[ -e "$work/published" ]]; then
         echo "Unexpected broadcast for $change" >&2; exit 1
     fi
+    case "$change" in
+        *_after_sign|pending|estimate|estimate_error)
+            [[ -e "$work/signed" ]] || { echo "Did not reach signing for $change" >&2; exit 1; } ;;
+        balance*|base_fee*|account)
+            [[ ! -e "$work/prompted" && ! -e "$work/signed" ]] || { echo "Unexpected signing for $change" >&2; exit 1; } ;;
+    esac
     case "$change" in
         pending) grep -q 'latest and pending' "$work/log" ;;
         chain_after_sign) grep -q 'wrong RPC chain' "$work/log" ;;
         estimate) grep -q 'no longer has 15%' "$work/log" ;;
         estimate_error) grep -q 'transaction was not published' "$work/log" ;;
-        balance) [[ ! -e "$work/signed" ]] && grep -q 'below maximum transaction cost' "$work/log" ;;
+        balance|balance_after_sign) grep -q 'below maximum transaction cost' "$work/log" ;;
+        balance_invalid) grep -q 'invalid deployer balance' "$work/log" ;;
+        base_fee_error|base_fee_error_after_sign) grep -q 'could not read latest base fee' "$work/log" ;;
+        base_fee_invalid) grep -q 'invalid latest base fee' "$work/log" ;;
+        base_fee_high|base_fee_after_sign) grep -q 'below latest base fee' "$work/log" ;;
         account) grep -q 'hardware account' "$work/log" ;;
-        refused) [[ ! -e "$work/signed" ]] ;;
+        refused) [[ -e "$work/prompted" && ! -e "$work/signed" ]] ;;
         *) grep -q 'signed transaction does not match' "$work/log" || { cat "$work/log"; exit 1; } ;;
     esac
 done
@@ -120,12 +144,12 @@ if attempt publish_hash || ! grep -q 'unexpected RPC transaction hash' "$work/lo
 fi
 for setting in APPROVED_INPUT_HASH=0x00 APPROVED_GAS_LIMIT=150001 DEPLOYER_WALLET=browser \
     EXPECTED_TOKEN_ADDRESS="$FOUNDATION_SAFE_ADDRESS" PRIORITY_FEE_WEI=3000000000; do
-    rm -f "$work/simulated" "$work/signed" "$work/published"
-    if env CHANGE=none "$setting" scripts/deploy.sh >"$work/log" 2>&1 || [[ -e "$work/signed" || -e "$work/published" ]]; then
+    rm -f "$work/simulated" "$work/prompted" "$work/signed" "$work/published"
+    if env CHANGE=none "$setting" scripts/deploy.sh >"$work/log" 2>&1 || [[ -e "$work/prompted" || -e "$work/signed" || -e "$work/published" ]]; then
         echo "Unexpected signing for $setting" >&2; exit 1
     fi
 done
-rm -f "$work/simulated" "$work/signed" "$work/published"
+rm -f "$work/simulated" "$work/prompted" "$work/signed" "$work/published"
 if env CHANGE=none DEPLOYER=0x7e5f4552091a69125d5dfcb7b8c2659029395bdf scripts/deploy.sh >"$work/log" 2>&1 ||
     [[ -e "$work/simulated" || -e "$work/signed" || -e "$work/published" ]] ||
     ! grep -q 'deployer address must be checksummed' "$work/log"; then
@@ -133,7 +157,7 @@ if env CHANGE=none DEPLOYER=0x7e5f4552091a69125d5dfcb7b8c2659029395bdf scripts/d
 fi
 # Exercise 18-digit MAX_FEE_WEI (>64-bit product) with PRIORITY_FEE_WEI=0.
 if MAX_FEE_WEI=999999999999999999 PRIORITY_FEE_WEI=0 TEST_BALANCE=149999999999999999849999 \
-    attempt none || [[ -e "$work/signed" || -e "$work/published" ]]; then
+    attempt none || [[ -e "$work/prompted" || -e "$work/signed" || -e "$work/published" ]]; then
     echo 'Unexpected signing for 1-wei short big-int balance' >&2; exit 1
 fi
 MAX_FEE_WEI=999999999999999999 PRIORITY_FEE_WEI=0 TEST_BALANCE=149999999999999999850000 \
