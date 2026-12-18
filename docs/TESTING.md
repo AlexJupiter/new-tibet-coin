@@ -4,7 +4,7 @@
 
 > **Sepolia only · chain ID `11155111`.** Run steps 7–12 only on the verified Sepolia deployment of the approved revision with the five-input move form. Replace `<DEPLOYED TOKEN CONTRACT ADDRESS>` with the Sepolia token approved in step 3 and verified in steps 5–6. Confirm Sepolia in MetaMask and the Safe interface before every transaction. These exercises burn test tokens and permanently enable transfers on the test token.
 
-> **[Solo rehearsal](SOLO-SEPOLIA.md)** · For this run only, use the 2-of-3 test Safe wherever these steps say **Foundation Multisig**. Check that `foundationSafe()` on the new test token returns `0x407A99ABbd7Ada3456944200d697aF7b0cf5443e`. Use two different owner accounts for Safe approvals. Keep the holder and spender roles separate.
+> **Foundation Multisig** means the receiving Safe from [step 2b](DEPLOYMENT.md#step-2b). Check that `foundationSafe()` on the test token returns that exact address. For solo practice, use `0x407A99ABbd7Ada3456944200d697aF7b0cf5443e`. Propose with one owner account, confirm with a second and execute when instructed. Keep the holder and spender roles separate.
 
 ## Test sequence
 

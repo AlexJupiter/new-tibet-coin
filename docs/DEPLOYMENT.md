@@ -2,21 +2,25 @@
 
 [← README](../README.md) · [Setup](SETUP.md) · [Approvals](#before-mainnet) · [Deployment record](#deployment-record) · [Notes](#keep-a-deployment-note) · [Steps 1–6](#deployment-steps)
 
-> **Practising without Foundation signers?** Use the [solo Sepolia guide](SOLO-SEPOLIA.md) for the 2-of-3 test Safe and its [own creation-input hash](SOLO-SEPOLIA.md#recalculate-the-creation-input-hash). Use the same v21 commit for both rehearsal paths. The two columns below cover the formal Foundation runs with the existing 3-of-5 Safe.
+Follow one column through [steps 1–6](#deployment-steps). In [step 2b](#step-2b), paste the receiving Safe address once. The commands select the matching owner count, signature threshold and creation-input hash. The deployer signs once with a Ledger or Trezor in [step 4b](#step-4b). Safe owners approve later token transactions.
 
-**Sepolia rehearsal · [`audit-candidate-v21`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21).** Use [the review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks. Mainnet requires its own approved release tag. The [previous Sepolia deployments](HISTORY.md#recent-sepolia-deployment-attempts) use older bytecode. Keep each attempt separate. The mainnet column applies only after [production approval](#before-mainnet).
+| Run | Receiving Safe | Who checks the deployment |
+| --- | --- | --- |
+| **Solo Sepolia** · `11155111` | Test Safe · 2 of 3 | You can run every check yourself if you control two owner accounts. Label the record **Solo Sepolia**. |
+| **Formal Sepolia** · `11155111` | Foundation Safe · 3 of 5 | Two operators independently build, verify and approve the same inputs. |
+| **Ethereum mainnet** · `1` | Foundation Safe · 3 of 5 | Two independent operators and all [mainnet approvals](#before-mainnet) are required. |
 
-Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
+**Solo practice** uses the same tagged code, checks and two RPC providers. It cannot replace the formal rehearsal or authorise mainnet. For a formal rehearsal or mainnet, both operators must perform the checks below and agree before signing. Start a fresh Terminal session and record for each run.
 
-**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). Keep this guide open when you check out the tagged code. Use the instructions for the exact build being rehearsed.
+**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). Keep this page open while you check out [audit candidate 21](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21) for Sepolia. The tag contains the earlier instructions. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
 
 ## Before you begin
 
 **Have these ready for the deployment.**
 
-- **Signing wallet and Safe.** Use the approved Ledger or Trezor deployer directly with Cast. Confirm its checksummed address and account path on the intended device before the rehearsal. Fund that account with ETH for gas. Have both operators check the approved Safe address, owner list and threshold for this network. If the approved settings differ from step 2b, stop and reconcile them before continuing.
+- **Signing wallet and Safe.** Use the approved Ledger or Trezor deployer directly with Cast. Confirm its checksummed address and account path on the intended device before the rehearsal. Fund that account with ETH for gas. Have the approved Safe address, complete owner list and threshold for this run ready. If the approved settings differ from step 2b, stop and reconcile them before continuing.
 - **Network access.** The walkthrough supplies a public Sepolia RPC. For mainnet, copy an Ethereum Mainnet HTTPS endpoint from a Foundation-approved RPC provider’s dashboard. For either network, have two independent RPC providers for the receipt checks and an Etherscan API key for source verification.
-- **Release evidence.** For Sepolia, have the candidate tag and its full commit SHA from passing CI. For mainnet, have the approved release tag and the full SHA from the successful Sepolia rehearsal. Open a [deployment record](#deployment-record) for this attempt and complete the [mainnet approvals](#before-mainnet) before a production run. Keep RPC credentials, API keys and wallet secrets out of the record, repository and shell history.
+- **Release evidence.** For Sepolia, have the candidate tag and its full commit SHA from passing CI. For mainnet, have the approved release tag and the full SHA from the successful formal Sepolia rehearsal. Open a [deployment record](#deployment-record) for this attempt and complete the [mainnet approvals](#before-mainnet) before a production run. Keep RPC credentials, API keys and wallet secrets out of the record, repository and shell history.
 
 See the [Foundation guide](FOUNDATION.md) for the Safe fields and the [local rehearsal](SETUP.md#local-anvil-example) for the Anvil example. The deployment preflight uses a 16,777,216 gas ceiling before Amsterdam and 26,000,000 on Amsterdam, with a fresh target estimate and at least 15% headroom. The v20 audit and earlier public rehearsals predate these fixes.
 
@@ -30,7 +34,7 @@ After step 6 on **public Sepolia**, follow the [token and grant exercises](TESTI
   reviewed instructions as a separate diff. Record the report, reviewed commit and any fix review.
 - Obtain Foundation approval for the final token name and symbol, Safe, deployer, deployment
   parameters and launch timing. Create a signed or annotated release tag on the approved commit.
-  It must resolve to the exact SHA successfully rehearsed on Sepolia. Record the tag, SHA, Sepolia
+  It must resolve to the exact SHA from the formal Sepolia rehearsal. Record the tag, SHA, Sepolia
   transaction and passing CI run.
 - Have two representatives verify the canonical mainnet Safe, all five approved owners and the
   3-of-5 threshold. Confirm the official proxy and implementation, modules, guard, fallback
@@ -46,10 +50,10 @@ values with the Foundation's records. Identify RPC providers by name and omit cr
 
 | When | Record |
 | --- | --- |
-| Before checkout | Network, chain ID, purpose, date, both operators, approved full commit SHA, CI run, and final tag and approvals for mainnet |
+| Before checkout | Network, chain ID, purpose, date, operator names, approved full commit SHA, CI run, and final tag and approvals for mainnet |
 | After the build | Clean checkout, submodule SHAs, compiler and Foundry versions, EVM target, optimizer settings, build sizes, tests, Anvil creation receipts, Geth replay gas and Slither output |
 | Before signing | Verified Safe address, owner list, threshold and settings. Approved chain, deployer, matching latest and pending nonce, precomputed token address, signed-off simulation, approved gas limit, creation-input hash, maximum fee and priority fee in wei per gas |
-| At the signing prompt | Active network fork or RPC method unavailable, provider, fresh network gas estimate, minimum and proposed gas limits, creation-input hash, and both operators' confirmation of the displayed chain, sender, zero value, nonce, gas limit and fee |
+| At the signing prompt | Active network fork or RPC method unavailable, provider, fresh network gas estimate, minimum and proposed gas limits, creation-input hash, and operator confirmation of the displayed chain, sender, zero value, nonce, gas limit and fee |
 | For every submission | Transaction hash if available, outcome, and resolution of every failed, pending, uncertain or superseded attempt, including the newly approved nonce and address for any retry |
 | After mining | Each operator's name, independent RPC provider, chain, successful receipt, sender, contract address and comparison of the mined transaction fields and input hash against the preflight |
 | Before recognising the deployment | Etherscan and Sourcify verification links, creation/runtime bytecode results, token metadata, immutable Safe, supply and Safe balance, locked transfer state, and the token address entered in the Safe address book |
@@ -65,7 +69,7 @@ Create a note for this deployment in Notes or another document and paste this te
 Network and chain ID =
 Release tag and full commit SHA =
 Deployer address =
-Foundation Safe address =
+Receiving Safe address =
 Approved nonce =
 Approved token address =
 
@@ -96,7 +100,7 @@ Record the separate `Gas ceiling:` line as well. The five-line preflight block s
 
 Expand each command section as you reach it, including the ones that start closed. Commands spanning both columns apply to either network. Keep the [deployment note](#keep-a-deployment-note) and [record checklist](#deployment-record) to hand.
 
-Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Copy the command in monospace from each bullet into the same Terminal tab and press Return. A command may wrap on screen and still copies as one line. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
+Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Copy each command into the same Terminal tab and press Return. Where a block has multiple lines, copy the whole block together. A command may wrap on screen and still copies as one line. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
 
 <a id="step-1"></a>
 
@@ -115,7 +119,7 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 Run the commands below one at a time. Paste these exact values when Terminal asks.
 
 - **Tag:** Enter `audit-candidate-v21` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
-- **Commit SHA:** Match the full 40-character commit behind that tag to the approved record and a successful [Solidity CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) on that commit.
+- **Commit SHA:** Enter <code>b052e52b<wbr>2961200b<wbr>ba40ca11<wbr>71d75891<wbr>068577f9</code>. Confirm it against the approved record and a successful [Solidity CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) on that commit.
 
 Save both values to Notes. An annotated tag has its own object ID. Use the commit SHA it points to, even if `main` has advanced.
 
@@ -124,7 +128,7 @@ Save both values to Notes. An annotated tag has its own object ID. Use the commi
 
 **1a. Download the version to deploy**
 
-Run the same commands one at a time. At **Tag**, paste the Foundation-approved release tag. At **Commit SHA**, paste the full 40-character SHA from the successful Sepolia rehearsal. Obtain the [mainnet approvals](#before-mainnet) first.
+Run the same commands one at a time. At **Tag**, paste the Foundation-approved release tag. At **Commit SHA**, paste the full 40-character SHA from the formal Sepolia rehearsal. Obtain the [mainnet approvals](#before-mainnet) first.
 
 </td>
 </tr>
@@ -148,7 +152,7 @@ Run the command on the first line of each step. If a command fails, stop and res
 <li><p><code>printf 'Commit SHA: ' &amp;&amp; read -r approved_sha</code></p>
 <p>Copy the <strong>Commit SHA</strong> from your network’s column above, paste it at the prompt and press Return.</p></li>
 <li><p><code>git rev-parse HEAD</code></p>
-<p>The full SHA must match the approved record. For mainnet, it must also match the successful Sepolia rehearsal. Rehearse a different SHA before deploying it. <strong>Save to Notes</strong> the release tag and this full commit SHA.</p>
+<p>The full SHA must match the approved record. For mainnet, it must also match the formal Sepolia rehearsal. Rehearse a different SHA before deploying it. <strong>Save to Notes</strong> the release tag and this full commit SHA.</p>
 </li>
 <li><p><code>test "$(git rev-parse HEAD)" = "$approved_<wbr>sha" &amp;&amp; echo "Commit verified" || { echo "Commit SHA mismatch"; false; }</code></p>
 <p>Continue when you see <code>Commit verified</code>. If it prints <code>Commit SHA mismatch</code>, enter the <strong>Tag</strong> and <strong>Commit SHA</strong> from your network’s column again, then repeat the checkout and this check.</p></li>
@@ -350,71 +354,93 @@ At **Deployer address**, paste the approved production hardware-wallet account i
 
 **2b. Verify the receiving Safe**
 
+For solo practice, paste the [Sepolia test Safe](https://sepolia.etherscan.io/address/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e) at **Receiving Safe**.
+
+<code>0x407A99AB<wbr>bd7Ada34<wbr>56944200<wbr>d697aF7b<wbr>0cf5443e</code>
+
+Enter **all three owners** when asked. Safe transactions need two approvals.
+
+For the formal rehearsal, use the Foundation address in the next column. Verify its five owners and 3-of-5 threshold **on Sepolia**.
+
 </td>
 <td width="50%" valign="top">
 
 **2b. Verify the receiving Safe**
+
+Paste the approved [Foundation Safe](https://etherscan.io/address/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1) at **Receiving Safe**.
+
+<code>0xf8F7A81C<wbr>9F2FE238<wbr>432fA63a<wbr>1B46031F<wbr>185F11b1</code>
+
+Enter **all five owners** when asked. Safe transactions need three approvals. The test Safe is never valid on mainnet.
 
 </td>
 </tr>
 <tr>
 <td colspan="2">
 
-<details>
+<details open>
 <summary>Select the receiving Safe and enter the approved owners</summary>
 
-<ul>
-<li><p><code>FOUNDATION_<wbr>SAFE_ADDRESS=<wbr>0xf8F7A81C9<wbr>F2FE238432f<wbr>A63a1B46<wbr>031F185F11b1</code></p>
-<p>Sets the Foundation Safe used for this Sepolia rehearsal and the mainnet deployment. Both operators confirm this address against the approved record for the selected network. <strong>Save to Notes</strong> the full Safe address.</p></li>
-<li><p><code>owner_count=5</code></p>
-<p>The Safe must have all five approved owners.</p></li>
-<li><p><code>threshold=3</code></p>
-<p>The Safe must require three signatures to execute a transaction.</p></li>
-<li><p><code>readonly FOUNDATION_<wbr>SAFE_ADDRESS owner_count threshold</code></p>
-<p>Prevents the selected Safe settings from being overwritten in this session.</p></li>
-<li><p><code>rpc=(--rpc-url "$RPC_URL")</code></p>
-<p>Saves the RPC option for the following Cast commands.</p></li>
-<li><p><code>printf 'Owners for %s (%s total, space-<wbr>separated): ' "$FOUNDATION_<wbr>SAFE_ADDRESS" "$owner_count" &amp;&amp; read -r owner_line</code></p>
-<p>The prompt shows the Safe address and asks for five owners. Copy all five owner addresses from the approved record for this Safe, separated by spaces, then press Return.</p></li>
-<li><p><code>approved_<wbr>owners="$(jq -Rc '[scan("[^[:space:]]+") | ascii_<wbr>downcase] | sort' &lt;&lt;&lt; "$owner_line")"</code></p>
-<p>Lowercases and sorts the approved addresses so their order and letter case do not affect the comparison.</p></li>
-<li><p><code>[[ "$(jq length &lt;&lt;&lt; "$approved_<wbr>owners")" == "$owner_count" ]] || stop "Expected $owner_count owners, got $(jq length &lt;&lt;&lt; "$approved_<wbr>owners")"</code></p>
-<p>No output means all five addresses were entered. A message such as <code>Stop: Expected 5 owners, got 4</code> means the list has the wrong count. Repeat the owner prompt and sorting command immediately above, then rerun this check. Continue only when it passes.</p></li>
-<li><p><code>jq -e 'unique == . and all(.[]; test("^0x[0-<wbr>9a-f]{40}$"))' &lt;&lt;&lt; "$approved_<wbr>owners" &gt;/dev/null || stop 'Invalid or duplicate approved owner'</code></p>
-<p>Rejects duplicate addresses and entries that are not 20-byte hexadecimal addresses.</p></li>
-<li><p><code>readonly approved_<wbr>owners</code></p>
-<p>Locks the approved owner list for the checks before simulation and signing.</p></li>
-</ul>
+**1. Enter the Safe.** Run this line, then paste the exact checksummed address from your column. **Save to Notes** the full address. The token permanently binds this Safe and sends it the entire initial supply.
 
-</details>
+```bash
+printf 'Receiving Safe: ' && read -r receiving_safe
+```
 
-<details>
-<summary>Check the live Safe on the selected network</summary>
+**2. Check the network and Safe together.** Copy this block as one command. It locks the settings for this session. On an error, stop and check both inputs.
 
-<ul>
-<li><p><code>[[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'Wrong RPC chain'</code></p>
-<p>Confirms the RPC still serves the selected chain.</p></li>
-<li><p><code>safe_code=<wbr>"$(cast code "$FOUNDATION_<wbr>SAFE_ADDRESS" "${rpc[@]}")"</code></p>
-<p>Reads the deployed bytecode at the expected Safe address.</p></li>
-<li><p><code>[[ "$safe_code" =~ ^0x([[:xdigit:<wbr>]]{2})+$ ]] || stop 'No code at the Safe address'</code></p>
-<p>Stops if the address has no contract code.</p></li>
-<li><p><code>raw_owners=<wbr>"$(cast call "$FOUNDATION_<wbr>SAFE_ADDRESS" 'getOwners()' "${rpc[@]}")"</code></p>
-<p>Asks the Safe for its current owners and captures the encoded reply.</p></li>
-<li><p><code>decoded_<wbr>owners="$(cast abi-decode --json 'getOwners()<wbr>(address[])' "$raw_<wbr>owners")"</code></p>
-<p>Decodes the reply into an address list.</p></li>
-<li><p><code>live_owners=<wbr>"$(jq -ce '.data[0] | arrays | map(ascii_<wbr>downcase) | sort' &lt;&lt;&lt; "$decoded_<wbr>owners")"</code></p>
-<p>Lowercases and sorts the live addresses in the same way as the approved list.</p></li>
-<li><p><code>[[ "$live_owners" == "$approved_<wbr>owners" ]] || stop 'Unexpected Safe owners'</code></p>
-<p>Stops if any owner is missing, extra or different.</p></li>
-<li><p><code>live_<wbr>threshold=<wbr>"$(cast call "$FOUNDATION_<wbr>SAFE_ADDRESS" 'getThreshol<wbr>d()(uint256)' "${rpc[@]}")"</code></p>
-<p>Asks the Safe how many signatures it currently requires.</p></li>
-<li><p><code>[[ "$live_<wbr>threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'</code></p>
-<p>Stops if the live threshold differs from the approved threshold for this chain.</p></li>
-<li><p><code>printf 'Safe %s, threshold %s, owners %s\n' "$FOUNDATION_<wbr>SAFE_ADDRESS" "$live_<wbr>threshold" "$live_owners"</code></p>
-<p>Record the verified Safe, threshold and owner list. Expect five owners and threshold <code>3</code>.</p>
-<p>Both operators compare the address and every owner with the approved record, Safe interface and the network’s explorer. Verify the official proxy and implementation, modules, guard, fallback handler, spending permissions and queued transactions. Stop on any difference. This Safe receives the entire initial supply, and its address is immutable.</p>
-</li>
-</ul>
+```bash
+case "${EXPECTED_CHAIN_ID}/$receiving_safe" in
+  11155111/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e)
+    owner_count=3 threshold=2
+    reference_hash=0x6ddf4f82ded4e3ee4d2b2184f965e03071907c7fbc80db1f6e77a148335ebca5
+    ;;
+  11155111/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1|\
+  1/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1)
+    owner_count=5 threshold=3
+    reference_hash=0x2b2126fa0c1479379ee4f4f9effe42e0a3086a4b071ae2c60d6ebe6eb6000889
+    ;;
+  *) stop 'Unexpected network or Safe address' ;;
+esac && readonly FOUNDATION_SAFE_ADDRESS="$receiving_safe" \
+  owner_count threshold reference_hash
+```
+
+**3. Enter all owners.** Run this line and check the address and owner count shown. Paste the public owner addresses from your approved record, separated by spaces. Include owners who will not sign.
+
+```bash
+printf 'Owners for %s (%s total): ' "$FOUNDATION_SAFE_ADDRESS" "$owner_count" &&
+  read -r owner_line
+```
+
+**4. Verify the live Safe.** Copy this block together. It checks the complete list in any order, rejects duplicates and checks the threshold. The same check runs again before signing.
+
+```bash
+rpc=(--rpc-url "$RPC_URL")
+check_safe() {
+  local safe="$FOUNDATION_SAFE_ADDRESS" code raw decoded owners required
+  [[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_CHAIN_ID" ]] || return 1
+  code="$(cast code "$safe" "${rpc[@]}")" || return 1
+  [[ "$code" =~ ^0x([[:xdigit:]]{2})+$ ]] || return 1
+  raw="$(cast call "$safe" 'getOwners()' "${rpc[@]}")" || return 1
+  decoded="$(cast abi-decode --json 'getOwners()(address[])' "$raw")" || return 1
+  owners="$(jq -ce '.data[0] | arrays | map(ascii_downcase) | sort' \
+    <<< "$decoded")" || return 1
+  [[ "$owners" == "$approved_owners" ]] || return 1
+  required="$(cast call "$safe" 'getThreshold()(uint256)' "${rpc[@]}")" || return 1
+  [[ "$required" == "$threshold" ]] || return 1
+  printf 'Safe %s, threshold %s, owners %s\n' "$safe" "$required" "$owners"
+}
+
+approved_owners="$(jq -Rce --argjson count "$owner_count" '
+  [scan("[^[:space:]]+") | ascii_downcase] | sort
+  | select(length == $count and unique == . and all(.[]; test("^0x[0-9a-f]{40}$")))
+' <<< "$owner_line")" && check_safe && readonly approved_owners ||
+  stop 'Check the network, Safe code, owners and threshold'
+```
+
+Continue only if it prints the correct Safe, threshold and complete list of owners. If you mistyped an owner, repeat parts 3 and 4 of this step.
+
+Compare the address and every owner with the approved record, Safe interface and the network’s explorer. Verify the official proxy and implementation, modules, guard, fallback handler, spending permissions and queued transactions. Record the results. Stop on any difference.
 
 </details>
 
@@ -472,7 +498,7 @@ At **Deployer address**, paste the approved production hardware-wallet account i
 <li><p><code>EXPECTED_<wbr>NONCE=<wbr>"&lt;MATCHING DECIMAL NONCE&gt;"</code></p>
 <p>Replace the placeholder with the matching decimal nonce you approved in the previous check. <strong>Save to Notes</strong> this decimal number as the approved nonce.</p></li>
 <li><p><code>cast compute-<wbr>address "$DEPLOYER"   --nonce "$EXPECTED_<wbr>NONCE"</code></p>
-<p>Both operators record and approve the chain, deployer, nonce and computed token address together. <strong>Save to Notes</strong> the full <code>0x</code> address printed by this command as the approved token address. Reserve the deployer until the transaction is mined.</p>
+<p>Record and approve the chain, deployer, nonce and computed token address together. <strong>Save to Notes</strong> the full <code>0x</code> address printed by this command as the approved token address. Reserve the deployer until the transaction is mined.</p>
 </li>
 </ul>
 
@@ -506,7 +532,7 @@ At **Deployer address**, paste the approved production hardware-wallet account i
 <li><p><code>export EXPECTED_<wbr>CHAIN_ID RPC_URL DEPLOYER FOUNDATION_<wbr>SAFE_ADDRESS EXPECTED_NONCE EXPECTED_<wbr>TOKEN_ADDRESS</code></p>
 <p>Passes the six existing values to Forge and the deployment helper.</p></li>
 <li><p><code>forge script   script/Deploy<wbr>NewTibetCoin.<wbr>s.sol:Deploy<wbr>NewTibetCoin   --sender "$DEPLOYER"   --sender-nonce "$EXPECTED_<wbr>NONCE"   --rpc-url "$RPC_URL" -vvvv</code></p>
-<p>Both operators review the trace. Expect one token creation, the approved Safe constructor argument, correct metadata, full supply in the Safe, transfers locked and no unexpected call. Stop on any failed assertion or mismatch.</p>
+<p>Review the trace. Expect one token creation, the approved Safe constructor argument, correct metadata, full supply in the Safe, transfers locked and no unexpected call. Stop on any failed assertion or mismatch.</p>
 </li>
 </ul>
 
@@ -523,7 +549,7 @@ At **Deployer address**, paste the approved production hardware-wallet account i
 
 ## 4. Check gas and sign once
 
-> **Step 4b broadcasts a real transaction.** Finish the gas and Safe checks first. If a receipt is missing, check the transaction status and pending nonce before any retry.
+> **For a dry run, stop after step 4a.** Step 4b broadcasts a real transaction. Finish the gas and Safe checks first. If a receipt is missing, check the transaction status and pending nonce before any retry.
 
 <table>
 <thead><tr><th scope="col" width="50%">Sepolia rehearsal</th><th scope="col" width="50%">Production · Ethereum mainnet</th></tr></thead>
@@ -582,11 +608,12 @@ Confirm the provider is on **Ethereum mainnet**. Complete the checks below befor
 </tbody>
 </table>
 <p>Record the ceiling and multiplier. Stop if the probe fails, the result disagrees with the network rules or the helper returns an error. Verify the provider and rerun without overriding the checks.</p>
-<p>For the <strong>3-of-5 Foundation Safe</strong> in step 2b and this exact build, the expected creation input hash is <code>0x2b2126fa<wbr>0c147937<wbr>9ee4f4f9<wbr>effe42e0<wbr>a3086a4b<wbr>071ae2c6<wbr>0d6ebe6e<wbr>b6000889</code>. Each operator must reproduce it independently from the build and ABI-encoded Safe argument. A deployment address can differ between networks even when this input hash is identical.</p>
+<p><strong>Recalculate the creation-input hash.</strong> The Safe address is a constructor argument. Changing it changes the hash even though the token code is identical. Run each line below. For the formal rehearsal and mainnet, each operator must reproduce the hash from an independent build.</p>
 <p><code>creation="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)"</code></p>
 <p><code>args="$(cast abi-encode 'constructor(address)' "$FOUNDATION_SAFE_ADDRESS")"</code></p>
-<p><code>cast keccak "${creation}${args#0x}"</code></p>
-<p>Stop if the hashes differ. A change to the approved Safe or build requires a new reference and review. Compare the hash again with the final preflight in step 4b and the mined input in step 5.</p>
+<p><code>computed_hash="$(cast keccak "${creation}${args#0x}")"</code></p>
+<p><code>[[ -n "$reference_hash" &amp;&amp; "$computed_hash" == "$reference_hash" ]] &amp;&amp; printf 'Verified creation input hash: %s\n' "$computed_hash" || stop 'Creation input hash mismatch'</code></p>
+<p>Compare the full verified hash with <strong>Creation input hash</strong> from <code>--check-only</code>. It must also match the final preflight in step 4b and the mined input in step 5. Stop if anything differs. A change to the approved Safe or build requires a new reference and review.</p>
 </li>
 </ul>
 
@@ -601,49 +628,19 @@ Confirm the provider is on **Ethereum mainnet**. Complete the checks below befor
 
 **4b. Sign and broadcast once**
 
-When both operators are ready, repeat the Safe checks below one line at a time. Then run the broadcast command **once**. The helper repeats its preflight before opening the wallet.
+Recheck the Safe address, owners, threshold, settings and pending queue against the approved record. The broadcast command rechecks the Safe and repeats the preflight before opening the wallet. Run it **once**.
 
 </td>
 <td width="50%" valign="top">
 
 **4b. Sign and broadcast once**
 
-When both operators are ready, repeat the Safe checks below one line at a time. Then run the broadcast command **once**. The helper repeats its preflight before opening the wallet.
+Recheck the Safe address, owners, threshold, settings and pending queue against the approved record. The broadcast command rechecks the Safe and repeats the preflight before opening the wallet. Run it **once**.
 
 </td>
 </tr>
 <tr>
 <td colspan="2">
-
-<details>
-<summary>Recheck the live Safe immediately before signing</summary>
-
-<ul>
-<li><p><code>[[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'Wrong RPC chain'</code></p>
-<p>Confirms the RPC still serves the selected chain.</p></li>
-<li><p><code>safe_code=<wbr>"$(cast code "$FOUNDATION_<wbr>SAFE_ADDRESS" "${rpc[@]}")"</code></p>
-<p>Reads the deployed bytecode at the expected Safe address.</p></li>
-<li><p><code>[[ "$safe_code" =~ ^0x([[:xdigit:<wbr>]]{2})+$ ]] || stop 'No code at the Safe address'</code></p>
-<p>Stops if the address has no contract code.</p></li>
-<li><p><code>raw_owners=<wbr>"$(cast call "$FOUNDATION_<wbr>SAFE_ADDRESS" 'getOwners()' "${rpc[@]}")"</code></p>
-<p>Asks the Safe for its current owners and captures the encoded reply.</p></li>
-<li><p><code>decoded_<wbr>owners="$(cast abi-decode --json 'getOwners()<wbr>(address[])' "$raw_<wbr>owners")"</code></p>
-<p>Decodes the reply into an address list.</p></li>
-<li><p><code>live_owners=<wbr>"$(jq -ce '.data[0] | arrays | map(ascii_<wbr>downcase) | sort' &lt;&lt;&lt; "$decoded_<wbr>owners")"</code></p>
-<p>Lowercases and sorts the live addresses in the same way as the approved list.</p></li>
-<li><p><code>[[ "$live_owners" == "$approved_<wbr>owners" ]] || stop 'Unexpected Safe owners'</code></p>
-<p>Stops if any owner is missing, extra or different.</p></li>
-<li><p><code>live_<wbr>threshold=<wbr>"$(cast call "$FOUNDATION_<wbr>SAFE_ADDRESS" 'getThreshol<wbr>d()(uint256)' "${rpc[@]}")"</code></p>
-<p>Asks the Safe how many signatures it currently requires.</p></li>
-<li><p><code>[[ "$live_<wbr>threshold" == "$threshold" ]] || stop 'Unexpected Safe threshold'</code></p>
-<p>Stops if the live threshold differs from the approved threshold for this chain.</p></li>
-<li><p><code>printf 'Safe %s, threshold %s, owners %s\n' "$FOUNDATION_<wbr>SAFE_ADDRESS" "$live_<wbr>threshold" "$live_owners"</code></p>
-<p>Record the verified Safe, threshold and owner list. Expect five owners and threshold <code>3</code>.</p>
-<p>Both operators compare the address and every owner with the approved record, Safe interface and the network’s explorer. Verify the official proxy and implementation, modules, guard, fallback handler, spending permissions and queued transactions. Stop on any difference. This Safe receives the entire initial supply, and its address is immutable.</p>
-</li>
-</ul>
-
-</details>
 
 <details open>
 <summary>Confirm the signing account and fee limits</summary>
@@ -654,15 +651,15 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 <p>For Trezor use <code>export DEPLOYER_WALLET=trezor</code> instead. Select one device.</p></li>
 <li><p><code>export DEPLOYER_HD_PATH=""</code></p>
 <p>Leave this empty for the default account. For another account, enter the exact approved derivation path in double quotes. This is an account path, never a seed phrase. The helper reads the device address and stops if it differs from the approved deployer.</p></li>
-<li><p><code>export APPROVED_INPUT_HASH="&lt;FULL VERIFIED CREATION INPUT HASH&gt;"</code></p>
-<p>Copy the single 66-character value including <code>0x</code> from step 4a after both independent builds agree. Do not include spaces or line breaks.</p></li>
+<li><p><code>export APPROVED_INPUT_HASH="${reference_hash:?}"</code></p>
+<p>Use the locked reference from step 2b only after the comparison in step 4a passes. For formal runs, both operators must agree before proceeding.</p></li>
 <li><p><code>export APPROVED_GAS_LIMIT="&lt;FORGE GAS LIMIT TO SIGN&gt;"</code></p>
 <p>Use the exact decimal <strong>Forge gas limit to sign</strong> from step 4a, without commas. The network estimate and minimum are different values.</p></li>
 <li><p><code>cast base-fee latest --rpc-url "$RPC_URL"</code></p>
 <p><code>cast balance "$DEPLOYER" --block latest --rpc-url "$RPC_URL"</code></p>
 <p><code>export MAX_FEE_WEI="&lt;APPROVED MAXIMUM WEI PER GAS&gt;"</code></p>
 <p><code>export PRIORITY_FEE_WEI="&lt;APPROVED TIP IN WEI PER GAS&gt;"</code></p>
-<p>Read the current base fee and deployer balance in wei. Both operators agree on current fee caps for this network with headroom above the base fee. Use whole decimal wei per gas. For example, 2 gwei is 2000000000 wei. The tip cannot exceed the maximum. Multiply the gas limit by the maximum fee per gas for the maximum cost in wei. Before signing and again before submission, the helper uses <code>bc</code> to check that the maximum fee covers the latest base fee and the deployer balance covers the maximum cost. A failed read or shortfall stops the run. The helper never raises an approved fee. Record these inputs with the device type and path.</p></li>
+<p>Read the current base fee and deployer balance in wei. Agree on current fee caps for this network with headroom above the base fee. Use whole decimal wei per gas. For example, 2 gwei is 2000000000 wei. The tip cannot exceed the maximum. Multiply the gas limit by the maximum fee per gas for the maximum cost in wei. Before signing and again before submission, the helper uses <code>bc</code> to check that the maximum fee covers the latest base fee and the deployer balance covers the maximum cost. A failed read or shortfall stops the run. The helper never raises an approved fee. Record these inputs with the device type and path.</p></li>
 </ol>
 
 </details>
@@ -671,9 +668,9 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 <summary>Sign and broadcast once</summary>
 
 <ul>
-<li><p><code>scripts/<wbr>deploy.sh</code></p>
-<p><strong>Run once.</strong> The helper simulates once, repeats the network checks and compares the new creation hash and gas limit with the values approved in step 4a. Save the ceiling, multiplier and five lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. If a check fails, stop. Review any change with both operators before repeating step 4a.</p>
-<p>Both operators verify the chain, deployer, contract creation, zero ETH value, nonce, gas limit and fee caps. Compare the prompts with the record. Cancel on a mismatch or missing required field. Approval signs the transaction. The helper decodes those exact signed bytes and verifies the recovered signer, chain, nonce, creation data, gas, fees, empty access list, zero value and transaction hash. It rechecks network headroom, base fee, available balance and the confirmed and pending nonces before submitting the same bytes to the approved RPC.</p>
+<li><p><code>[[ "$computed_hash" == "${reference_hash:?}" &amp;&amp; "$APPROVED_INPUT_HASH" == "$reference_hash" ]] &amp;&amp; check_safe &amp;&amp; scripts/deploy.sh</code></p>
+<p><strong>Run once.</strong> The command checks the hash, network, Safe code, owners and threshold again. If those checks pass, the helper simulates once, repeats the network checks and compares the new creation hash and gas limit with the values approved in step 4a. Save the ceiling, multiplier and five lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. If a check fails, stop. Review any change before repeating step 4a.</p>
+<p>Verify the chain, deployer, contract creation, zero ETH value, nonce, gas limit and fee caps. Both operators must check these details for formal rehearsals and mainnet. Compare the prompts with the record. Cancel on a mismatch or missing required field. Approval signs the transaction. The helper decodes those exact signed bytes and verifies the recovered signer, chain, nonce, creation data, gas, fees, empty access list, zero value and transaction hash. It rechecks network headroom, base fee, available balance and the confirmed and pending nonces before submitting the same bytes to the approved RPC.</p>
 <p>Record <code>Verified signed transaction hash:</code> and <code>Submitted transaction hash:</code>. These must match. Submission does not confirm success. Check the receipt in step 5. If submission is uncertain, use the verified signed hash to investigate before any retry. Treat any signed transaction as potentially usable until the nonce is consumed. Never share signed bytes.</p>
 <p>Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.</p>
 </li>
@@ -700,7 +697,7 @@ When both operators are ready, repeat the Safe checks below one line at a time. 
 
 **5. Verify the mined transaction independently**
 
-Each operator uses their own Terminal session and a **different RPC provider** for Sepolia. Read the same transaction through both.
+Read the same transaction through **two different Sepolia RPC providers**. For solo practice, repeat this step yourself with the second provider. For a formal rehearsal, each operator uses a separate session and provider.
 
 </td>
 <td width="50%" valign="top">
@@ -722,14 +719,14 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 <p>Copy the full <code>0x</code> value after <code>Submitted transaction hash:</code> in step 4b. It must match the verified signed transaction hash and contain 66 characters including <code>0x</code>.</p>
 <p>The creation input hash identifies the deployment data only. Use the transaction hash for this receipt lookup.</p></li>
 <li><p><code>printf "Verification RPC URL: " &amp;&amp; read -rs CHECK_RPC_URL</code></p>
-<p>For Sepolia, a public verification endpoint is <code>https://<wbr>sepolia.gateway.<wbr>tenderly.co</code>. Paste it at the hidden prompt and press Return. The other operator must use a different RPC provider. For mainnet, enter the operator’s independent mainnet RPC URL.</p></li>
+<p>For Sepolia, a public verification endpoint is <code>https://<wbr>sepolia.gateway.<wbr>tenderly.co</code>. Paste it at the hidden prompt and press Return. Use a different provider for the second check. For mainnet, enter the operator’s independent mainnet RPC URL.</p></li>
 <li><p><code>printf '\n'</code></p>
 <p>Starts a new line after the hidden prompt.</p></li>
 <li><p><code>cast chain-id --rpc-url "$CHECK_RPC_<wbr>URL"</code></p>
-<p>Expect <code>11155111</code> for Sepolia or <code>1</code> for mainnet. Both operators must get the selected chain ID from their independent providers.</p>
+<p>Expect <code>11155111</code> for Sepolia or <code>1</code> for mainnet. Both providers must return the selected chain ID.</p>
 </li>
 <li><p><code>cast receipt "$TX_HASH" --rpc-url "$CHECK_RPC_<wbr>URL"</code></p>
-<p>Expect status <code>1</code>, the approved sender, and <code>contract<wbr>Address</code> equal to the preapproved token address. Both operators record the result. Stop if a field is missing or differs.</p>
+<p>Expect status <code>1</code>, the approved sender, and <code>contract<wbr>Address</code> equal to the preapproved token address. Record each result. Stop if a field is missing or differs.</p>
 </li>
 <li><p><code>MINED_TX=<wbr>"$(cast tx "$TX_HASH" --json --rpc-url "$CHECK_RPC_<wbr>URL" | jq -ce '(.data // .) | select(.input != null)')"</code></p>
 <p>Loads the transaction and extracts its fields from Cast’s JSON response. A successful capture prints nothing. Stop if the command fails.</p></li>
@@ -741,7 +738,7 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 <p>Extracts the creation input from the mined transaction. A successful capture prints nothing. You can recreate this temporary value by repeating the read-only commands in step 5 with the transaction hash from Notes.</p></li>
 <li><p><code>cast keccak "$MINED_INPUT"</code></p>
 <p>This prints one <code>0x</code> hash. <strong>Save to Notes</strong> the full line as the mined creation-input hash. Compare it character for character with the <code>Creation input hash:</code> value in your saved preflight block from step 4b.</p>
-<p>Both operators record whether the hashes match. Stop on a mismatch. If the pre-signing value is missing from Notes, press <strong>⌘F</strong> in Terminal and search for <code>Creation input hash:</code> in the final preflight output before wallet approval.</p>
+<p>Record whether the hashes match on both providers. Stop on a mismatch. If the pre-signing value is missing from Notes, press <strong>⌘F</strong> in Terminal and search for <code>Creation input hash:</code> in the final preflight output before wallet approval.</p>
 </li>
 </ul>
 
@@ -768,14 +765,14 @@ Complete all three verification checks in 6a before 6b. Expand the Etherscan, So
 
 **6a. Verify source and deployed bytecode**
 
-Use the values in your deployment note. The **Contract Address** from the receipt must match your **Approved token address**. The **Foundation Safe address** is the constructor argument.
+Use the values in your deployment note. The **Contract Address** from the receipt must match your **Approved token address**. The **Receiving Safe address** is the constructor argument.
 
 </td>
 <td width="50%" valign="top">
 
 **6a. Verify source and deployed bytecode**
 
-Use the values in your deployment note. The **Contract Address** from the receipt must match your **Approved token address**. The **Foundation Safe address** is the constructor argument.
+Use the values in your deployment note. The **Contract Address** from the receipt must match your **Approved token address**. The **Receiving Safe address** is the constructor argument.
 
 </td>
 </tr>
@@ -790,7 +787,7 @@ Use the values in your deployment note. The **Contract Address** from the receip
 <ul>
 <li><p><code>EXPECTED_<wbr>CHAIN_ID="&lt;CHAIN ID FROM NOTES&gt;"</code></p>
 <p>Use <code>11155111</code> for the Sepolia rehearsal or <code>1</code> for mainnet.</p></li>
-<li><p><code>FOUNDATION_<wbr>SAFE_ADDRESS="&lt;FOUNDATION SAFE ADDRESS FROM NOTES&gt;"</code></p>
+<li><p><code>FOUNDATION_<wbr>SAFE_ADDRESS="&lt;RECEIVING SAFE ADDRESS FROM NOTES&gt;"</code></p>
 <p>Paste the full Safe address saved in step 2b.</p></li>
 <li><p><code>printf 'RPC URL: ' &amp;&amp; read -rs RPC_URL</code></p>
 <p>Enter the RPC URL for that network. For Sepolia, the public endpoint is <code>https://<wbr>ethereum-<wbr>sepolia-rpc.<wbr>publicnode.<wbr>com</code>.</p></li>
@@ -809,7 +806,7 @@ Use the values in your deployment note. The **Contract Address** from the receip
 <li><p><code>TOKEN_ADDRESS="${EXPECTED_<wbr>TOKEN_ADDRESS:?}"</code></p>
 <p>Uses the approved address for the source, bytecode and state checks below. Success prints nothing. An unset or empty approved address produces an error.</p></li>
 <li><p><code>CONSTRUCTOR_<wbr>ARGS="$(cast abi-encode   'constructor<wbr>(address)'   "$FOUNDATION_<wbr>SAFE_<wbr>ADDRESS")"</code></p>
-<p>Encodes the Foundation Safe address from your note. A successful capture prints nothing. This value can be recreated with this command whenever needed.</p></li>
+<p>Encodes the receiving Safe address from your note. A successful capture prints nothing. This value can be recreated with this command whenever needed.</p></li>
 <li><p><code>printf "Etherscan API key: " &amp;&amp; read -rs ETHERSCAN_API_<wbr>KEY</code></p>
 <p>Enter the Etherscan API key at the hidden prompt.</p></li>
 <li><p><code>printf '\n'</code></p>
@@ -898,13 +895,13 @@ Use the values in your deployment note. The **Contract Address** from the receip
 <p>Expect <code>13000000<wbr>00000000<wbr>00000000<wbr>00000</code> base units, equal to <code>1.3e28</code>: <strong>13 billion TIBET with 18 decimals</strong>. Cast may show <code>[1.3e28]</code> beside the full number. Compare the full integer for an exact match; the bracketed scientific notation is rounded. Stop if the full integer differs.</p>
 </li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'foundation<wbr>Safe()(addre<wbr>ss)' --rpc-url "$RPC_URL"</code></p>
-<p>Reads the immutable receiving Safe. It must match the address both operators verified.</p></li>
+<p>Reads the immutable receiving Safe. It must match the full address verified in step 2b.</p></li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'balance<wbr>Of(address)(<wbr>uint256)'   "$FOUNDATION_<wbr>SAFE_ADDRESS" --rpc-url "$RPC_URL"</code></p>
 <p>Before distribution, expect <code>13000000<wbr>00000000<wbr>00000000<wbr>00000</code> base units = <code>1.3e28</code> = <strong>13 billion TIBET</strong>. Compare the full integer, even if Cast also shows <code>[1.3e28]</code>. Stop if it differs.</p>
 <p>In Safe, open <strong>Assets → Tokens</strong> on the selected network to look for the token. Its dollar valuation comes from external price feeds and can show zero for a new Sepolia token. Record the token balance returned by this contract call. See <a href="https://help.safe.global/articles/6230138832-managing-assets">Safe’s asset-display guide</a>.</p>
 </li>
 <li><p><code>cast call "$TOKEN_<wbr>ADDRESS"   'transfers<wbr>Enabled()(bo<wbr>ol)' --rpc-url "$RPC_URL"</code></p>
-<p>Expect <code>false</code>. Both operators confirm the result. Stop and investigate any difference before distribution or announcement.</p>
+<p>Expect <code>false</code>. Record the result. Stop and investigate any difference before distribution or announcement.</p>
 </li>
 </ul>
 
