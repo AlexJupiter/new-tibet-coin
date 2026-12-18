@@ -119,9 +119,90 @@ contract ManualGrantsTest is Test {
         vm.expectRevert(NewTibetCoin.InvalidRelease.selector);
         token.setReleasedBps(ALICE, first, 10_000);
         assertEq(token.lockedBalanceOf(ALICE), 5000 ether);
-        assertEq(token.pendingGrantMove(ALICE), BOB);
+        _assertRequest(BOB, 1);
         token.setReleasedBps(ALICE, second, 2500);
         assertEq(token.lockedBalanceOf(ALICE), 3750 ether);
+    }
+
+    function _assertRequest(address expectedTo, uint64 expectedId) internal view {
+        (address to, uint64 id) = token.pendingGrantMove(ALICE);
+        assertEq(to, expectedTo);
+        assertEq(id, expectedId);
+    }
+
+    function testQueuedMoveAfterReleaseAndIdenticalRequest() public {
+        token.distributeLocked(ALICE, 1000 ether);
+        token.enableTransfers();
+        vm.prank(ALICE);
+        token.requestGrantMove(BOB);
+        token.setReleasedBps(ALICE, 1, 2500);
+        _assertRequest(address(0), 0);
+        vm.prank(ALICE);
+        token.requestGrantMove(BOB);
+
+        // Original calldata, then change each of the reviewed fields independently.
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 1000 ether, 1);
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 1000 ether, 2);
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 749 ether, 2);
+        vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 750 ether, 1);
+        _assertRequest(BOB, 2);
+        assertEq(token.balanceOf(BOB), 0);
+        token.moveLockedGrant(ALICE, BOB, 1, 750 ether, 2);
+        _assertRequest(address(0), 0);
+        assertEq(token.balanceOf(ALICE), 250 ether);
+        assertEq(token.lockedBalanceOf(BOB), 750 ether);
+    }
+
+    function testCancelAndIdenticalRequestNeverReviveApproval() public {
+        token.distributeLocked(ALICE, 100);
+        vm.startPrank(ALICE);
+        token.requestGrantMove(BOB);
+        token.cancelGrantMove();
+        token.requestGrantMove(BOB);
+        vm.stopPrank();
+        vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
+        _assertRequest(BOB, 2);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 2);
+    }
+
+    function testRoundedReleaseAndNewRequestInvalidateOldMove() public {
+        token.distributeLocked(ALICE, 100);
+        token.enableTransfers();
+        vm.prank(ALICE);
+        token.requestGrantMove(BOB);
+        token.setReleasedBps(ALICE, 1, 1);
+        assertEq(token.lockedBalanceOf(ALICE), 100);
+        vm.prank(ALICE);
+        token.requestGrantMove(BOB);
+        vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 2);
+    }
+
+    function testReplaceClearsPreviousRequestBeforeNewEvent() public {
+        address carol = address(0xca401);
+        token.distributeLocked(ALICE, 100);
+        vm.startPrank(ALICE);
+        token.requestGrantMove(BOB);
+        vm.expectEmit(address(token));
+        emit NewTibetCoin.PendingGrantMoveCleared(ALICE, BOB);
+        vm.expectEmit(address(token));
+        emit NewTibetCoin.GrantMoveRequested(ALICE, carol, 100, 2);
+        token.requestGrantMove(carol);
+        token.requestGrantMove(BOB);
+        token.requestGrantMove(BOB);
+        vm.stopPrank();
+        _assertRequest(BOB, 4);
+        vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
+        vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 3);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 4);
     }
 
     function testQueuedMoveCannotAffectReissuedGrantWithSameDestination() public {
@@ -131,22 +212,22 @@ contract ManualGrantsTest is Test {
         token.returnLockedGrant(100 ether);
         vm.stopPrank();
 
-        // Same source, destination and amount. Only the ID distinguishes the new grant.
+        // Same source, destination and amount. Use the live request ID to isolate the grant check.
         token.distributeLocked(ALICE, 100 ether);
         vm.prank(ALICE);
         token.requestGrantMove(BOB);
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
-        token.moveLockedGrant(ALICE, BOB, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, 100 ether, 2);
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
-        token.moveLockedGrant(ALICE, BOB, 0);
-        assertEq(token.pendingGrantMove(ALICE), BOB);
+        token.moveLockedGrant(ALICE, BOB, 0, 100 ether, 2);
+        _assertRequest(BOB, 2);
         assertEq(token.lockedBalanceOf(ALICE), 100 ether);
         assertEq(token.balanceOf(BOB), 0);
 
         vm.expectEmit(address(token));
         emit NewTibetCoin.LockedGrantMoved(ALICE, BOB, 2, 100 ether);
-        token.moveLockedGrant(ALICE, BOB, 2);
-        assertEq(token.pendingGrantMove(ALICE), address(0));
+        token.moveLockedGrant(ALICE, BOB, 2, 100 ether, 2);
+        _assertRequest(address(0), 0);
         (,, uint64 movedId) = token.grants(BOB);
         assertEq(movedId, 2);
 
@@ -164,7 +245,7 @@ contract ManualGrantsTest is Test {
         token.distributeLocked(ALICE, 100);
         vm.prank(ALICE);
         token.requestGrantMove(BOB);
-        token.moveLockedGrant(ALICE, BOB, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
         (,, uint64 cleared) = token.grants(ALICE);
         assertEq(cleared, 0);
         token.distributeLocked(ALICE, 100);
@@ -216,20 +297,20 @@ contract ManualGrantsTest is Test {
         vm.prank(BOB);
         token.delegate(BOB);
         vm.expectEmit(address(token));
-        emit NewTibetCoin.GrantMoveRequested(ALICE, BOB, amount);
+        emit NewTibetCoin.GrantMoveRequested(ALICE, BOB, amount, 1);
         vm.prank(ALICE);
         token.requestGrantMove(BOB);
-        assertEq(token.pendingGrantMove(ALICE), BOB);
+        _assertRequest(BOB, 1);
         assertEq(token.allowance(ALICE, address(this)), 0);
         assertEq(token.balanceOf(ALICE), amount);
         assertEq(token.getVotes(ALICE), amount);
 
         vm.expectEmit(address(token));
         emit NewTibetCoin.LockedGrantMoved(ALICE, BOB, 1, amount);
-        token.moveLockedGrant(ALICE, BOB, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, amount, 1);
 
         assertFalse(token.transfersEnabled());
-        assertEq(token.pendingGrantMove(ALICE), address(0));
+        _assertRequest(address(0), 0);
         assertEq(token.allowance(ALICE, address(this)), 0);
         assertEq(token.balanceOf(ALICE), 0);
         assertEq(token.lockedBalanceOf(ALICE), 0);
@@ -269,7 +350,7 @@ contract ManualGrantsTest is Test {
         token.transferFrom(ALICE, BOB, 1);
         vm.expectRevert(denied);
         token.burnFrom(ALICE, 1);
-        token.moveLockedGrant(ALICE, address(vault), 1);
+        token.moveLockedGrant(ALICE, address(vault), 1, 750 ether, 1);
 
         (uint128 original, uint16 bps, uint64 grantId) = token.grants(address(vault));
         assertEq(grantId, 1);
@@ -297,29 +378,29 @@ contract ManualGrantsTest is Test {
         vm.prank(ALICE);
         token.approve(address(this), 100);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-        token.moveLockedGrant(ALICE, BOB, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
 
         vm.prank(ALICE);
         token.requestGrantMove(BOB);
         vm.expectRevert(abi.encodeWithSelector(NewTibetCoin.Unauthorized.selector, BOB));
         vm.prank(BOB);
-        token.moveLockedGrant(ALICE, BOB, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-        token.moveLockedGrant(ALICE, carol, 1);
+        token.moveLockedGrant(ALICE, carol, 1, 100, 1);
 
         vm.prank(ALICE);
         token.requestGrantMove(carol);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-        token.moveLockedGrant(ALICE, BOB, 1);
-        token.moveLockedGrant(ALICE, carol, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 2);
+        token.moveLockedGrant(ALICE, carol, 1, 100, 2);
         assertEq(token.allowance(ALICE, address(this)), 100);
-        assertEq(token.pendingGrantMove(ALICE), address(0));
+        _assertRequest(address(0), 0);
         assertEq(token.lockedBalanceOf(carol), 100);
         token.distributeLocked(ALICE, 100);
         token.enableTransfers();
         token.setReleasedBps(carol, 1, 10_000);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-        token.moveLockedGrant(ALICE, carol, 2);
+        token.moveLockedGrant(ALICE, carol, 2, 100, 2);
     }
 
     function testOnlyHolderCanCancelPendingMove() public {
@@ -329,15 +410,15 @@ contract ManualGrantsTest is Test {
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
         vm.prank(BOB);
         token.cancelGrantMove();
-        assertEq(token.pendingGrantMove(ALICE), BOB);
+        _assertRequest(BOB, 1);
 
         vm.expectEmit(address(token));
         emit NewTibetCoin.PendingGrantMoveCleared(ALICE, BOB);
         vm.prank(ALICE);
         token.cancelGrantMove();
-        assertEq(token.pendingGrantMove(ALICE), address(0));
+        _assertRequest(address(0), 0);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-        token.moveLockedGrant(ALICE, BOB, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
         assertEq(token.lockedBalanceOf(ALICE), 100);
     }
 
@@ -349,11 +430,12 @@ contract ManualGrantsTest is Test {
             vm.prank(ALICE);
             token.requestGrantMove(BOB);
             token.setReleasedBps(ALICE, 1, targets[i]);
-            assertEq(token.pendingGrantMove(ALICE), address(0));
+            _assertRequest(address(0), 0);
             if (targets[i] == 10_000) token.distributeLocked(ALICE, 100);
             (,, uint64 grantId) = token.grants(ALICE);
+            uint256 currentLock = token.lockedBalanceOf(ALICE);
             vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-            token.moveLockedGrant(ALICE, BOB, grantId);
+            token.moveLockedGrant(ALICE, BOB, grantId, currentLock, uint64(i + 1));
         }
     }
 
@@ -371,19 +453,19 @@ contract ManualGrantsTest is Test {
             vm.prank(ALICE);
             token.requestGrantMove(invalid[i]);
             vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
-            token.moveLockedGrant(ALICE, invalid[i], 1);
+            token.moveLockedGrant(ALICE, invalid[i], 1, 100, 1);
         }
-        assertEq(token.pendingGrantMove(ALICE), BOB);
+        _assertRequest(BOB, 1);
         assertEq(token.balanceOf(ALICE), 100);
         assertEq(token.lockedBalanceOf(BOB), 50);
 
         token.enableTransfers();
         token.setReleasedBps(BOB, 2, 10_000);
-        token.moveLockedGrant(ALICE, BOB, 1);
+        token.moveLockedGrant(ALICE, BOB, 1, 100, 1);
         assertEq(token.spendableBalanceOf(BOB), 50);
         token.setReleasedBps(BOB, 1, 10_000);
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
-        token.moveLockedGrant(BOB, ALICE, 1);
+        token.moveLockedGrant(BOB, ALICE, 1, 0, 1);
     }
 
     function testReturnBeforeListingGoesOnlyToSafeAndCanBeRedistributed() public {
@@ -431,7 +513,7 @@ contract ManualGrantsTest is Test {
         token.requestGrantMove(BOB);
         token.returnLockedGrant(750 ether);
         vm.stopPrank();
-        assertEq(token.pendingGrantMove(ALICE), address(0));
+        _assertRequest(address(0), 0);
         assertEq(token.allowance(ALICE, address(this)), 750 ether);
 
         (uint128 original, uint16 bps,) = token.grants(ALICE);
@@ -444,7 +526,7 @@ contract ManualGrantsTest is Test {
         token.setReleasedBps(ALICE, 1, 5000);
         token.distributeLocked(ALICE, 750 ether);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-        token.moveLockedGrant(ALICE, BOB, 2);
+        token.moveLockedGrant(ALICE, BOB, 2, 750 ether, 1);
         assertEq(token.lockedBalanceOf(ALICE), 750 ether);
         assertEq(token.spendableBalanceOf(ALICE), 160 ether);
     }
@@ -463,7 +545,7 @@ contract ManualGrantsTest is Test {
         vm.stopPrank();
         assertEq(token.lockedBalanceOf(ALICE), 75);
         assertEq(token.balanceOf(ALICE), 100);
-        assertEq(token.pendingGrantMove(ALICE), BOB);
+        _assertRequest(BOB, 1);
     }
 
     function testReturnRequiresCallersOwnOutstandingLock() public {
@@ -473,7 +555,7 @@ contract ManualGrantsTest is Test {
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
         token.returnLockedGrant(100);
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
-        token.moveLockedGrant(ALICE, address(this), 1);
+        token.moveLockedGrant(ALICE, address(this), 1, 100, 1);
         assertEq(token.lockedBalanceOf(ALICE), 100);
 
         token.enableTransfers();

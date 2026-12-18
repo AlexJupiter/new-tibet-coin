@@ -157,9 +157,11 @@ contract NewTibetCoinTest is Test {
         token.permit(owner, safe, 100, deadline, v, r, s);
         vm.prank(safe);
         vm.expectRevert(NewTibetCoin.InvalidMoveRequest.selector);
-        token.moveLockedGrant(owner, recipient, 1);
+        token.moveLockedGrant(owner, recipient, 1, 100, 1);
         assertEq(token.allowance(owner, safe), 100);
-        assertEq(token.pendingGrantMove(owner), address(0));
+        (address to, uint64 requestId) = token.pendingGrantMove(owner);
+        assertEq(to, address(0));
+        assertEq(requestId, 0);
     }
 
     function test_OnlyFoundationSafeCanEnableTransfers() public {

@@ -16,6 +16,8 @@ contract NewTibetCoinHandler is CommonBase {
     bool public forbiddenDebit;
     bool public releaseObserved;
     uint64 internal lastId;
+    uint64 internal lastRequestId;
+    mapping(address => uint64) public requestedId;
     mapping(address => uint64) public expectedId;
     mapping(address => uint128) public originalAmount;
     mapping(address => uint16) public expectedBps;
@@ -113,6 +115,7 @@ contract NewTibetCoinHandler is CommonBase {
         token.setReleasedBps(holder, expectedId[holder], next);
         expectedBps[holder] = next;
         delete requested[holder];
+        delete requestedId[holder];
     }
 
     function requestMove(uint256 fromSeed, uint256 toSeed) external {
@@ -122,6 +125,7 @@ contract NewTibetCoinHandler is CommonBase {
         vm.prank(from);
         token.requestGrantMove(to);
         requested[from] = to;
+        requestedId[from] = ++lastRequestId;
     }
 
     function cancelMove(uint256 actorSeed) external {
@@ -130,13 +134,16 @@ contract NewTibetCoinHandler is CommonBase {
         vm.prank(from);
         token.cancelGrantMove();
         delete requested[from];
+        delete requestedId[from];
     }
 
     function moveGrant(uint256 fromSeed) external {
         address from = actorAddress(fromSeed);
         address to = requested[from];
         if (to == address(0) || token.lockedBalanceOf(to) != 0) return;
-        token.moveLockedGrant(from, to, expectedId[from]);
+        token.moveLockedGrant(
+            from, to, expectedId[from], token.lockedBalanceOf(from), requestedId[from]
+        );
         expectedId[to] = expectedId[from];
         delete expectedId[from];
         originalAmount[to] = originalAmount[from];
@@ -144,6 +151,7 @@ contract NewTibetCoinHandler is CommonBase {
         delete originalAmount[from];
         delete expectedBps[from];
         delete requested[from];
+        delete requestedId[from];
     }
 
     function returnGrant(uint256 actorSeed) external {
@@ -156,6 +164,7 @@ contract NewTibetCoinHandler is CommonBase {
         delete originalAmount[holder];
         delete expectedBps[holder];
         delete requested[holder];
+        delete requestedId[holder];
     }
 
     function actorAddress(uint256 seed) public view returns (address) {
@@ -211,7 +220,9 @@ contract NewTibetCoinInvariantTest is StdInvariant, Test {
             address who = handler.actorAddress(i);
             (uint128 amount, uint16 bps, uint64 grantId) = token.grants(who);
             assertEq(grantId, handler.expectedId(who));
-            assertEq(token.pendingGrantMove(who), handler.requested(who));
+            (address destination, uint64 requestId) = token.pendingGrantMove(who);
+            assertEq(destination, handler.requested(who));
+            assertEq(requestId, handler.requestedId(who));
             assertEq(token.allowance(who, address(handler)), handler.expectedAllowance(who));
             assertEq(amount, handler.originalAmount(who));
             assertEq(bps, handler.expectedBps(who));
