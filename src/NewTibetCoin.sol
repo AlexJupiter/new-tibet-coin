@@ -139,13 +139,13 @@ contract NewTibetCoin is ERC20, ERC20Burnable, ERC20Permit, ERC20Votes {
     }
 
     /// @notice Return the caller's entire locked remainder to the Foundation Safe for reuse.
+    /// @param grantId ID of the caller's grant, to protect a later grant of the same size.
     /// @param expectedAmount Exact locked balance in base units. Partial returns are invalid.
-    function returnLockedGrant(uint256 expectedAmount) external {
+    function returnLockedGrant(uint64 grantId, uint256 expectedAmount) external {
         address holder = _msgSender();
         uint256 locked = lockedBalanceOf(holder);
         require(locked != 0 && locked == expectedAmount, InvalidGrant());
-
-        uint64 grantId = grants[holder].grantId;
+        require(grantId != 0 && grants[holder].grantId == grantId, InvalidGrant());
         _clearGrantMove(holder);
         delete grants[holder];
         // Like a grant move, this works before listing. The Safe receives no lock.

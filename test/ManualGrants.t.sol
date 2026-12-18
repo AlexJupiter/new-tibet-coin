@@ -109,7 +109,7 @@ contract ManualGrantsTest is Test {
         token.enableTransfers();
         (,, uint64 first) = token.grants(ALICE);
         vm.prank(ALICE);
-        token.returnLockedGrant(100 ether);
+        token.returnLockedGrant(first, 100 ether);
 
         token.distributeLocked(ALICE, 5000 ether);
         (,, uint64 second) = token.grants(ALICE);
@@ -215,7 +215,7 @@ contract ManualGrantsTest is Test {
         token.distributeLocked(ALICE, 100 ether);
         vm.startPrank(ALICE);
         token.requestGrantMove(BOB);
-        token.returnLockedGrant(100 ether);
+        token.returnLockedGrant(1, 100 ether);
         vm.stopPrank();
 
         // Same source, destination and amount. Use the live request ID to isolate the grant check.
@@ -242,7 +242,7 @@ contract ManualGrantsTest is Test {
         vm.expectEmit(address(token));
         emit NewTibetCoin.LockedGrantReturned(BOB, 2, 75 ether);
         vm.prank(BOB);
-        token.returnLockedGrant(75 ether);
+        token.returnLockedGrant(movedId, 75 ether);
         assertEq(token.balanceOf(BOB), 25 ether);
         assertEq(token.lockedBalanceOf(BOB), 0);
     }
@@ -486,7 +486,7 @@ contract ManualGrantsTest is Test {
         vm.expectEmit(address(token));
         emit NewTibetCoin.LockedGrantReturned(ALICE, 1, amount);
         vm.prank(ALICE);
-        token.returnLockedGrant(amount);
+        token.returnLockedGrant(1, amount);
 
         assertFalse(token.transfersEnabled());
         assertEq(token.balanceOf(ALICE), 12 ether);
@@ -498,7 +498,7 @@ contract ManualGrantsTest is Test {
         assertEq(token.totalSupply(), token.INITIAL_SUPPLY());
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
         vm.prank(ALICE);
-        token.returnLockedGrant(amount);
+        token.returnLockedGrant(1, amount);
 
         token.distributeLocked(BOB, amount);
         token.enableTransfers();
@@ -519,7 +519,7 @@ contract ManualGrantsTest is Test {
         vm.startPrank(ALICE);
         token.approve(address(this), 750 ether);
         token.requestGrantMove(BOB);
-        token.returnLockedGrant(750 ether);
+        token.returnLockedGrant(1, 750 ether);
         vm.stopPrank();
         _assertRequest(address(0), 0);
         assertEq(token.allowance(ALICE, address(this)), 750 ether);
@@ -539,6 +539,37 @@ contract ManualGrantsTest is Test {
         assertEq(token.spendableBalanceOf(ALICE), 160 ether);
     }
 
+    function testQueuedReturnCannotTakeAnIdenticalReplacementGrant() public {
+        token.distributeLocked(ALICE, 100);
+        token.enableTransfers();
+        token.setReleasedBps(ALICE, 1, 10_000);
+        token.distributeLocked(ALICE, 100);
+        uint256 treasury = token.balanceOf(address(this));
+
+        vm.startPrank(ALICE);
+        token.requestGrantMove(BOB);
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        token.returnLockedGrant(1, 100);
+        vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
+        token.returnLockedGrant(0, 100);
+        vm.stopPrank();
+
+        _assertRequest(BOB, 1);
+        (uint128 original, uint16 bps, uint64 id) = token.grants(ALICE);
+        assertEq(id, 2);
+        assertEq(original, 100);
+        assertEq(bps, 0);
+        assertEq(token.lockedBalanceOf(ALICE), 100);
+        assertEq(token.balanceOf(ALICE), 200);
+        assertEq(token.balanceOf(address(this)), treasury);
+
+        vm.prank(ALICE);
+        token.returnLockedGrant(id, 100);
+        _assertRequest(address(0), 0);
+        assertEq(token.spendableBalanceOf(ALICE), 100);
+        assertEq(token.balanceOf(address(this)), treasury + 100);
+    }
+
     function testReturnRejectsZeroPartialAndStaleAmounts() public {
         token.distributeLocked(ALICE, 100);
         token.enableTransfers();
@@ -548,7 +579,7 @@ contract ManualGrantsTest is Test {
         uint256[3] memory invalid = [uint256(0), 74, 100];
         for (uint256 i; i < invalid.length; ++i) {
             vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
-            token.returnLockedGrant(invalid[i]);
+            token.returnLockedGrant(1, invalid[i]);
         }
         vm.stopPrank();
         assertEq(token.lockedBalanceOf(ALICE), 75);
@@ -561,7 +592,7 @@ contract ManualGrantsTest is Test {
         vm.prank(ALICE);
         token.approve(address(this), 100);
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
-        token.returnLockedGrant(100);
+        token.returnLockedGrant(1, 100);
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
         token.moveLockedGrant(ALICE, address(this), 1, 100, 1);
         assertEq(token.lockedBalanceOf(ALICE), 100);
@@ -570,7 +601,7 @@ contract ManualGrantsTest is Test {
         token.setReleasedBps(ALICE, 1, 10_000);
         vm.expectRevert(NewTibetCoin.InvalidGrant.selector);
         vm.prank(ALICE);
-        token.returnLockedGrant(0);
+        token.returnLockedGrant(1, 0);
         assertEq(token.balanceOf(ALICE), 100);
     }
 
