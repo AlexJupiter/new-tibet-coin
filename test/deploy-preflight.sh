@@ -4,7 +4,9 @@ set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export RPC_URL=http://127.0.0.1:18545
 export EXPECTED_CHAIN_ID=11155111 EXPECTED_NONCE=0
-export DEPLOYER=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+# Public test key 1. Only the disposable loopback node receives this signed creation.
+export DEPLOYER=0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf
+bash test/deploy-signing.sh
 export FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000001234
 export EXPECTED_TOKEN_ADDRESS
 EXPECTED_TOKEN_ADDRESS="$(cast compute-address "$DEPLOYER" --nonce 0 | awk '{print $NF}')"
@@ -19,6 +21,7 @@ start_node() {
     for attempt in {1..50}; do
         kill -0 "$node_pid" 2>/dev/null || { cat "$work/anvil.log"; exit 1; }
         if cast block-number --rpc-url "$RPC_URL" >/dev/null 2>&1; then
+            cast rpc anvil_setBalance "$DEPLOYER" 0x21e19e0c9bab2400000 --rpc-url "$RPC_URL" >/dev/null
             cast rpc anvil_setCode "$FOUNDATION_SAFE_ADDRESS" 0x00 --rpc-url "$RPC_URL" >/dev/null
             return
         fi
@@ -26,7 +29,7 @@ start_node() {
     done
     cat "$work/anvil.log"; exit 1
 }
-# Use only the disposable node's built-in test account. Never use the wallet deployment path.
+# Replace only the device. Use the production script to sign, decode, validate and submit to Anvil.
 mine_creation() {
     local report=$1 fork=$2 limit input hash code tx
     limit=$(awk '/^Forge gas limit to sign:/ {print $NF}' "$report")
@@ -35,8 +38,13 @@ mine_creation() {
     [[ "$(cast keccak "$input")" == "$(awk '/^Creation input hash:/ {print $NF}' "$report")" ]]
     [[ "$RPC_URL" == http://127.0.0.1:18545 ]]
     kill -0 "$node_pid"
-    hash=$(cast send --rpc-url "$RPC_URL" --unlocked --from "$DEPLOYER" --nonce 0 \
-        --gas-limit "$limit" --async --create "$input")
+    local input_hash
+    input_hash="$(cast keccak "$input")"
+    DEPLOYER_WALLET=ledger MAX_FEE_WEI=2200000000 PRIORITY_FEE_WEI=11000000 \
+        APPROVED_GAS_LIMIT="$limit" APPROVED_INPUT_HASH="$input_hash" \
+        scripts/deploy.sh >"$work/submission.log" || { cat "$work/submission.log"; exit 1; }
+    hash=$(awk '/^Submitted transaction hash:/ {print $NF}' "$work/submission.log")
+    [[ "$hash" =~ ^0x[[:xdigit:]]{64}$ ]]
     cast receipt --rpc-url "$RPC_URL" --json "$hash" | jq -e --arg addr "$EXPECTED_TOKEN_ADDRESS" '
         .status == "0x1" and (.contractAddress | ascii_downcase) == ($addr | ascii_downcase)' >/dev/null
     code=$(cast code "$EXPECTED_TOKEN_ADDRESS" --rpc-url "$RPC_URL")
@@ -102,6 +110,18 @@ NTC_REAL_CAST="$(command -v cast)"
 mkdir "$work/bin"
 cat >"$work/bin/cast" <<'MOCK'
 #!/usr/bin/env bash
+if [[ "$1" == wallet || "$1" == mktx ]]; then
+    [[ "$RPC_URL" == http://127.0.0.1:18545 ]] || exit 1
+    if [[ "$1" == wallet ]]; then
+        [[ "$2" == address && "$3" == --ledger ]] || exit 1
+        echo "$DEPLOYER"
+    else
+        [[ "$2" == --rpc-url && "$3" == "$RPC_URL" && "$4" == --ledger ]] || exit 1
+        shift 4
+        exec "$NTC_REAL_CAST" mktx --rpc-url "$RPC_URL" --private-key "$(printf '%064d' 1)" "$@"
+    fi
+    exit 0
+fi
 if [[ "$1" == rpc && "$2" == eth_call ]]; then
     case "${TEST_PROBE:-}" in
         malformed) echo '"0x"'; exit 0 ;;
@@ -138,7 +158,10 @@ grep -q '^Forge gas limit to sign: 26000000$' "$work/ceiling.log"
 expect_rejection 'Forge gas limit exceeds 26000000' TEST_GAS_LIMIT=26000001
 expect_rejection 'less than 15% network headroom' TEST_ESTIMATE="$((max_estimate + 1))"
 expect_rejection 'could not hash creation input' FAIL_HASH=1
-expect_rejection 'UnexpectedTokenAddress|latest and pending nonces' EXPECTED_NONCE=1
+expect_rejection 'expected token address' EXPECTED_TOKEN_ADDRESS="$FOUNDATION_SAFE_ADDRESS"
+expect_rejection 'expected token address' EXPECTED_NONCE=1
+next_address=$(cast compute-address "$DEPLOYER" --nonce 1 | awk '{print $NF}')
+expect_rejection 'UnexpectedTokenAddress|latest and pending nonces' EXPECTED_NONCE=1 EXPECTED_TOKEN_ADDRESS="$next_address"
 expect_rejection 'InvalidFoundationSafe' FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000000000
 expect_rejection 'UnexpectedChain' EXPECTED_CHAIN_ID=1
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]

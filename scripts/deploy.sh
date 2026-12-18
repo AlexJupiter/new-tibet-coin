@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Check Forge's proposed creation transaction against the target network before broadcasting.
+# Simulate once, sign that creation directly and verify the signed bytes before publishing.
 set -Eeuo pipefail
+umask 077
 stop() { printf 'Stop: %s\n' "$*" >&2; exit 1; }
 [[ $# == 0 || ( $# == 1 && "$1" == --check-only ) ]] || stop 'usage: scripts/deploy.sh [--check-only]'
 : "${RPC_URL:?}" "${DEPLOYER:?}" "${FOUNDATION_SAFE_ADDRESS:?}" "${EXPECTED_CHAIN_ID:?}"
@@ -9,6 +10,12 @@ stop() { printf 'Stop: %s\n' "$*" >&2; exit 1; }
 [[ "$EXPECTED_NONCE" =~ ^(0|[1-9][0-9]*)$ ]] || stop 'invalid approved nonce'
 [[ "$(forge --version | head -n 1)" == 'forge Version: 1.8.4' ]] || stop 'use Foundry v1.8.4'
 [[ "$(cast --version | head -n 1)" == 'cast Version: 1.8.4' ]] || stop 'use Foundry v1.8.4'
+: "${EXPECTED_TOKEN_ADDRESS:?set the approved token address}"
+[[ "$DEPLOYER" =~ ^0x[[:xdigit:]]{40}$ && "$EXPECTED_TOKEN_ADDRESS" =~ ^0x[[:xdigit:]]{40}$ ]] ||
+    stop 'invalid deployer or approved token address'
+computed="$(cast compute-address "$DEPLOYER" --nonce "$EXPECTED_NONCE" | awk '{print $NF}')"
+[[ "$computed" =~ ^0x[[:xdigit:]]{40}$ && "$computed" == "$EXPECTED_TOKEN_ADDRESS" ]] ||
+    stop 'expected token address must equal the checksummed address computed from deployer and nonce'
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 check_dir="$(mktemp -d)"
 trap 'rm -rf -- "$check_dir"' EXIT
@@ -55,11 +62,68 @@ input_hash="$(cast keccak "$initcode")" || stop 'could not hash creation input'
 [[ "$input_hash" =~ ^0x[[:xdigit:]]{64}$ ]] || stop 'invalid creation input hash'
 printf 'Creation input hash: %s\n' "$input_hash"
 (( gas_limit >= minimum )) || stop 'Forge gas limit has less than 15% network headroom'
-latest="$(cast nonce "$DEPLOYER" --block latest "${rpc[@]}")"
-pending="$(cast nonce "$DEPLOYER" --block pending "${rpc[@]}")"
-[[ "$latest" == "$EXPECTED_NONCE" && "$pending" == "$EXPECTED_NONCE" ]] ||
-    stop 'latest and pending nonces must both equal the approved nonce'
+check_network() {
+    local latest pending
+    [[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_CHAIN_ID" ]] || stop 'wrong RPC chain'
+    latest="$(cast nonce "$DEPLOYER" --block latest "${rpc[@]}")"
+    pending="$(cast nonce "$DEPLOYER" --block pending "${rpc[@]}")"
+    [[ "$latest" == "$EXPECTED_NONCE" && "$pending" == "$EXPECTED_NONCE" ]] ||
+        stop 'latest and pending nonces must both equal the approved nonce'
+}
+check_network
 [[ $# == 0 ]] || exit 0
-printf 'Reject the wallet request unless its gas limit and nonce match the figures above.\n'
-# Same script, sender, nonce and gas multiplier; Forge constructs and broadcasts the transaction.
-forge script "${forge_args[@]}" --browser --broadcast --slow -vvvv
+
+# No browser, software-key or unlocked-account fallback. Keep the hardware wallet
+# disconnected until --check-only and independent approval of these exact inputs.
+case "${DEPLOYER_WALLET:-}" in
+    ledger|trezor) wallet=("--$DEPLOYER_WALLET") ;;
+    *) stop 'set DEPLOYER_WALLET to ledger or trezor' ;;
+esac
+if [[ -n "${DEPLOYER_HD_PATH:-}" ]]; then
+    wallet+=(--mnemonic-derivation-path "$DEPLOYER_HD_PATH")
+fi
+[[ "${APPROVED_INPUT_HASH:-}" == "$input_hash" ]] || stop 'creation input differs from the approved hash'
+[[ "${APPROVED_GAS_LIMIT:-}" == "$gas_limit" ]] || stop 'gas limit differs from the approved limit'
+[[ "${MAX_FEE_WEI:-}" =~ ^[1-9][0-9]{0,17}$ && "${PRIORITY_FEE_WEI:-}" =~ ^(0|[1-9][0-9]{0,17})$ ]] ||
+    stop 'enter both fees in whole decimal wei per gas'
+(( PRIORITY_FEE_WEI <= MAX_FEE_WEI )) || stop 'priority fee exceeds maximum fee'
+device="$(cast wallet address "${wallet[@]}")"
+[[ "$device" == "$DEPLOYER" ]] || stop 'hardware account must equal the checksummed deployer address'
+printf 'Sign CREATE on chain %s from %s to deploy %s, value 0 ETH\n' "$EXPECTED_CHAIN_ID" "$DEPLOYER" "$computed"
+printf 'Maximum fee: %s wei/gas, priority fee: %s wei/gas\n' "$MAX_FEE_WEI" "$PRIORITY_FEE_WEI"
+check_network
+raw="$(cast mktx "${rpc[@]}" "${wallet[@]}" --from "$DEPLOYER" \
+    --chain "$EXPECTED_CHAIN_ID" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" \
+    --gas-price "$MAX_FEE_WEI" --priority-gas-price "$PRIORITY_FEE_WEI" --value 0 --create "$initcode")"
+[[ "$raw" =~ ^0x02([[:xdigit:]]{2})+$ ]] || stop 'expected a signed EIP-1559 transaction'
+# Compare the recovered sender and every execution field. Match the hash to the entire
+# signed payload too, so extra bytes ignored by a decoder cannot reach the provider.
+signed_hash="$(cast keccak "$raw")"
+[[ "$signed_hash" =~ ^0x[[:xdigit:]]{64}$ ]] || stop 'invalid signed transaction hash'
+chain_hex="$(cast to-hex "$EXPECTED_CHAIN_ID")"
+nonce_hex="$(cast to-hex "$EXPECTED_NONCE")"
+gas_hex="$(cast to-hex "$gas_limit")"
+fee_hex="$(cast to-hex "$MAX_FEE_WEI")"
+tip_hex="$(cast to-hex "$PRIORITY_FEE_WEI")"
+cast decode-transaction --json "$raw" | jq -e \
+    --arg signer "$DEPLOYER" --arg chain "$chain_hex" --arg nonce "$nonce_hex" \
+    --arg gas "$gas_hex" --arg fee "$fee_hex" --arg tip "$tip_hex" \
+    --arg input "$initcode" --arg hash "$signed_hash" '
+    if has("schema_version") then select(.success == true) | .data else . end |
+    if type == "string" then fromjson else . end |
+    .type == "0x2" and .chainId == $chain and .nonce == $nonce and .gas == $gas and
+    .maxFeePerGas == $fee and .maxPriorityFeePerGas == $tip and .accessList == [] and
+    has("to") and .to == null and .value == "0x0" and .input == $input and
+    (.signer | ascii_downcase) == ($signer | ascii_downcase) and .hash == $hash
+    ' >/dev/null || stop 'signed transaction does not match the approved deployment'
+
+# A hardware prompt may have remained open for some time. Repeat live checks on the
+# same bytes. Never re-simulate in Forge, rebuild, or automatically retry a submission.
+fresh="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")"
+[[ "$fresh" =~ ^[1-9][0-9]{0,11}$ ]] && (( gas_limit * 100 >= fresh * 115 )) ||
+    stop 'signed transaction no longer has 15% network headroom'
+check_network
+printf 'Verified signed transaction hash: %s\n' "$signed_hash"
+published="$(cast publish "${rpc[@]}" --async "$raw")" || stop 'check transaction status before any retry'
+[[ "$published" == "$signed_hash" ]] || stop 'unexpected RPC transaction hash, investigate before retrying'
+printf 'Submitted transaction hash: %s\nWait for the receipt and verify success independently.\n' "$published"
