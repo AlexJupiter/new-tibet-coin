@@ -2,7 +2,9 @@
 
 [← README](../README.md) · [Setup](SETUP.md) · [Approvals](#before-mainnet) · [Deployment record](#deployment-record) · [Notes](#keep-a-deployment-note) · [Steps 1–6](#deployment-steps)
 
-**Review branch. No new release is tagged.** Use [the review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks. Wait for an approved tag and commit before using these steps on a public network. The [previous Sepolia deployments](HISTORY.md#recent-sepolia-deployment-attempts) use older bytecode. Keep each attempt separate. The mainnet column applies only after [production approval](#before-mainnet).
+> **Practising without Foundation signers?** Use the [solo Sepolia guide](SOLO-SEPOLIA.md) for the 2-of-3 test Safe and its [own creation-input hash](SOLO-SEPOLIA.md#recalculate-the-creation-input-hash). It uses an exact, tested commit and requires no release tag. The two columns below cover the formal Foundation runs with the existing 3-of-5 Safe.
+
+**Review branch. No new release is tagged.** Use [the review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks. Wait for an approved tag and commit before the formal Sepolia rehearsal or a mainnet deployment. The [previous Sepolia deployments](HISTORY.md#recent-sepolia-deployment-attempts) use older bytecode. Keep each attempt separate. The mainnet column applies only after [production approval](#before-mainnet).
 
 Two operators use the same commands on Sepolia and Ethereum mainnet. Steps 1–3 build the token, check the receiving Safe and simulate the deployment. Step 4b is where the deployer signs and broadcasts. Steps 5–6 verify the mined transaction, bytecode, supply and transfer lock.
 
@@ -580,7 +582,7 @@ Confirm the provider is on **Ethereum mainnet**. Complete the checks below befor
 </tbody>
 </table>
 <p>Record the ceiling and multiplier. Stop if the probe fails, the result disagrees with the network rules or the helper returns an error. Verify the provider and rerun without overriding the checks.</p>
-<p>With the exact build and Safe in step 2b, the expected creation input hash is <code>0x2b2126fa<wbr>0c147937<wbr>9ee4f4f9<wbr>effe42e0<wbr>a3086a4b<wbr>071ae2c6<wbr>0d6ebe6e<wbr>b6000889</code>. Each operator must reproduce it independently from the build and ABI-encoded Safe argument. A deployment address can differ between networks even when this input hash is identical.</p>
+<p>For the <strong>3-of-5 Foundation Safe</strong> in step 2b and this exact build, the expected creation input hash is <code>0x2b2126fa<wbr>0c147937<wbr>9ee4f4f9<wbr>effe42e0<wbr>a3086a4b<wbr>071ae2c6<wbr>0d6ebe6e<wbr>b6000889</code>. Each operator must reproduce it independently from the build and ABI-encoded Safe argument. A deployment address can differ between networks even when this input hash is identical.</p>
 <p><code>creation="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)"</code></p>
 <p><code>args="$(cast abi-encode 'constructor(address)' "$FOUNDATION_SAFE_ADDRESS")"</code></p>
 <p><code>cast keccak "${creation}${args#0x}"</code></p>

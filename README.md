@@ -11,6 +11,7 @@ New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https:
 | I want to… | Start here |
 | --- | --- |
 | Install the tools and run the automated tests | [Setup and build](docs/SETUP.md) · [Local grant rehearsal](docs/SETUP.md#local-anvil-example) |
+| Practise on Sepolia without Foundation signers | [Solo rehearsal with the 2-of-3 test Safe](docs/SOLO-SEPOLIA.md) · [Recalculate the creation-input hash](docs/SOLO-SEPOLIA.md#recalculate-the-creation-input-hash) |
 | Deploy and verify the token | [Steps 1–6](docs/DEPLOYMENT.md) · [Deployment note](docs/DEPLOYMENT.md#keep-a-deployment-note) · [Mainnet approvals](docs/DEPLOYMENT.md#before-mainnet) |
 | Test a verified deployment on Sepolia | [Steps 7–12 with screenshots](docs/TESTING.md) · [Grant walkthrough](docs/TESTING.md#10a-rehearse-a-locked-grant-before-listing) |
 | Understand a locked balance or change wallets | [Grants and releases](docs/GRANTS.md) · [Move or return a grant](docs/GRANTS.md#move-or-return-a-grant) |
@@ -18,7 +19,7 @@ New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https:
 | Review the security work | [Audit scope](AUDIT_SCOPE.md) · [Cure53 report for v19](audits/NTF-01-report.v2.pdf) |
 | Check an earlier deployment | [Sepolia history and receipts](docs/HISTORY.md) |
 
-**First deployment?** Start with setup and follow steps 1–6 in order. Keep the same Terminal tab open. Only the Sepolia rehearsal continues to steps 7–12.
+**First deployment?** For individual practice, start with the [solo Sepolia guide](docs/SOLO-SEPOLIA.md). For the formal Foundation rehearsal or mainnet, start with setup and follow steps 1–6 in order. Keep the same Terminal tab open. Only the Sepolia rehearsal continues to steps 7–12.
 
 **Already testing a grant?** [Identify the four addresses](docs/TESTING.md#which-address-goes-where), [find a grant ID](docs/TESTING.md#find-the-grant-id-on-etherscan) or [read a move request on Etherscan](docs/TESTING.md#find-grantmoverequested-on-etherscan).
 
