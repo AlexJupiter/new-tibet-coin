@@ -312,8 +312,8 @@ Use your approved production hardware-wallet account funded with mainnet ETH. Ke
 
 </td>
 </tr>
-<tr>
-<td colspan="2">
+</tbody>
+</table>
 
 <details open>
 <summary>Confirm the deployer and check the connection · both networks</summary>
@@ -349,12 +349,13 @@ Continue only after **`Connected to chain 11155111`** on Sepolia or **`Connected
 
 </details>
 
-</td>
-</tr>
+<a id="step-2b"></a>
+
+<table>
+<thead><tr><th scope="col" width="50%">Sepolia rehearsal</th><th scope="col" width="50%">Production · Ethereum mainnet</th></tr></thead>
+<tbody>
 <tr>
 <td width="50%" valign="top">
-
-<a id="step-2b"></a>
 
 **2b. Verify the receiving Safe**
 
@@ -379,8 +380,8 @@ Enter **all five owners** when asked. Safe transactions need three approvals. Th
 
 </td>
 </tr>
-<tr>
-<td colspan="2">
+</tbody>
+</table>
 
 <details open>
 <summary>Select the receiving Safe and enter the approved owners</summary>
@@ -447,11 +448,6 @@ Continue only if it prints the correct Safe, threshold and complete list of owne
 Compare the address and every owner with the approved record, Safe interface and the network’s explorer. Verify the official proxy and implementation, modules, guard, fallback handler, spending permissions and queued transactions. Record the results. Stop on any difference.
 
 </details>
-
-</td>
-</tr>
-</tbody>
-</table>
 
 [↑ Deployment steps](#deployment-steps) · [Note template](#keep-a-deployment-note)
 
