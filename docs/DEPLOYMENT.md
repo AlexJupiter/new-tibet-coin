@@ -12,7 +12,7 @@ Follow one column through [steps 1–6](#deployment-steps). In [step 2b](#step-2
 
 **Solo practice** uses the same tagged code, checks and two RPC providers. It cannot replace the formal rehearsal or authorise mainnet. For a formal rehearsal or mainnet, both operators must perform the checks below and agree before signing. Start a fresh Terminal session and record for each run.
 
-**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). Keep this page open while you check out [audit candidate 21](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21) for Sepolia. The tag contains the earlier instructions. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
+**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). For Sepolia, use the [guide and code from audit candidate 22](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v22/docs/DEPLOYMENT.md) together. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
 
 ## Before you begin
 
@@ -67,7 +67,8 @@ Create a note for this deployment in Notes or another document and paste this te
 
 ```text
 Network and chain ID =
-Release tag and full commit SHA =
+Audit candidate, PR and full commit SHA =
+Mainnet release tag on the same commit (mainnet only) =
 Deployer address =
 Receiving Safe address =
 Approved nonce =
@@ -118,10 +119,10 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 Run the commands below one at a time. Paste these exact values when Terminal asks.
 
-- **Tag:** Enter `audit-candidate-v21` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
-- **Commit SHA:** Enter <code>b052e52b<wbr>2961200b<wbr>ba40ca11<wbr>71d75891<wbr>068577f9</code>. Confirm it against the approved record and a successful [Solidity CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) on that commit.
+- **Tag:** Enter `audit-candidate-v22` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
+- **Commit SHA:** Copy the full 40-character **RC22 commit** from [PR #47](https://github.com/AlexJupiter/new-tibet-coin/pull/47). Match it to the Foundation record and the passing CI run linked there.
 
-Save both values to Notes. An annotated tag has its own object ID. Use the commit SHA it points to, even if `main` has advanced.
+Save both values to Notes. Use the commit behind the annotated tag. The tag object, a later branch tip and GitHub’s test merge can have different IDs.
 
 </td>
 <td width="50%" valign="top">

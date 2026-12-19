@@ -1,6 +1,6 @@
 # Sepolia deployment history
 
-[← README](../README.md) · [October and December attempts](#recent-sepolia-deployment-attempts) · [September test](#previous-sepolia-test-deployment)
+[← README](../README.md) · [Audit candidates by PR](#audit-candidates-by-pull-request) · [October and December attempts](#recent-sepolia-deployment-attempts) · [September test](#previous-sepolia-test-deployment)
 
 > These addresses and hashes belong to earlier versions. For a new deployment, start with the [current walkthrough](DEPLOYMENT.md) and create a [new record](DEPLOYMENT.md#deployment-record).
 
@@ -12,7 +12,7 @@ These transaction facts were checked against RPC receipts on 2 December 2026. Oc
 used deployer [0xc61F…5c83](https://sepolia.etherscan.io/address/0xc61Fd873d872b610Bc1b83Be36892Cbf3c445c83)
 and Safe [0x407A…443e](https://sepolia.etherscan.io/address/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e).
 The December attempts used deployer [0xC5BE…9fCa](https://sepolia.etherscan.io/address/0xC5BE05D121e01cE6dF75aBE5ed859796f27a9fCa)
-and the Safe in [step 2b](DEPLOYMENT.md#step-2b).
+and Safe [0xf8F7…11b1](https://sepolia.etherscan.io/address/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1).
 
 | Attempt (2026, UTC) | Receipt and signed gas limit / gas used |
 | --- | --- |
@@ -25,7 +25,7 @@ and the Safe in [step 2b](DEPLOYMENT.md#step-2b).
 
 The 1 December token is [0x26E5…9fC2](https://sepolia.etherscan.io/address/0x26E5Fa858C4231A85beE8B67D07Ac2850d959fC2).
 The 2 December token is [<code>0x8C73470F<wbr>00dBD32E<wbr>86560BEb<wbr>A10b385C<wbr>955D1ee5</code>](https://sepolia.etherscan.io/address/0x8C73470F00dBD32E86560BEbA10b385C955D1ee5).
-Both mined creation-input hashes matched the earlier reference <code>0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code>. For v21, use [step 4a to check the hash for the selected Safe](DEPLOYMENT.md#step-4). Earlier checkout SHAs and
+Both mined creation-input hashes matched the earlier reference <code>0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code>. For v22, use [step 4a to check the hash for the selected Safe](DEPLOYMENT.md#step-4). Earlier checkout SHAs and
 pre-signing approval records remain to be reconciled.
 
 **Historical v19 rehearsal.** The operator confirmed completion of deployment steps 1–6 on
@@ -63,6 +63,37 @@ Superseded immutable test contracts:
 - `TIBETLOCKED`: [`0x2c669404b2fdbdde12709283BB6170689F2b66e2`](https://sepolia.etherscan.io/address/0x2c669404b2fdbdde12709283BB6170689F2b66e2#code)
 - Restricted `TIBET`: [`0x121EDEfc0e2E582D7222CC7e18037b9c8475EF85`](https://sepolia.etherscan.io/address/0x121EDEfc0e2E582D7222CC7e18037b9c8475EF85#code)
 - Unrestricted V1: [`0xD3D65E039fAC0b2924594061BE79E8089A0367d3`](https://sepolia.etherscan.io/address/0xD3D65E039fAC0b2924594061BE79E8089A0367d3#code)
+
+## Audit candidates by pull request
+
+The table shows the first tag containing each change. The notes identify guides written for an earlier candidate. PR #34 has two tagged revisions. A tag identifies a snapshot. See [audit status](../README.md#audit-status-of-the-v19-baseline) for Cure53’s findings.
+
+| Candidate | Pull requests | Scope |
+| --- | --- | --- |
+| [v22](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v22) | [#47](https://github.com/AlexJupiter/new-tibet-coin/pull/47) | Shared deployment guide for both Sepolia rehearsals and mainnet. |
+| [v21](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21) | [#42](https://github.com/AlexJupiter/new-tibet-coin/pull/42), [#43](https://github.com/AlexJupiter/new-tibet-coin/pull/43), [#45](https://github.com/AlexJupiter/new-tibet-coin/pull/45), [#46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) | PRs #42, #43 and #45 documented v20. PR #46 addressed the grant and signing findings. |
+| [v20](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v20) | [#35](https://github.com/AlexJupiter/new-tibet-coin/pull/35), [#36](https://github.com/AlexJupiter/new-tibet-coin/pull/36), [#37](https://github.com/AlexJupiter/new-tibet-coin/pull/37), [#41](https://github.com/AlexJupiter/new-tibet-coin/pull/41) | PRs #35–37 documented v19. PR #41 added manual grants. |
+| [v19](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v19) | [#34](https://github.com/AlexJupiter/new-tibet-coin/pull/34) | Final revision of PR #34 for the Cure53 follow-up. |
+| [v18](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v18) | [#34](https://github.com/AlexJupiter/new-tibet-coin/pull/34) | Earlier draft of PR #34, superseded by v19. |
+| [v17](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v17) | [#33](https://github.com/AlexJupiter/new-tibet-coin/pull/33) | Receipt and transaction verification. |
+| [v16](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v16) | [#32](https://github.com/AlexJupiter/new-tibet-coin/pull/32) | Sepolia Safe correction. |
+| [v15](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v15) | [#31](https://github.com/AlexJupiter/new-tibet-coin/pull/31) | Checks beside each command. |
+| [v14](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v14) | [#30](https://github.com/AlexJupiter/new-tibet-coin/pull/30) | Mac setup. |
+| [v13](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v13) | [#29](https://github.com/AlexJupiter/new-tibet-coin/pull/29) | Mac Terminal walkthrough. |
+| [v12](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v12) | [#28](https://github.com/AlexJupiter/new-tibet-coin/pull/28) | Shared deployment commands. |
+| [v11](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v11) | [#19](https://github.com/AlexJupiter/new-tibet-coin/pull/19), [#20](https://github.com/AlexJupiter/new-tibet-coin/pull/20), [#21](https://github.com/AlexJupiter/new-tibet-coin/pull/21), [#22](https://github.com/AlexJupiter/new-tibet-coin/pull/22), [#23](https://github.com/AlexJupiter/new-tibet-coin/pull/23), [#24](https://github.com/AlexJupiter/new-tibet-coin/pull/24), [#25](https://github.com/AlexJupiter/new-tibet-coin/pull/25), [#26](https://github.com/AlexJupiter/new-tibet-coin/pull/26), [#27](https://github.com/AlexJupiter/new-tibet-coin/pull/27) | PRs #19–23 accompanied the v10 audit. PRs #24–27 covered fixes and deployment instructions. |
+| [v10](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v10) | [#10](https://github.com/AlexJupiter/new-tibet-coin/pull/10), [#11](https://github.com/AlexJupiter/new-tibet-coin/pull/11), [#12](https://github.com/AlexJupiter/new-tibet-coin/pull/12), [#13](https://github.com/AlexJupiter/new-tibet-coin/pull/13), [#14](https://github.com/AlexJupiter/new-tibet-coin/pull/14), [#16](https://github.com/AlexJupiter/new-tibet-coin/pull/16), [#17](https://github.com/AlexJupiter/new-tibet-coin/pull/17), [#18](https://github.com/AlexJupiter/new-tibet-coin/pull/18) | Sepolia testing and the shared release build. |
+| [v9](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v9) | [#9](https://github.com/AlexJupiter/new-tibet-coin/pull/9) | Hardware wallet verification. |
+| [v8](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v8) | [#8](https://github.com/AlexJupiter/new-tibet-coin/pull/8) | Network and Safe checks. |
+| [v7](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v7) | [#7](https://github.com/AlexJupiter/new-tibet-coin/pull/7) | Build and security checks. |
+| [v6](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v6) | [#6](https://github.com/AlexJupiter/new-tibet-coin/pull/6) | Dependency verification. |
+| [v5](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v5) | [#5](https://github.com/AlexJupiter/new-tibet-coin/pull/5) | Ethereum RPC endpoints. |
+| [v4](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v4) | [#4](https://github.com/AlexJupiter/new-tibet-coin/pull/4) | Simplified deployment instructions. |
+| [v3](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v3) | [#3](https://github.com/AlexJupiter/new-tibet-coin/pull/3) | Production deployment steps. |
+| [v2](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v2) | [#1](https://github.com/AlexJupiter/new-tibet-coin/pull/1), [#2](https://github.com/AlexJupiter/new-tibet-coin/pull/2) | Transfer restrictions and audit preparation. |
+| [v1](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v1) | — | Initial audit package. |
+
+**Closed without merging** · [#15](https://github.com/AlexJupiter/new-tibet-coin/pull/15), [#38](https://github.com/AlexJupiter/new-tibet-coin/pull/38), [#39](https://github.com/AlexJupiter/new-tibet-coin/pull/39), [#40](https://github.com/AlexJupiter/new-tibet-coin/pull/40), [#44](https://github.com/AlexJupiter/new-tibet-coin/pull/44). No candidate was cut from these PRs.
 
 ---
 

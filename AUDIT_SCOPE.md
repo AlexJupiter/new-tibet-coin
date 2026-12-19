@@ -8,22 +8,25 @@
 
 ### Focused fix review
 
-Compare [`audit-candidate-v21`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v21) with the reviewed v20 baseline above. In a fresh clone, set `REVIEW_SHA` to the full commit SHA supplied for v21. The annotated tag has a separate object ID.
+Use [`audit-candidate-v22`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v22) for the review and rehearsal. [PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced the fixes in v21. [PR #47](https://github.com/AlexJupiter/new-tibet-coin/pull/47) changed only Markdown, including the commands operators run. Review the [deployment instructions](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v22) separately from the code changes below.
+
+In a fresh clone, set `REVIEW_SHA` to the full 40-character **RC22 commit** recorded in PR #47. Check it against the Foundation record. The annotated tag has a separate object ID.
 
 ```sh
-git checkout --detach 'refs/tags/audit-candidate-v21^{tag}' || exit 1
+git checkout --detach 'refs/tags/audit-candidate-v22^{tag}' || exit 1
 test "$(git rev-parse HEAD)" = "$REVIEW_SHA" || exit 1
 git submodule update --init --recursive
 git submodule status --recursive
 git diff audit-candidate-v20 HEAD -- src script scripts test
+git diff --name-status audit-candidate-v21 HEAD
 ```
 
-Check all five submodule revisions against [step 1a](docs/DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it). Stop if dependencies are missing or changed. Follow [the local checks](docs/SETUP.md#build-and-test), including both Foundry runs and Slither. Cure53 reviewed the test sources in December but could not run Foundry or Slither independently with the supplied snapshot.
+The last command should list only Markdown files. Check all five submodule revisions against [step 1a](docs/DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it). Stop if dependencies are missing or changed. Follow [the local checks](docs/SETUP.md#build-and-test), including both Foundry runs and Slither. Cure53 reviewed the test sources in December but could not run Foundry or Slither independently with the supplied snapshot.
 
 - **NTF-01-003.** Check the exact amount and fresh request ID independently. A cancelled, superseded or released request must stay invalid after another request to the same address, including an unchanged rounded lock. Check the clearing event precedes the replacement request, and the original grant ID survives a valid move.
 - **NTF-01-004.** Check the predicted address in the shell and the simulation. Only the validated creation may be signed and submitted. Inspect [offline signing tests](test/deploy-signing.sh) and [Anvil and Geth checks](test/deploy-preflight.sh). Confirm the production path has no browser fallback. Separately test the intended device, firmware, derivation path and provider on Sepolia.
 - **Additional checks.** Reissue the same amount to the same wallet and verify the old return fails without clearing the new request. Replay superseded moves against the live grant model. Before signing and before publication, confirm the fee cap covers the latest base fee and the deployer can cover the maximum cost. Include a one-wei shortfall and a failed RPC read at each stage.
-- **Operations.** Verify the existing Foundation Safe has the five approved owners and a threshold of three on the selected network. Check the [five-field Safe form and call-only batches](docs/FOUNDATION.md#verify-safe-transactions). Record independent review results, the exact commit and public rehearsal evidence before requesting mainnet approval.
+- **Operations.** Verify the [receiving Safe](docs/DEPLOYMENT.md#step-2b) and every owner. Solo Sepolia uses the 2-of-3 test Safe. Formal Sepolia and mainnet require the existing 3-of-5 Foundation Safe. Check the [five-field Safe form and call-only batches](docs/FOUNDATION.md#verify-safe-transactions). Record independent review results, the exact commit and public rehearsal evidence before requesting mainnet approval.
 
 Review the [per-holder grant model](docs/GRANTS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
 
