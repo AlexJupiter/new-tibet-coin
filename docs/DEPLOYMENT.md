@@ -12,7 +12,7 @@ Follow one column through [steps 1–6](#deployment-steps). In [step 2b](#step-2
 
 **Solo practice** uses the same tagged code, checks and two RPC providers. It cannot replace the formal rehearsal or authorise mainnet. For a formal rehearsal or mainnet, both operators must perform the checks below and agree before signing. Start a fresh Terminal session and record for each run.
 
-**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). For Sepolia, use the [guide and code from audit candidate 22](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v22/docs/DEPLOYMENT.md) together. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
+**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). For Sepolia, use the [guide and code from audit candidate 23](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v23/docs/DEPLOYMENT.md) together. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
 
 ## Before you begin
 
@@ -101,7 +101,7 @@ Record the separate `Gas ceiling:` line as well. The five-line preflight block s
 
 Expand each command section as you reach it, including the ones that start closed. Commands spanning both columns apply to either network. Keep the [deployment note](#keep-a-deployment-note) and [record checklist](#deployment-record) to hand.
 
-Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, type the chain ID once when Terminal asks for it. Copy each command into the same Terminal tab and press Return. Where a block has multiple lines, copy the whole block together. A command may wrap on screen and still copies as one line. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
+Follow your network’s column from top to bottom. Step 1 downloads and tests the approved code. In step 2a, run the network command in your column only. Copy each command into the same Terminal tab and press Return. Where a block has multiple lines, copy the whole block together. A command may wrap on screen and still copies as one line. If Terminal asks for a value, enter it and press Return again. Wait for the command to finish before copying the next line. Stop if a check fails.
 
 <a id="step-1"></a>
 
@@ -119,8 +119,8 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 Run the commands below one at a time. Paste these exact values when Terminal asks.
 
-- **Tag:** Enter `audit-candidate-v22` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
-- **Commit SHA:** Copy the full 40-character **RC22 commit** from [PR #47](https://github.com/AlexJupiter/new-tibet-coin/pull/47). Match it to the Foundation record and the passing CI run linked there.
+- **Tag:** Enter `audit-candidate-v23` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
+- **Commit SHA:** Copy the full 40-character **RC23 commit** from [PR #48](https://github.com/AlexJupiter/new-tibet-coin/pull/48). Match it to the Foundation record and the passing CI run linked there.
 
 Save both values to Notes. Use the commit behind the annotated tag. The tag object, a later branch tip and GitHub’s test merge can have different IDs.
 
@@ -252,7 +252,9 @@ Run each build and test check below and save its output.
 <p>Run the same 47 tests under Amsterdam rules. Require zero failures and zero skips. This changes the test execution rules only. Keep the Solidity build target at <code>cancun</code>.</p></li>
 <li><p><code>forge coverage --report summary --no-match-coverage "(script|test)/"</code></p>
 <p>For <code>src/NewTibetCoin.sol</code> expect 100% coverage of 78 lines, 90 statements, 31 branches and 15 functions.</p></li>
-<li><p><code>bash test/deploy-<wbr>preflight.sh</code></p>
+<li><p><strong>Start Docker Desktop before the local preflight.</strong> Wait for the Docker engine to be running. Keep it open until the check finishes.</p>
+<p><code>docker info &gt;/dev/null &amp;&amp; bash test/deploy-<wbr>preflight.sh</code></p>
+<p>This command checks Docker first. If you see <code>Cannot connect to the Docker daemon</code>, wait for Docker Desktop to finish starting, then repeat the whole command.</p>
 <p>Runs the preflight and mines a creation transaction on each disposable Anvil chain, Amsterdam and Osaka. Geth independently replays the signed Amsterdam transaction offline. Neither test uses a public network or the operator’s wallet.</p>
 <p>Check both <code>Anvil mined CREATE</code> lines and <code>Geth Amsterdam gas used</code>. Require a successful exit and the final line <code>Local creation and preflight checks passed.</code></p>
 <p>The local test uses a stub Safe and a public test key in place of the device. It also runs <code>bash test/deploy-signing.sh</code> to check rejection of changed fields before publication. Use the fresh estimate, limits and creation hash from the actual target in step 4.</p>
@@ -281,20 +283,32 @@ Run each build and test check below and save its output.
 <tr>
 <td width="50%" valign="top">
 
-**2a. Confirm the network and deployer**
+**2a. Connect to Sepolia**
 
-At **Chain ID**, type **`11155111`**. At **RPC URL**, press Return to use the public Sepolia endpoint, or paste your own. At **Deployer address**, paste the approved hardware-wallet test account in checksummed form, funded with Sepolia ETH.
+Copy this one command. It sets the chain ID and public RPC URL together. There is no prompt or output.
+
+<code>EXPECTED_<wbr>CHAIN_ID=11155111 RPC_URL="https://<wbr>ethereum-<wbr>sepolia-rpc.<wbr>publicnode.<wbr>com"</code>
+
+Use your hardware-wallet test account funded with Sepolia ETH.
+
+<details>
+<summary>Optional · Use your own Sepolia provider</summary>
+
+<p>After the command above, run this line. At the hidden prompt paste only your Sepolia HTTPS URL and press Return.</p>
+<p><code>printf 'Sepolia RPC URL (hidden): ' &amp;&amp; read -rs RPC_URL &amp;&amp; echo</code></p>
+
+</details>
 
 </td>
 <td width="50%" valign="top">
 
-**2a. Confirm the network and deployer**
+**2a. Connect to Ethereum mainnet**
 
-At **Chain ID**, type **`1`**. At **RPC URL**, paste the full **Ethereum Mainnet HTTPS endpoint** copied from your Foundation-approved provider’s dashboard. A managed provider such as [Infura](https://docs.infura.io/get-started/infura/) is sufficient. This is what “Foundation RPC” means.
+Copy this one command. When Terminal asks, paste only the full HTTPS URL from your Foundation-approved mainnet provider and press Return. The URL stays hidden.
 
-The URL may include your provider API key. Enter it at the hidden prompt below and keep it out of Notes and the repository. Cast uses this endpoint for checks and publication. The device signs directly. Continue only when the connection check prints **`Connected to chain 1`**. Step 5 still uses two independent RPC providers.
+<code>EXPECTED_<wbr>CHAIN_ID=1 &amp;&amp; printf 'Mainnet RPC URL (hidden): ' &amp;&amp; read -rs RPC_URL &amp;&amp; echo</code>
 
-At **Deployer address**, paste the approved production hardware-wallet account in checksummed form, funded with mainnet ETH.
+Use your approved production hardware-wallet account funded with mainnet ETH. Keep the URL and any provider key out of Notes and the repository.
 
 </td>
 </tr>
@@ -302,47 +316,36 @@ At **Deployer address**, paste the approved production hardware-wallet account i
 <td colspan="2">
 
 <details open>
-<summary>Enter the chain ID, RPC URL and deployer address</summary>
+<summary>Confirm the deployer and check the connection · both networks</summary>
 
-<ul>
-<li><p><code>printf 'Chain ID: ' &amp;&amp; read -r EXPECTED_<wbr>CHAIN_ID</code></p>
-<p>Type <code>11155111</code> for Sepolia or <code>1</code> for Ethereum mainnet, then press Return.</p></li>
-<li><p><code>printf 'RPC URL (hidden; press Return for public Sepolia): ' &amp;&amp; read -rs RPC_URL</code></p>
-<p>Paste the full HTTPS endpoint, including its provider API key if present. Typed characters are hidden. On Sepolia, pressing Return selects the public endpoint.</p></li>
-<li><p><code>printf '\n'</code></p>
-<p>Starts a new line after the hidden prompt so the next prompt is legible.</p></li>
-<li><p><code>printf 'Deployer address: ' &amp;&amp; read -r DEPLOYER</code></p>
-<p>Paste the approved checksummed address of the account on your signing device.</p></li>
-</ul>
+Run this command, then paste the checksummed address shown on your signing device and press Return.
 
-</details>
+```bash
+printf 'Deployer address: ' && read -r DEPLOYER
+```
 
-<details>
-<summary>Check the connection before continuing</summary>
+Copy this entire block. It checks the URL, deployer and live chain before locking the settings in this Terminal tab.
 
-<ul>
-<li><p><code>stop() { printf 'Stop: %s\n' "$*" &gt;&amp;2; return 1; }</code></p>
-<p>A failed check prints its reason and returns to the prompt. Correct the input and rerun the failed check before continuing.</p></li>
-<li><p><code>[[ "$EXPECTED_<wbr>CHAIN_ID" == 11155111 || "$EXPECTED_<wbr>CHAIN_ID" == 1 ]] || stop 'Unsupported chain ID'</code></p>
-<p>Accepts only the two chain IDs in the walkthrough.</p></li>
-<li><p><code>[[ -n "$RPC_URL" || "$EXPECTED_<wbr>CHAIN_ID" == 11155111 ]] || stop 'Missing mainnet RPC URL'</code></p>
-<p>Requires your approved mainnet provider URL. Sepolia may use the default.</p></li>
-<li><p><code>RPC_URL=<wbr>"${RPC_URL:-<wbr>https://<wbr>ethereum-<wbr>sepolia-rpc.<wbr>publicnode.<wbr>com}"</code></p>
-<p>Fills in the public Sepolia endpoint if you left its prompt blank.</p></li>
-<li><p><code>[[ "$DEPLOYER" =~ ^0x[[:xdigit:<wbr>]]{40}$ ]] || stop 'Invalid deployer address'</code></p>
-<p>Checks that the deployer address has <code>0x</code> followed by 40 hexadecimal characters.</p></li>
-<li><p><code>[[ "$(cast to-check-sum-address "$DEPLOYER")" == "$DEPLOYER" ]] || stop 'Deployer address must be checksummed'</code></p>
-<p>Confirms the EIP-55 checksum before locking the deployer address for this shell session.</p></li>
-<li><p><code>actual_chain=<wbr>"$(cast chain-id --rpc-url "$RPC_URL")"</code></p>
-<p>Asks the RPC provider which chain it serves.</p></li>
-<li><p><code>[[ "$actual_<wbr>chain" == "$EXPECTED_<wbr>CHAIN_ID" ]] || stop 'RPC returned a different chain ID'</code></p>
-<p>Stops if the RPC reports a different chain from the one you selected.</p></li>
-<li><p><code>printf 'Connected to chain %s\n' "$actual_<wbr>chain"</code></p>
-<p>Expect <code>Connected to chain 11155111</code> for Sepolia or <code>Connected to chain 1</code> for mainnet. <strong>Save to Notes</strong> the network, chain ID and deployer address entered above.</p>
-</li>
-<li><p><code>readonly EXPECTED_<wbr>CHAIN_ID RPC_URL DEPLOYER</code></p>
-<p>Locks the chain, RPC URL and deployer values for this shell session.</p></li>
-</ul>
+```bash
+stop() { printf 'Stop: %s\n' "$*" >&2; return 1; }
+if [[ "$EXPECTED_CHAIN_ID" != 11155111 && "$EXPECTED_CHAIN_ID" != 1 ]]; then
+  stop 'Unsupported chain ID'
+elif ! [[ "$RPC_URL" =~ ^https://[^[:space:]]+$ ]]; then
+  stop 'Repeat step 2a with a valid HTTPS RPC URL'
+elif ! [[ "$DEPLOYER" =~ ^0x[[:xdigit:]]{40}$ ]] ||
+     [[ "$(cast to-check-sum-address "$DEPLOYER")" != "$DEPLOYER" ]]; then
+  stop 'Check the deployer address and checksum'
+elif ! actual_chain="$(cast chain-id --rpc-url "$RPC_URL" 2>/dev/null)"; then
+  stop 'Cannot reach the RPC provider. Check the URL and connection'
+elif [[ "$actual_chain" != "$EXPECTED_CHAIN_ID" ]]; then
+  stop 'RPC returned a different chain ID'
+else
+  readonly EXPECTED_CHAIN_ID RPC_URL DEPLOYER
+  printf 'Connected to chain %s\n' "$actual_chain"
+fi
+```
+
+Continue only after **`Connected to chain 11155111`** on Sepolia or **`Connected to chain 1`** on mainnet. On a failed check, correct the input and repeat step 2a. **Save to Notes** the network, chain ID and deployer address.
 
 </details>
 
@@ -698,14 +701,24 @@ Recheck the Safe address, owners, threshold, settings and pending queue against 
 
 **5. Verify the mined transaction independently**
 
-Read the same transaction through **two different Sepolia RPC providers**. For solo practice, repeat this step yourself with the second provider. For a formal rehearsal, each operator uses a separate session and provider.
+Check the transaction through **two different providers**. Run the first command and complete the checks below. Then run the second command and repeat the checks for the same transaction. For a formal rehearsal, each operator uses a separate session and provider.
+
+**First check** · PublicNode
+
+<code>CHECK_RPC_URL="https://<wbr>ethereum-<wbr>sepolia-rpc.<wbr>publicnode.<wbr>com"</code>
+
+**Second check** · Tenderly
+
+<code>CHECK_RPC_URL="https://<wbr>sepolia.gateway.<wbr>tenderly.co"</code>
 
 </td>
 <td width="50%" valign="top">
 
 **5. Verify the mined transaction independently**
 
-Each operator uses their own Terminal session and a **different RPC provider** for mainnet. Read the same transaction through both.
+Each operator uses a separate Terminal session and a **different mainnet RPC provider**. Run this command, paste the approved HTTPS URL at the hidden prompt and press Return. Both operators check the same transaction.
+
+<code>printf 'Verification RPC URL (hidden): ' &amp;&amp; read -rs CHECK_RPC_URL &amp;&amp; echo</code>
 
 </td>
 </tr>
@@ -719,12 +732,8 @@ Each operator uses their own Terminal session and a **different RPC provider** f
 <li><p><code>TX_HASH=<wbr>"&lt;DEPLOYMENT TRANSACTION HASH&gt;"</code></p>
 <p>Copy the full <code>0x</code> value after <code>Submitted transaction hash:</code> in step 4b. It must match the verified signed transaction hash and contain 66 characters including <code>0x</code>.</p>
 <p>The creation input hash identifies the deployment data only. Use the transaction hash for this receipt lookup.</p></li>
-<li><p><code>printf "Verification RPC URL: " &amp;&amp; read -rs CHECK_RPC_URL</code></p>
-<p>For Sepolia, a public verification endpoint is <code>https://<wbr>sepolia.gateway.<wbr>tenderly.co</code>. Paste it at the hidden prompt and press Return. Use a different provider for the second check. For mainnet, enter the operator’s independent mainnet RPC URL.</p></li>
-<li><p><code>printf '\n'</code></p>
-<p>Starts a new line after the hidden prompt.</p></li>
-<li><p><code>cast chain-id --rpc-url "$CHECK_RPC_<wbr>URL"</code></p>
-<p>Expect <code>11155111</code> for Sepolia or <code>1</code> for mainnet. Both providers must return the selected chain ID.</p>
+<li><p><code>[[ "$CHECK_RPC_<wbr>URL" =~ ^https://[^[:space:]]+$ ]] &amp;&amp; cast chain-id --rpc-url "$CHECK_RPC_<wbr>URL"</code></p>
+<p>Expect <code>11155111</code> for Sepolia or <code>1</code> for mainnet. Stop if either provider gives no result or a different chain ID.</p>
 </li>
 <li><p><code>cast receipt "$TX_HASH" --rpc-url "$CHECK_RPC_<wbr>URL"</code></p>
 <p>Expect status <code>1</code>, the approved sender, and <code>contract<wbr>Address</code> equal to the preapproved token address. Record each result. Stop if a field is missing or differs.</p>
@@ -786,14 +795,11 @@ Use the values in your deployment note. The **Contract Address** from the receip
 <p>Open the repository directory. Run these commands one at a time, replacing each placeholder with its value from Notes.</p>
 
 <ul>
-<li><p><code>EXPECTED_<wbr>CHAIN_ID="&lt;CHAIN ID FROM NOTES&gt;"</code></p>
-<p>Use <code>11155111</code> for the Sepolia rehearsal or <code>1</code> for mainnet.</p></li>
+<li><p>Run only the network command in your column of <a href="#step-2">step 2a</a> to restore the chain ID and RPC URL. Return here before the deployer prompt.</p></li>
+<li><p><code>[[ "$RPC_URL" =~ ^https://[^[:space:]]+$ ]] &amp;&amp; cast chain-id --rpc-url "$RPC_URL"</code></p>
+<p>Continue only if the result matches your saved network and chain ID, <code>11155111</code> for Sepolia or <code>1</code> for mainnet.</p></li>
 <li><p><code>FOUNDATION_<wbr>SAFE_ADDRESS="&lt;RECEIVING SAFE ADDRESS FROM NOTES&gt;"</code></p>
 <p>Paste the full Safe address saved in step 2b.</p></li>
-<li><p><code>printf 'RPC URL: ' &amp;&amp; read -rs RPC_URL</code></p>
-<p>Enter the RPC URL for that network. For Sepolia, the public endpoint is <code>https://<wbr>ethereum-<wbr>sepolia-rpc.<wbr>publicnode.<wbr>com</code>.</p></li>
-<li><p><code>printf '\n'</code></p>
-<p>Starts a new line after the hidden prompt. Continue with the token-address command below.</p></li>
 </ul>
 
 </details>
@@ -808,10 +814,8 @@ Use the values in your deployment note. The **Contract Address** from the receip
 <p>Uses the approved address for the source, bytecode and state checks below. Success prints nothing. An unset or empty approved address produces an error.</p></li>
 <li><p><code>CONSTRUCTOR_<wbr>ARGS="$(cast abi-encode   'constructor<wbr>(address)'   "$FOUNDATION_<wbr>SAFE_<wbr>ADDRESS")"</code></p>
 <p>Encodes the receiving Safe address from your note. A successful capture prints nothing. This value can be recreated with this command whenever needed.</p></li>
-<li><p><code>printf "Etherscan API key: " &amp;&amp; read -rs ETHERSCAN_API_<wbr>KEY</code></p>
+<li><p><code>printf "Etherscan API key: " &amp;&amp; read -rs ETHERSCAN_API_<wbr>KEY &amp;&amp; echo</code></p>
 <p>Enter the Etherscan API key at the hidden prompt.</p></li>
-<li><p><code>printf '\n'</code></p>
-<p>Starts a new line after the hidden prompt.</p></li>
 <li><p><code>export ETHERSCAN_API_<wbr>KEY</code></p>
 <p>Makes the key available to Forge’s Etherscan verification command.</p></li>
 </ul>

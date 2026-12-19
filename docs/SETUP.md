@@ -24,7 +24,7 @@ Start here on a new Mac. Steps 1a and 1b use a pinned checkout and run locally. 
    foundryup --install v1.8.4
    ```
 
-4. Install and start [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/). The local deployment check pulls a pinned Geth image. Open a fresh Terminal so the new tools are on your path.
+4. Install and start [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/). **Keep Docker Desktop running through step 1b.** The local preflight uses it to replay the test transaction in Geth. Open a fresh Terminal so the new tools are on your path.
 
 ## Check the versions
 
@@ -39,7 +39,7 @@ Run each command below. The versions must match before you start step 1a.
 | `git --version` | A version is printed |
 | `jq --version` | A version is printed |
 | `command -v bc` | A path is printed. The signing checks use this calculator for exact values in wei. |
-| `docker version` | Client and server versions are printed |
+| `docker version` | Both client and server versions appear. If the server is missing, start Docker Desktop and wait for the engine to run. |
 
 Forge downloads Solidity `0.8.37` during the first build.
 
@@ -47,11 +47,11 @@ Forge downloads Solidity `0.8.37` during the first build.
 
 **Deploying to Sepolia or mainnet?** Open the [deployment guide](DEPLOYMENT.md#before-you-begin) now. Start your record before checkout and follow steps 1–6 there. The instructions below are for local work.
 
-1. Follow [step 1a](DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it) for an approved tag. For the [v22 fix review](../AUDIT_SCOPE.md#manual-per-holder-candidate), verify `audit-candidate-v22` against the full review commit SHA. Check every dependency revision.
+1. Follow [step 1a](DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it) for an approved tag. For the [v23 fix review](../AUDIT_SCOPE.md#manual-per-holder-candidate), verify `audit-candidate-v23` against the full review commit SHA. Check every dependency revision.
 2. Continue through [step 1b](DEPLOYMENT.md#step-1b). It lists every command with its expected output, including code sizes, both test runs, coverage, the deployment preflight and Slither.
 3. Stop after Slither. To try a grant on your own machine, use the [Anvil example](#local-anvil-example) below.
 
-For a repeat run in the checked-out repository, run each command separately. Stop on the first difference from [the step 1b results](DEPLOYMENT.md#step-1b).
+For a repeat run, open Docker Desktop and wait for the engine to start. Run each command separately in the checked-out repository. Stop on the first difference from [the step 1b results](DEPLOYMENT.md#step-1b).
 
 ```sh
 forge fmt --check
@@ -59,9 +59,11 @@ forge build --sizes
 forge test -vvv
 forge test --hardfork amsterdam
 forge coverage --report summary --no-match-coverage "(script|test)/"
-bash test/deploy-preflight.sh
+docker info >/dev/null && bash test/deploy-preflight.sh
 slither . --config-file slither.config.json
 ```
+
+If Docker is unavailable, the preflight will not start. Once Docker is running, repeat the `docker info` line. Wait for `Local creation and preflight checks passed.` before running Slither.
 
 ## Reproducible build
 

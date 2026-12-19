@@ -8,12 +8,12 @@
 
 ### Focused fix review
 
-Use [`audit-candidate-v22`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v22) for the review and rehearsal. [PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced the fixes in v21. [PR #47](https://github.com/AlexJupiter/new-tibet-coin/pull/47) changed only Markdown, including the commands operators run. Review the [deployment instructions](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v22) separately from the code changes below.
+Use [`audit-candidate-v23`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v23) for the review and rehearsal. [PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced the fixes in v21. [PR #47](https://github.com/AlexJupiter/new-tibet-coin/pull/47) unified the deployment guide in v22. [PR #48](https://github.com/AlexJupiter/new-tibet-coin/pull/48) clarified Docker and RPC setup in v23. Review the [operator instructions](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v23) separately from the code changes below.
 
-In a fresh clone, set `REVIEW_SHA` to the full 40-character **RC22 commit** recorded in PR #47. Check it against the Foundation record. The annotated tag has a separate object ID.
+In a fresh clone, set `REVIEW_SHA` to the full 40-character **RC23 commit** recorded in PR #48. Check it against the Foundation record. The annotated tag has a separate object ID.
 
 ```sh
-git checkout --detach 'refs/tags/audit-candidate-v22^{tag}' || exit 1
+git checkout --detach 'refs/tags/audit-candidate-v23^{tag}' || exit 1
 test "$(git rev-parse HEAD)" = "$REVIEW_SHA" || exit 1
 git submodule update --init --recursive
 git submodule status --recursive

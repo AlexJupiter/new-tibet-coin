@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Deployment steps 1–6](DEPLOYMENT.md) · [Test sequence](#test-sequence) · [Grant and receipt shortcuts](#grant-and-receipt-shortcuts) · [Balances and units](GRANTS.md#reading-amounts-and-percentages)
 
-> **Sepolia only · chain ID `11155111`.** Run steps 7–12 on the verified Sepolia deployment of [`audit-candidate-v22`](DEPLOYMENT.md#step-1). Replace `<DEPLOYED TOKEN CONTRACT ADDRESS>` with the Sepolia token approved in step 3 and verified in steps 5–6. Confirm Sepolia in MetaMask and the Safe interface before every transaction. These exercises burn test tokens and permanently enable transfers on the test token.
+> **Sepolia only · chain ID `11155111`.** Run steps 7–12 on the verified Sepolia deployment of [`audit-candidate-v23`](DEPLOYMENT.md#step-1). Replace `<DEPLOYED TOKEN CONTRACT ADDRESS>` with the Sepolia token approved in step 3 and verified in steps 5–6. Confirm Sepolia in MetaMask and the Safe interface before every transaction. These exercises burn test tokens and permanently enable transfers on the test token.
 
 > **Foundation Multisig** means the receiving Safe from [step 2b](DEPLOYMENT.md#step-2b). Check that `foundationSafe()` on the test token returns that exact address. For solo practice, use `0x407A99ABbd7Ada3456944200d697aF7b0cf5443e`. Propose with one owner account, confirm with a second and execute when instructed. Keep the holder and spender roles separate.
 
