@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Simulate once, sign that creation directly and verify the signed bytes before publishing.
+# Simulate once and pass the checked creation to MetaMask for review and submission.
 set -Eeuo pipefail
 umask 077
 stop() { printf 'Stop: %s\n' "$*" >&2; exit 1; }
@@ -18,6 +18,14 @@ checksummed_deployer="$(cast to-check-sum-address "$DEPLOYER")" || stop 'invalid
 computed="$(cast compute-address "$DEPLOYER" --nonce "$EXPECTED_NONCE" | awk '{print $NF}')"
 [[ "$computed" =~ ^0x[[:xdigit:]]{40}$ && "$computed" == "$EXPECTED_TOKEN_ADDRESS" ]] ||
     stop 'expected token address must equal the checksummed address computed from deployer and nonce'
+# The Safe is the only constructor argument. Pin each approved creation to its network.
+case "$EXPECTED_CHAIN_ID/$FOUNDATION_SAFE_ADDRESS" in
+    11155111/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e)
+        reference_hash=0x6ddf4f82ded4e3ee4d2b2184f965e03071907c7fbc80db1f6e77a148335ebca5 ;;
+    11155111/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1|1/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1)
+        reference_hash=0x2b2126fa0c1479379ee4f4f9effe42e0a3086a4b071ae2c60d6ebe6eb6000889 ;;
+    *) stop 'unexpected network or Safe address' ;;
+esac
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 check_dir="$(mktemp -d)"
 trap 'rm -rf -- "$check_dir"' EXIT
@@ -53,104 +61,34 @@ field() { jq -er ".$1" <<< "$tx"; }
 [[ "$(cast to-dec "$(field value)")" == 0 ]] || stop 'transaction must send zero ETH'
 initcode="$(field input)"
 [[ "$initcode" =~ ^0x([[:xdigit:]]{2})+$ ]] || stop 'invalid creation data'
+creation="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)"
+args="$(cast abi-encode 'constructor(address)' "$FOUNDATION_SAFE_ADDRESS")"
+[[ "$initcode" == "${creation}${args#0x}" ]] || stop 'creation differs from the build and Safe'
+input_hash="$(cast keccak "$initcode")" || stop 'could not hash creation input'
+[[ "$input_hash" == "$reference_hash" ]] || stop 'creation input hash differs from the approved Safe reference'
 gas_limit="$(cast to-dec "$(field gas)")"
 [[ "$gas_limit" =~ ^[1-9][0-9]{0,8}$ ]] || stop 'invalid Forge gas limit'
 (( gas_limit <= ceiling )) || stop "Forge gas limit exceeds $ceiling"
-check_gas() {
-    local estimate minimum
-    estimate="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")" ||
-        stop 'could not read network gas estimate (transaction was not published)'
-    [[ "$estimate" =~ ^[1-9][0-9]{0,11}$ ]] || stop 'invalid target-network gas estimate'
-    minimum=$(( (estimate * 115 + 99) / 100 ))
-    printf 'Network gas estimate: %s\nMinimum gas limit (15%%): %s\n' "$estimate" "$minimum"
-    (( gas_limit >= minimum )) || stop 'Forge gas limit has less than 15% network headroom'
-}
-check_gas
-printf 'Forge gas limit to sign: %s\nApproved nonce: %s\n' "$gas_limit" "$EXPECTED_NONCE"
-input_hash="$(cast keccak "$initcode")" || stop 'could not hash creation input'
-[[ "$input_hash" =~ ^0x[[:xdigit:]]{64}$ ]] || stop 'invalid creation input hash'
-printf 'Creation input hash: %s\n' "$input_hash"
-check_network() {
-    local latest pending
-    [[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_CHAIN_ID" ]] || stop 'wrong RPC chain'
-    latest="$(cast nonce "$DEPLOYER" --block latest "${rpc[@]}")"
-    pending="$(cast nonce "$DEPLOYER" --block pending "${rpc[@]}")"
-    [[ "$latest" == "$EXPECTED_NONCE" && "$pending" == "$EXPECTED_NONCE" ]] ||
-        stop 'latest and pending nonces must both equal the approved nonce'
-}
-check_network
+estimate="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")"
+[[ "$estimate" =~ ^[1-9][0-9]{0,11}$ ]] || stop 'invalid target-network gas estimate'
+minimum=$(( (estimate * 115 + 99) / 100 ))
+(( gas_limit >= minimum )) || stop 'Forge gas limit has less than 15% network headroom'
+[[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_CHAIN_ID" ]] || stop 'wrong RPC chain'
+latest="$(cast nonce "$DEPLOYER" --block latest "${rpc[@]}")"
+pending="$(cast nonce "$DEPLOYER" --block pending "${rpc[@]}")"
+[[ "$latest" == "$EXPECTED_NONCE" && "$pending" == "$EXPECTED_NONCE" ]] ||
+    stop 'latest and pending nonces must both equal the approved nonce'
+printf 'Network gas estimate: %s\nMinimum gas limit (15%%): %s\n' "$estimate" "$minimum"
+printf 'Forge gas limit to sign: %s\nApproved nonce: %s\nCreation input hash: %s\n' "$gas_limit" "$EXPECTED_NONCE" "$input_hash"
 [[ $# == 0 ]] || exit 0
 
-# No browser, software-key or unlocked-account fallback. Keep the hardware wallet
-# disconnected until --check-only and independent approval of these exact inputs.
-case "${DEPLOYER_WALLET:-}" in
-    ledger|trezor) wallet=("--$DEPLOYER_WALLET") ;;
-    *) stop 'set DEPLOYER_WALLET to ledger or trezor' ;;
-esac
-if [[ -n "${DEPLOYER_HD_PATH:-}" ]]; then
-    wallet+=(--mnemonic-derivation-path "$DEPLOYER_HD_PATH")
-fi
-[[ "${APPROVED_INPUT_HASH:-}" == "$input_hash" ]] || stop 'creation input differs from the approved hash'
 [[ "${APPROVED_GAS_LIMIT:-}" == "$gas_limit" ]] || stop 'gas limit differs from the approved limit'
-[[ "${MAX_FEE_WEI:-}" =~ ^[1-9][0-9]{0,17}$ && "${PRIORITY_FEE_WEI:-}" =~ ^(0|[1-9][0-9]{0,17})$ ]] ||
-    stop 'enter both fees in whole decimal wei per gas'
-(( PRIORITY_FEE_WEI <= MAX_FEE_WEI )) || stop 'priority fee exceeds maximum fee'
-# The maximum cost can exceed a signed 64-bit integer. Only pass validated decimals to bc.
-command -v bc >/dev/null || stop 'install bc for exact transaction cost checks'
-max_cost="$(printf '%s * %s\n' "$gas_limit" "$MAX_FEE_WEI" | bc)" || stop 'could not calculate maximum cost'
-[[ "$max_cost" =~ ^[1-9][0-9]*$ ]] || stop 'invalid maximum cost'
-covers() {
-    local result
-    result="$(printf '%s >= %s\n' "$1" "$2" | bc)" || stop 'could not compare transaction costs'
-    [[ "$result" == 1 ]]
-}
-check_cost() {
-    local base_fee balance
-    base_fee="$(cast base-fee latest "${rpc[@]}")" || stop 'could not read latest base fee'
-    [[ "$base_fee" =~ ^(0|[1-9][0-9]*)$ ]] || stop 'invalid latest base fee'
-    covers "$MAX_FEE_WEI" "$base_fee" || stop "maximum fee is below latest base fee $base_fee wei/gas"
-    balance="$(cast balance "$DEPLOYER" --block latest "${rpc[@]}")" || stop 'could not read deployer balance'
-    [[ "$balance" =~ ^(0|[1-9][0-9]*)$ ]] || stop 'invalid deployer balance'
-    covers "$balance" "$max_cost" ||
-        stop "deployer balance $balance wei is below maximum transaction cost $max_cost wei"
-}
-check_cost
-device="$(cast wallet address "${wallet[@]}")"
-[[ "$device" == "$DEPLOYER" ]] || stop 'hardware account must equal the checksummed deployer address'
-printf 'Sign CREATE on chain %s from %s to deploy %s, value 0 ETH\n' "$EXPECTED_CHAIN_ID" "$DEPLOYER" "$computed"
-printf 'Maximum fee: %s wei/gas, priority fee: %s wei/gas\n' "$MAX_FEE_WEI" "$PRIORITY_FEE_WEI"
-check_network
-raw="$(cast mktx "${rpc[@]}" "${wallet[@]}" --from "$DEPLOYER" \
-    --chain "$EXPECTED_CHAIN_ID" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" \
-    --gas-price "$MAX_FEE_WEI" --priority-gas-price "$PRIORITY_FEE_WEI" --value 0 --create "$initcode")"
-[[ "$raw" =~ ^0x02([[:xdigit:]]{2})+$ ]] || stop 'expected a signed EIP-1559 transaction'
-# Compare the recovered sender and every execution field. Match the hash to the entire
-# signed payload too, so extra bytes ignored by a decoder cannot reach the provider.
-signed_hash="$(cast keccak "$raw")"
-[[ "$signed_hash" =~ ^0x[[:xdigit:]]{64}$ ]] || stop 'invalid signed transaction hash'
-chain_hex="$(cast to-hex "$EXPECTED_CHAIN_ID")"
-nonce_hex="$(cast to-hex "$EXPECTED_NONCE")"
-gas_hex="$(cast to-hex "$gas_limit")"
-fee_hex="$(cast to-hex "$MAX_FEE_WEI")"
-tip_hex="$(cast to-hex "$PRIORITY_FEE_WEI")"
-cast decode-transaction --json "$raw" | jq -e \
-    --arg signer "$DEPLOYER" --arg chain "$chain_hex" --arg nonce "$nonce_hex" \
-    --arg gas "$gas_hex" --arg fee "$fee_hex" --arg tip "$tip_hex" \
-    --arg input "$initcode" --arg hash "$signed_hash" '
-    if has("schema_version") then select(.success == true) | .data else . end |
-    if type == "string" then fromjson else . end |
-    .type == "0x2" and .chainId == $chain and .nonce == $nonce and .gas == $gas and
-    .maxFeePerGas == $fee and .maxPriorityFeePerGas == $tip and .accessList == [] and
-    has("to") and .to == null and .value == "0x0" and .input == $input and
-    (.signer | ascii_downcase) == ($signer | ascii_downcase) and .hash == $hash
-    ' >/dev/null || stop 'signed transaction does not match the approved deployment'
-
-# A hardware prompt may have remained open for some time. Repeat live checks on the
-# same bytes. Never re-simulate in Forge, rebuild, or automatically retry a submission.
-check_gas >/dev/null
-check_cost
-check_network
-printf 'Verified signed transaction hash: %s\n' "$signed_hash"
-published="$(cast publish "${rpc[@]}" --async "$raw")" || stop 'check transaction status before any retry'
-[[ "$published" == "$signed_hash" ]] || stop 'unexpected RPC transaction hash, investigate before retrying'
-printf 'Submitted transaction hash: %s\nWait for the receipt and verify success independently.\n' "$published"
+# MetaMask selects the account and broadcasts. It can change the nonce or gas.
+printf 'Verify in MetaMask: chain %s, from %s, contract creation, 0 ETH, nonce %s, gas limit %s.\n' \
+    "$EXPECTED_CHAIN_ID" "$DEPLOYER" "$EXPECTED_NONCE" "$gas_limit"
+printf 'Reject missing or mismatched fields. Check fees before confirming on Trezor.\n'
+hash="$(cast send --browser --async "${rpc[@]}" --from "$DEPLOYER" --chain "$EXPECTED_CHAIN_ID" \
+    --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --value 0 --create "$initcode")" ||
+    stop 'check MetaMask activity and the deployer nonce before any retry'
+[[ "$hash" =~ ^0x[[:xdigit:]]{64}$ ]] || stop 'unexpected wallet response, check activity before any retry'
+printf 'Submitted transaction hash: %s\nWait for the receipt and verify success independently.\n' "$hash"

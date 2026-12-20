@@ -7,7 +7,7 @@ export EXPECTED_CHAIN_ID=11155111 EXPECTED_NONCE=0
 # Public test key 1. Only the disposable loopback node receives this signed creation.
 export DEPLOYER=0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf
 bash test/deploy-signing.sh
-export FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000001234
+export FOUNDATION_SAFE_ADDRESS=0x407A99ABbd7Ada3456944200d697aF7b0cf5443e
 export EXPECTED_TOKEN_ADDRESS
 EXPECTED_TOKEN_ADDRESS="$(cast compute-address "$DEPLOYER" --nonce 0 | awk '{print $NF}')"
 work="$(mktemp -d)"
@@ -29,7 +29,7 @@ start_node() {
     done
     cat "$work/anvil.log"; exit 1
 }
-# Replace only the device. Use the production script to sign, decode, validate and submit to Anvil.
+# Substitute a public test signer for MetaMask only on the disposable Anvil node.
 mine_creation() {
     local report=$1 fork=$2 limit input hash code tx
     limit=$(awk '/^Forge gas limit to sign:/ {print $NF}' "$report")
@@ -38,11 +38,7 @@ mine_creation() {
     [[ "$(cast keccak "$input")" == "$(awk '/^Creation input hash:/ {print $NF}' "$report")" ]]
     [[ "$RPC_URL" == http://127.0.0.1:18545 ]]
     kill -0 "$node_pid"
-    local input_hash
-    input_hash="$(cast keccak "$input")"
-    DEPLOYER_WALLET=ledger MAX_FEE_WEI=2200000000 PRIORITY_FEE_WEI=11000000 \
-        APPROVED_GAS_LIMIT="$limit" APPROVED_INPUT_HASH="$input_hash" \
-        scripts/deploy.sh >"$work/submission.log" || { cat "$work/submission.log"; exit 1; }
+    APPROVED_GAS_LIMIT="$limit" scripts/deploy.sh >"$work/submission.log" || { cat "$work/submission.log"; exit 1; }
     hash=$(awk '/^Submitted transaction hash:/ {print $NF}' "$work/submission.log")
     [[ "$hash" =~ ^0x[[:xdigit:]]{64}$ ]]
     cast receipt --rpc-url "$RPC_URL" --json "$hash" | jq -e --arg addr "$EXPECTED_TOKEN_ADDRESS" '
@@ -112,17 +108,11 @@ NTC_REAL_CAST="$(command -v cast)"
 mkdir "$work/bin"
 cat >"$work/bin/cast" <<'MOCK'
 #!/usr/bin/env bash
-if [[ "$1" == wallet || "$1" == mktx ]]; then
-    [[ "$RPC_URL" == http://127.0.0.1:18545 ]] || exit 1
-    if [[ "$1" == wallet ]]; then
-        [[ "$2" == address && "$3" == --ledger ]] || exit 1
-        echo "$DEPLOYER"
-    else
-        [[ "$2" == --rpc-url && "$3" == "$RPC_URL" && "$4" == --ledger ]] || exit 1
-        shift 4
-        exec "$NTC_REAL_CAST" mktx --rpc-url "$RPC_URL" --private-key "$(printf '%064d' 1)" "$@"
-    fi
-    exit 0
+if [[ "$1" == send ]]; then
+    [[ "$RPC_URL" == http://127.0.0.1:18545 && "$2" == --browser && "$3" == --async &&
+       "$4" == --rpc-url && "$5" == "$RPC_URL" ]] || exit 1
+    shift 2
+    exec "$NTC_REAL_CAST" send --private-key "$(printf '%064d' 1)" "$@"
 fi
 if [[ "$1" == rpc && "$2" == eth_call ]]; then
     case "${TEST_PROBE:-}" in
@@ -165,13 +155,14 @@ expect_rejection 'expected token address' EXPECTED_TOKEN_ADDRESS="$FOUNDATION_SA
 expect_rejection 'expected token address' EXPECTED_NONCE=1
 next_address=$(cast compute-address "$DEPLOYER" --nonce 1 | awk '{print $NF}')
 expect_rejection 'UnexpectedTokenAddress|latest and pending nonces' EXPECTED_NONCE=1 EXPECTED_TOKEN_ADDRESS="$next_address"
-expect_rejection 'InvalidFoundationSafe' FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000000000
-expect_rejection 'UnexpectedChain' EXPECTED_CHAIN_ID=1
+expect_rejection 'unexpected network or Safe' FOUNDATION_SAFE_ADDRESS=0x0000000000000000000000000000000000000000
+expect_rejection 'unexpected network or Safe' EXPECTED_CHAIN_ID=1
+expect_rejection 'UnexpectedChain' EXPECTED_CHAIN_ID=1 FOUNDATION_SAFE_ADDRESS=0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
 mine_creation "$work/success.log" amsterdam
 kill "$node_pid"
 wait "$node_pid" || true
-export EXPECTED_CHAIN_ID=1
+export EXPECTED_CHAIN_ID=1 FOUNDATION_SAFE_ADDRESS=0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1
 start_node osaka --enable-tx-gas-limit
 scripts/deploy.sh --check-only >"$work/osaka.log"
 grep -q '^Gas ceiling: 16777216 ' "$work/osaka.log"
