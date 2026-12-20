@@ -2,9 +2,9 @@
 
 New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https://newtibet.com/) sends grants directly to recipients’ wallets and uses its existing **3-of-5 Foundation Safe** to release each grant in stages.
 
-> **[Audit candidate 23](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v23)** · [Sepolia and mainnet deployment guide](docs/DEPLOYMENT.md)
+> **[Audit candidate 24](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v24)** · [Sepolia and mainnet deployment guide](docs/DEPLOYMENT.md)
 >
-> Use `audit-candidate-v23` for the Sepolia rehearsal and [focused fix review](AUDIT_SCOPE.md#manual-per-holder-candidate). [PR #48](https://github.com/AlexJupiter/new-tibet-coin/pull/48) simplifies RPC setup and checks that Docker is running before the local preflight. The v21 code is unchanged. Cure53 verification of the two v20 fixes and Foundation approval for mainnet are still pending.
+> Use `audit-candidate-v24` for the Sepolia rehearsal and [focused fix review](AUDIT_SCOPE.md#manual-per-holder-candidate). [PR #49](https://github.com/AlexJupiter/new-tibet-coin/pull/49) combines trace review and preflight in one command. The token contract is unchanged from v21. Cure53 verification of the two v20 fixes and Foundation approval for mainnet are pending.
 
 ## Choose a guide
 
@@ -88,14 +88,14 @@ commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34
 | NTF-01-001 · Target-network deployment gas checks | Addressed, confirmed by Cure53 |
 | NTF-01-002 · Approved deployment-address binding | Addressed, confirmed by Cure53 |
 
-Cure53’s 17 December follow-up covers v20. Both findings below await independent fix verification on a frozen revision.
+**17 December 2026 · Cure53 follow-up on v20** (`NTF-01-report.v3.pdf`). Both fixes below await independent verification on [v24](AUDIT_SCOPE.md#focused-fix-review).
 
 | Finding | Change under review |
 | --- | --- |
 | NTF-01-003 · Queued grant moves | [Verify the exact amount and the current request ID](docs/FOUNDATION.md#move-a-locked-grant). Replacing a request clears the old one, even for the same destination. |
 | NTF-01-004 · Deployment signing | [Sign the checked creation](docs/DEPLOYMENT.md#step-4b) directly on the hardware wallet. Compare the signed fields before publishing. |
 
-Review the [v20 to v21 fixes](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v20...audit-candidate-v21) and the [v21 to v23 documentation changes](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v23) separately. See the [deployment record](docs/DEPLOYMENT.md#deployment-record) and [PR history by candidate](docs/HISTORY.md#audit-candidates-by-pull-request).
+[PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced both fixes in v21. [v22 and v23](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v23) changed documentation only. [v24](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v23...audit-candidate-v24) simplifies preflight and adds regression tests. See the [deployment record](docs/DEPLOYMENT.md#deployment-record) and [PR history by candidate](docs/HISTORY.md#audit-candidates-by-pull-request).
 
 [Automated test runs](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) · [What CI checks](docs/SETUP.md#what-ci-verifies) · [Review the frozen audit baseline](AUDIT_SCOPE.md#frozen-version)
 

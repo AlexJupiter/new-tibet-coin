@@ -12,7 +12,7 @@ Follow one column through [steps 1–6](#deployment-steps). In [step 2b](#step-2
 
 **Solo practice** uses the same tagged code, checks and two RPC providers. It cannot replace the formal rehearsal or authorise mainnet. For a formal rehearsal or mainnet, both operators must perform the checks below and agree before signing. Start a fresh Terminal session and record for each run.
 
-**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). For Sepolia, use the [guide and code from audit candidate 23](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v23/docs/DEPLOYMENT.md) together. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
+**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). For Sepolia, use the [guide and code from audit candidate 24](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v24/docs/DEPLOYMENT.md) together. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
 
 ## Before you begin
 
@@ -74,7 +74,10 @@ Receiving Safe address =
 Approved nonce =
 Approved token address =
 
-Preflight before wallet approval
+Step 4a · Trace reviewed, approved Safe and supply confirmed =
+[paste the gas ceiling, multiplier and final five lines from step 4a]
+
+Step 4b · Preflight before wallet approval
 [paste the gas ceiling and multiplier from step 4b]
 [paste the five labelled lines from step 4b]
 
@@ -94,8 +97,8 @@ Record the separate `Gas ceiling:` line as well. The five-line preflight block s
 | --- | --- | --- |
 | 1 | [Check out the release](#step-1) · [Build and test](#step-1b) | Matching commit, dependencies and passing checks |
 | 2 | [Connect to the network](#step-2) · [Check the Safe](#step-2b) | Confirmed chain, deployer, owners and threshold |
-| 3 | [Approve the nonce and address](#step-3) · [Simulate](#step-3b) | Approved address and expected creation trace |
-| 4 | [Check gas](#step-4) · [Sign and broadcast once](#step-4b) | Saved preflight, transaction hash and contract address |
+| 3 | [Approve the nonce and address](#step-3) · [Set the inputs](#step-3b) | Approved nonce and token address |
+| 4 | [Review the trace and gas](#step-4) · [Sign and broadcast once](#step-4b) | Reviewed preflight and submitted transaction hash |
 | 5 | [Verify the transaction](#step-5) | Two independent receipt checks and matching input hash |
 | 6 | [Verify source and bytecode](#step-6) · [Read the token state](#step-6b) | Verified token, full supply in the Safe and transfers disabled |
 
@@ -119,8 +122,8 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 Run the commands below one at a time. Paste these exact values when Terminal asks.
 
-- **Tag:** Enter `audit-candidate-v23` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
-- **Commit SHA:** Copy the full 40-character **RC23 commit** from [PR #48](https://github.com/AlexJupiter/new-tibet-coin/pull/48). Match it to the Foundation record and the passing CI run linked there.
+- **Tag:** Enter `audit-candidate-v24` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
+- **Commit SHA:** Copy the full 40-character **RC24 commit** from [PR #49](https://github.com/AlexJupiter/new-tibet-coin/pull/49). Match it to the Foundation record and the passing CI run linked there.
 
 Save both values to Notes. Use the commit behind the annotated tag. The tag object, a later branch tip and GitHub’s test merge can have different IDs.
 
@@ -453,7 +456,7 @@ Compare the address and every owner with the approved record, Safe interface and
 
 <a id="step-3"></a>
 
-## 3. Approve the token address and simulate
+## 3. Approve the nonce and token address
 
 <table>
 <thead><tr><th scope="col" width="50%">Sepolia rehearsal</th><th scope="col" width="50%">Production · Ethereum mainnet</th></tr></thead>
@@ -511,12 +514,12 @@ Compare the address and every owner with the approved record, Safe interface and
 
 <a id="step-3b"></a>
 
-**3b. Simulate without signing**
+**3b. Set the deployment inputs**
 
 </td>
 <td width="50%" valign="top">
 
-**3b. Simulate without signing**
+**3b. Set the deployment inputs**
 
 </td>
 </tr>
@@ -524,16 +527,13 @@ Compare the address and every owner with the approved record, Safe interface and
 <td colspan="2">
 
 <details open>
-<summary>3b · Simulate the deployment and inspect the trace · both networks</summary>
+<summary>3b · Enter the approved address and export the inputs · both networks</summary>
 
 <ul>
 <li><p><code>EXPECTED_<wbr>TOKEN_ADDRESS=<wbr>"&lt;APPROVED COMPUTED TOKEN ADDRESS&gt;"</code></p>
 <p>Copy the checksummed address exactly as printed in step 3a. The shell helper independently recomputes it from the approved deployer and nonce and stops on a mismatch.</p></li>
 <li><p><code>export EXPECTED_<wbr>CHAIN_ID RPC_URL DEPLOYER FOUNDATION_<wbr>SAFE_ADDRESS EXPECTED_NONCE EXPECTED_<wbr>TOKEN_ADDRESS</code></p>
-<p>Passes the six existing values to Forge and the deployment helper.</p></li>
-<li><p><code>forge script   script/Deploy<wbr>NewTibetCoin.<wbr>s.sol:Deploy<wbr>NewTibetCoin   --sender "$DEPLOYER"   --sender-nonce "$EXPECTED_<wbr>NONCE"   --rpc-url "$RPC_URL" -vvvv</code></p>
-<p>Review the trace. Expect one token creation, the approved Safe constructor argument, correct metadata, full supply in the Safe, transfers locked and no unexpected call. Stop on any failed assertion or mismatch.</p>
-</li>
+<p>Keep this Terminal tab open for the preflight in step 4a.</p></li>
 </ul>
 
 </details>
@@ -547,7 +547,7 @@ Compare the address and every owner with the approved record, Safe interface and
 
 <a id="step-4"></a>
 
-## 4. Check gas and sign once
+## 4. Review the preflight and sign once
 
 > **For a dry run, stop after step 4a.** Step 4b broadcasts a real transaction. Finish the gas and Safe checks first. If a receipt is missing, check the transaction status and pending nonce before any retry.
 
@@ -557,14 +557,14 @@ Compare the address and every owner with the approved record, Safe interface and
 <tr>
 <td width="50%" valign="top">
 
-**4a. Check the network gas estimate**
+**4a. Review the trace, gas and creation hash**
 
 Confirm the provider is on **Sepolia**. Complete the checks below before connecting the device. Never enter a recovery phrase or private key.
 
 </td>
 <td width="50%" valign="top">
 
-**4a. Check the network gas estimate**
+**4a. Review the trace, gas and creation hash**
 
 Confirm the provider is on **Ethereum mainnet**. Complete the checks below before connecting the device. Never enter a recovery phrase or private key.
 
@@ -574,32 +574,14 @@ Confirm the provider is on **Ethereum mainnet**. Complete the checks below befor
 <td colspan="2">
 
 <details open>
-<summary>4a · Confirm the nonce has not changed · both networks</summary>
-
-<ul>
-<li><p><code>cast nonce "$DEPLOYER" --block latest   --rpc-url "$RPC_URL"</code></p>
-<p>The confirmed nonce must still equal <code>EXPECTED_<wbr>NONCE</code>.</p></li>
-<li><p><code>cast nonce "$DEPLOYER" --block pending   --rpc-url "$RPC_URL"</code></p>
-<p>The pending nonce must also equal <code>EXPECTED_<wbr>NONCE</code>. Resolve any difference before opening the wallet.</p>
-</li>
-</ul>
-
-</details>
-
-</td>
-</tr>
-<tr>
-<td colspan="2">
-
-<details open>
-<summary>4a · Check the gas ceiling, multiplier and creation-input hash · both networks</summary>
+<summary>4a · Simulate and check the deployment without signing · both networks</summary>
 
 <ul>
 <li><p><code>cast rpc eth_config --rpc-url "$RPC_URL"</code></p>
 <p>Record the active fork if the RPC supports this method. If the method is unavailable, record that result.</p></li>
 <li><p><code>scripts/<wbr>deploy.sh --check-only</code></p>
-<p>Prints the network gas estimate, minimum gas limit, Forge gas limit to sign, approved nonce and creation-input hash. Record these values.</p>
-<p>The helper probes the target’s gas rules and checks the exact creation input against a fresh RPC estimate. The proposed limit must cover the estimate plus 15%, rounded up, and stay within the project ceiling.</p>
+<p><strong>Review the trace.</strong> Forge shows the same creation under <code>Traces</code> and <code>Simulated On-chain Traces</code>. Expect one transaction creating the token at the approved address. Check that <code>foundationSafe()</code> returns the approved Safe, its balance equals the full supply and <code>transfersEnabled()</code> returns <code>false</code>. Stop on any unexpected call or mismatch. Ignore Forge’s suggestion to add <code>--broadcast</code>.</p>
+<p><strong>Check the final five lines.</strong> Record the network gas estimate, minimum gas limit, Forge gas limit to sign, approved nonce and creation-input hash. The helper checks both confirmed and pending nonces against step 3a. It requires a fresh estimate plus 15%, rounded up, within the gas ceiling. Continue only if the command succeeds.</p>
 <table>
 <thead><tr><th>Target rules</th><th>Forge multiplier</th><th>Gas ceiling</th></tr></thead>
 <tbody>

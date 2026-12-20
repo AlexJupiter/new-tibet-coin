@@ -47,7 +47,7 @@ Forge downloads Solidity `0.8.37` during the first build.
 
 **Deploying to Sepolia or mainnet?** Open the [deployment guide](DEPLOYMENT.md#before-you-begin) now. Start your record before checkout and follow steps 1–6 there. The instructions below are for local work.
 
-1. Follow [step 1a](DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it) for an approved tag. For the [v23 fix review](../AUDIT_SCOPE.md#manual-per-holder-candidate), verify `audit-candidate-v23` against the full review commit SHA. Check every dependency revision.
+1. Follow [step 1a](DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it) for an approved tag. For the [v24 fix review](../AUDIT_SCOPE.md#manual-per-holder-candidate), verify `audit-candidate-v24` against the full review commit SHA. Check every dependency revision.
 2. Continue through [step 1b](DEPLOYMENT.md#step-1b). It lists every command with its expected output, including code sizes, both test runs, coverage, the deployment preflight and Slither.
 3. Stop after Slither. To try a grant on your own machine, use the [Anvil example](#local-anvil-example) below.
 
@@ -87,7 +87,7 @@ coverage for `src/NewTibetCoin.sol`.
 
 ## What CI verifies
 
-Run `test/deploy-preflight.sh` with Foundry, jq, bc and Docker. CI checks that the preflight leaves the nonce and predicted address untouched, then mines a contract creation on each disposable Anvil chain. It verifies the preflight input hash and gas limit, receipt, expected address, deployed code, nonce and closed transfer gate. The test substitutes a public test key for the hardware device, exercises the production signing and publication checks and sends only to loopback. Run `bash test/deploy-signing.sh` separately for offline checks of altered signed fields, changes to the base fee and balance, nonce drift and device rejection. These tests simulate device responses. A physical rehearsal is still required. The network IDs model Sepolia and mainnet on loopback.
+Run `test/deploy-preflight.sh` with Foundry, jq, bc and Docker. CI checks that the preflight leaves the nonce and predicted address untouched, then mines a contract creation on each disposable Anvil chain. It verifies the preflight input hash and gas limit, receipt, expected address, deployed code, nonce and closed transfer gate. The test substitutes a public test key for the hardware device, exercises the production signing and publication checks and sends only to loopback. The preflight includes `bash test/deploy-signing.sh`, which checks altered signed fields, changes to gas estimates, fees and balance, nonce drift and device rejection offline. These tests simulate device responses. A physical rehearsal is still required. The network IDs model Sepolia and mainnet on loopback.
 
 Anvil 1.8.4 can underestimate Amsterdam state gas. Its optional total transaction cap is enabled only for Osaka. CI independently replays the signed Amsterdam creation offline with pinned Geth, compares runtime code and checks both the code deposit cost and 15% headroom over receipt gas. The Safe and empty system queues are test stubs. This checks the creation transaction only.
 

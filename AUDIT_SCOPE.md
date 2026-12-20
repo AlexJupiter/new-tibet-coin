@@ -1,6 +1,6 @@
 # Audit scope
 
-[← README](README.md) · [Current grant review](#manual-per-holder-candidate) · [Frozen audit baseline](#frozen-version) · [Cure53 report](audits/NTF-01-report.v2.pdf)
+[← README](README.md) · [Current grant review](#manual-per-holder-candidate) · [Frozen audit baseline](#frozen-version) · [2 December report for v19](audits/NTF-01-report.v2.pdf)
 
 ## Manual per-holder candidate
 
@@ -8,27 +8,44 @@
 
 ### Focused fix review
 
-Use [`audit-candidate-v23`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v23) for the review and rehearsal. [PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced the fixes in v21. [PR #47](https://github.com/AlexJupiter/new-tibet-coin/pull/47) unified the deployment guide in v22. [PR #48](https://github.com/AlexJupiter/new-tibet-coin/pull/48) clarified Docker and RPC setup in v23. Review the [operator instructions](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v23) separately from the code changes below.
+Cure53’s **17 December 2026** report (`NTF-01-report.v3.pdf`) assessed RC20. The two fixes below await verification on [RC24](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v24). The [2 December report](audits/NTF-01-report.v2.pdf) confirms only the earlier RC19 fixes.
 
-In a fresh clone, set `REVIEW_SHA` to the full 40-character **RC23 commit** recorded in PR #48. Check it against the Foundation record. The annotated tag has a separate object ID.
+**Production changes since RC20** are confined to [NewTibetCoin.sol](src/NewTibetCoin.sol) and [deploy.sh](scripts/deploy.sh). The Solidity deployment script, compiler settings and dependency pins are unchanged.
 
 ```sh
-git checkout --detach 'refs/tags/audit-candidate-v23^{tag}' || exit 1
-test "$(git rev-parse HEAD)" = "$REVIEW_SHA" || exit 1
-git submodule update --init --recursive
-git submodule status --recursive
-git diff audit-candidate-v20 HEAD -- src script scripts test
-git diff --name-status audit-candidate-v21 HEAD
+git diff audit-candidate-v20 audit-candidate-v24 -- src script scripts
 ```
 
-The last command should list only Markdown files. Check all five submodule revisions against [step 1a](docs/DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it). Stop if dependencies are missing or changed. Follow [the local checks](docs/SETUP.md#build-and-test), including both Foundry runs and Slither. Cure53 reviewed the test sources in December but could not run Foundry or Slither independently with the supplied snapshot.
+| Scope | What to verify |
+| --- | --- |
+| NTF-01-003 · Grant moves | Check the locked amount and request ID independently. Repeating a request after release, cancellation or replacement must never revive an old approval, even when rounding leaves the same amount. |
+| NTF-01-004 · Deployment | Sign the validated creation input, chain, nonce and gas limit directly on Ledger or Trezor. Check that the signing path runs Forge once and never opens a browser. |
+| Other Cure53 recommendations | Check the clearing event precedes a replacement request, both shell and simulation validate `EXPECTED_TOKEN_ADDRESS` and [Safe batches](docs/FOUNDATION.md#verify-safe-transactions) use only `MultiSendCallOnly`. |
+| Additional safeguards | A return targets one grant ID and amount. Check the signed fields and hash before submission. Recheck fees, funding, gas and nonces before publishing the same bytes. |
+| RC24 simplification | [PR #49](https://github.com/AlexJupiter/new-tibet-coin/pull/49) shows the Forge trace in `--check-only`. One function applies the same rounded 15% margin to two fresh estimates, before signing and before submission. |
 
-- **NTF-01-003.** Check the exact amount and fresh request ID independently. A cancelled, superseded or released request must stay invalid after another request to the same address, including an unchanged rounded lock. Check the clearing event precedes the replacement request, and the original grant ID survives a valid move.
-- **NTF-01-004.** Check the predicted address in the shell and the simulation. Only the validated creation may be signed and submitted. Inspect [offline signing tests](test/deploy-signing.sh) and [Anvil and Geth checks](test/deploy-preflight.sh). Confirm the production path has no browser fallback. Separately test the intended device, firmware, derivation path and provider on Sepolia.
-- **Additional checks.** Reissue the same amount to the same wallet and verify the old return fails without clearing the new request. Replay superseded moves against the live grant model. Before signing and before publication, confirm the fee cap covers the latest base fee and the deployer can cover the maximum cost. Include a one-wei shortfall and a failed RPC read at each stage.
-- **Operations.** Verify the [receiving Safe](docs/DEPLOYMENT.md#step-2b) and every owner. Solo Sepolia uses the 2-of-3 test Safe. Formal Sepolia and mainnet require the existing 3-of-5 Foundation Safe. Check the [five-field Safe form and call-only batches](docs/FOUNDATION.md#verify-safe-transactions). Record independent review results, the exact commit and public rehearsal evidence before requesting mainnet approval.
+[PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced the fixes in RC21. [RC22 and RC23](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v23) changed documentation only. The token contract is unchanged since RC21.
 
-Review the [per-holder grant model](docs/GRANTS.md) against [v19](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
+### Reproduce the checks
+
+In a fresh clone, set `REVIEW_SHA` to the 40-character RC24 commit from [PR #49](https://github.com/AlexJupiter/new-tibet-coin/pull/49) and match it to the Foundation record. The annotated tag has a separate object ID.
+
+```sh
+git checkout --detach 'refs/tags/audit-candidate-v24^{tag}' || exit 1
+test "$(git rev-parse HEAD)" = "$REVIEW_SHA" || exit 1
+git submodule update --init --recursive || exit 1
+git submodule status --recursive
+git diff audit-candidate-v20 HEAD -- test
+git diff audit-candidate-v20 HEAD -- '*.md' .env.example
+```
+
+1. **Dependencies.** Check all five revisions against [step 1a](docs/DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it). Stop on any difference. Missing submodules prevented Cure53 from running Foundry and Slither during the RC20 review.
+2. **Regression tests.** Run [both Foundry suites and Slither](docs/SETUP.md#build-and-test). Check [stale requests and returns](test/ManualGrants.t.sol), [grant invariants](test/NewTibetCoin.invariant.t.sol), [signed transaction checks](test/deploy-signing.sh) and [Anvil and Geth](test/deploy-preflight.sh). Include a one-wei shortfall, a failed RPC read and a gas estimate just over the limit after signing.
+3. **Operator instructions.** Review [steps 3 and 4](docs/DEPLOYMENT.md#step-3) separately. Rehearse the exact commit on public Sepolia with the intended device, firmware, derivation path and provider. Verify [the Safe and all owners](docs/DEPLOYMENT.md#step-2b). Solo practice uses the 2-of-3 test Safe. Formal Sepolia and mainnet use the existing 3-of-5 Foundation Safe. Record the commit, rehearsal evidence and independent review before mainnet approval.
+
+### Grant model and wider checks
+
+For context beyond the RC20 fix review, see the [per-holder grant model](docs/GRANTS.md) and [v19 contract](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v19/src/NewTibetCoin.sol). Verify that the one-way listing switch preserves all grant locks. Check fully frozen Safe-funded grants, separate per-grant increases up to 10,000 basis points, cumulative rounding and the floor on transfers, allowance spends and burns. Check independent balances, reuse after full release, and fork-specific deployment margins. Dates and participant lists are off-chain. A Safe quorum can advance any holder to 100% early or omit a holder entirely.
 
 Review the movement and return paths against `test/ManualGrants.t.sol`, `test/NewTibetCoin.t.sol` and `test/NewTibetCoin.invariant.t.sol`.
 
