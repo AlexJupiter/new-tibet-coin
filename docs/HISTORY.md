@@ -25,7 +25,7 @@ and Safe [0xf8F7…11b1](https://sepolia.etherscan.io/address/0xf8F7A81C9F2FE238
 
 The 1 December token is [0x26E5…9fC2](https://sepolia.etherscan.io/address/0x26E5Fa858C4231A85beE8B67D07Ac2850d959fC2).
 The 2 December token is [<code>0x8C73470F<wbr>00dBD32E<wbr>86560BEb<wbr>A10b385C<wbr>955D1ee5</code>](https://sepolia.etherscan.io/address/0x8C73470F00dBD32E86560BEbA10b385C955D1ee5).
-Both mined creation-input hashes matched the earlier reference <code>0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code>. For v24, use [step 4a to check the hash for the selected Safe](DEPLOYMENT.md#step-4). Earlier checkout SHAs and
+Both mined creation-input hashes matched the earlier reference <code>0x771d4a4c<wbr>71bdf086<wbr>753eceff<wbr>38d2e266<wbr>92317f16<wbr>f683e1f9<wbr>f101ddf8<wbr>189510f1</code>. For v25, use [step 4a to check the hash for the selected Safe](DEPLOYMENT.md#step-4). Earlier checkout SHAs and
 pre-signing approval records remain to be reconciled.
 
 **Historical v19 rehearsal.** The operator confirmed completion of deployment steps 1–6 on
@@ -70,6 +70,7 @@ The table shows the first tag containing each change. The notes identify guides 
 
 | Candidate | Pull requests | Scope |
 | --- | --- | --- |
+| [v25](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v25) | [#50](https://github.com/AlexJupiter/new-tibet-coin/pull/50) | Check the selected Safe’s creation hash automatically and use MetaMask with Trezor for deployment. |
 | [v24](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v24) | [#49](https://github.com/AlexJupiter/new-tibet-coin/pull/49) | Show the trace during preflight and use one gas rule before signing and submission. Solidity unchanged from v21. |
 | [v23](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v23) | [#48](https://github.com/AlexJupiter/new-tibet-coin/pull/48) | Check Docker before local preflight and simplify RPC setup. |
 | [v22](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v22) | [#47](https://github.com/AlexJupiter/new-tibet-coin/pull/47) | Shared deployment guide for both Sepolia rehearsals and mainnet. |

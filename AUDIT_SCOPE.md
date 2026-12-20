@@ -8,30 +8,30 @@
 
 ### Focused fix review
 
-Cure53’s **17 December 2026** report (`NTF-01-report.v3.pdf`) assessed RC20. The two fixes below await verification on [RC24](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v24). The [2 December report](audits/NTF-01-report.v2.pdf) confirms only the earlier RC19 fixes.
+Cure53’s **17 December 2026** report (`NTF-01-report.v3.pdf`) assessed RC20. The two fixes below await verification on [RC25](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v25). The [2 December report](audits/NTF-01-report.v2.pdf) confirms only the earlier RC19 fixes.
 
 **Production changes since RC20** are confined to [NewTibetCoin.sol](src/NewTibetCoin.sol) and [deploy.sh](scripts/deploy.sh). The Solidity deployment script, compiler settings and dependency pins are unchanged.
 
 ```sh
-git diff audit-candidate-v20 audit-candidate-v24 -- src script scripts
+git diff audit-candidate-v20 audit-candidate-v25 -- src script scripts
 ```
 
 | Scope | What to verify |
 | --- | --- |
 | NTF-01-003 · Grant moves | Check the locked amount and request ID independently. Repeating a request after release, cancellation or replacement must never revive an old approval, even when rounding leaves the same amount. |
-| NTF-01-004 · Deployment | Sign the validated creation input, chain, nonce and gas limit directly on Ledger or Trezor. Check that the signing path runs Forge once and never opens a browser. |
+| NTF-01-004 · Deployment | Review the browser alternative in the 17 December report, page 8. One simulation per invocation. The signing run passes its checked creation input, chain, approved gas limit and nonce to `cast send --browser --create`. |
 | Other Cure53 recommendations | Check the clearing event precedes a replacement request, both shell and simulation validate `EXPECTED_TOKEN_ADDRESS` and [Safe batches](docs/FOUNDATION.md#verify-safe-transactions) use only `MultiSendCallOnly`. |
-| Additional safeguards | A return targets one grant ID and amount. Check the signed fields and hash before submission. Recheck fees, funding, gas and nonces before publishing the same bytes. |
-| RC24 simplification | [PR #49](https://github.com/AlexJupiter/new-tibet-coin/pull/49) shows the Forge trace in `--check-only`. One function applies the same rounded 15% margin to two fresh estimates, before signing and before submission. |
+| Additional safeguards | A return targets one grant ID and amount. Both preflights validate the compiled token and encoded Safe against the simulation and the pinned hash. The solo Safe is restricted to Sepolia. |
+| RC25 · Wallet review | [PR #50](https://github.com/AlexJupiter/new-tibet-coin/pull/50) replaces direct device signing. MetaMask controls the final account, fees, nonce, gas and submission. The script cannot inspect signed bytes or recheck the network between signature and broadcast. Verify the RPC, wallet prompt and two independent receipt checks in [steps 4–5](docs/DEPLOYMENT.md#step-4). |
 
-[PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced the fixes in RC21. [RC22 and RC23](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v23) changed documentation only. The token contract is unchanged since RC21.
+[PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced the fixes in RC21. [RC22 and RC23](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v23) changed documentation only. [RC24](https://github.com/AlexJupiter/new-tibet-coin/pull/49) combined trace review and preflight. The token contract is unchanged since RC21.
 
 ### Reproduce the checks
 
-In a fresh clone, set `REVIEW_SHA` to the 40-character RC24 commit from [PR #49](https://github.com/AlexJupiter/new-tibet-coin/pull/49) and match it to the Foundation record. The annotated tag has a separate object ID.
+In a fresh clone, set `REVIEW_SHA` to the 40-character RC25 commit from [PR #50](https://github.com/AlexJupiter/new-tibet-coin/pull/50) and match it to the Foundation record. The annotated tag has a separate object ID.
 
 ```sh
-git checkout --detach 'refs/tags/audit-candidate-v24^{tag}' || exit 1
+git checkout --detach 'refs/tags/audit-candidate-v25^{tag}' || exit 1
 test "$(git rev-parse HEAD)" = "$REVIEW_SHA" || exit 1
 git submodule update --init --recursive || exit 1
 git submodule status --recursive
@@ -40,8 +40,8 @@ git diff audit-candidate-v20 HEAD -- '*.md' .env.example
 ```
 
 1. **Dependencies.** Check all five revisions against [step 1a](docs/DEPLOYMENT.md#1-check-out-the-recorded-revision-and-test-it). Stop on any difference. Missing submodules prevented Cure53 from running Foundry and Slither during the RC20 review.
-2. **Regression tests.** Run [both Foundry suites and Slither](docs/SETUP.md#build-and-test). Check [stale requests and returns](test/ManualGrants.t.sol), [grant invariants](test/NewTibetCoin.invariant.t.sol), [signed transaction checks](test/deploy-signing.sh) and [Anvil and Geth](test/deploy-preflight.sh). Include a one-wei shortfall, a failed RPC read and a gas estimate just over the limit after signing.
-3. **Operator instructions.** Review [steps 3 and 4](docs/DEPLOYMENT.md#step-3) separately. Rehearse the exact commit on public Sepolia with the intended device, firmware, derivation path and provider. Verify [the Safe and all owners](docs/DEPLOYMENT.md#step-2b). Solo practice uses the 2-of-3 test Safe. Formal Sepolia and mainnet use the existing 3-of-5 Foundation Safe. Record the commit, rehearsal evidence and independent review before mainnet approval.
+2. **Regression tests.** Run [both Foundry suites and Slither](docs/SETUP.md#build-and-test). Check [stale requests and returns](test/ManualGrants.t.sol), [grant invariants](test/NewTibetCoin.invariant.t.sol), [browser request checks](test/deploy-signing.sh) and [Anvil and Geth](test/deploy-preflight.sh). Check mismatched creation data, stale nonces, the 15% gas boundary and rejection without retry.
+3. **Operator instructions.** Review [steps 3 and 4](docs/DEPLOYMENT.md#step-3) separately. Rehearse the exact commit on public Sepolia with the intended MetaMask version, Trezor and provider. Verify [the Safe and all owners](docs/DEPLOYMENT.md#step-2b). Solo practice uses the 2-of-3 test Safe. Formal Sepolia and mainnet use the existing 3-of-5 Foundation Safe. Record the commit, rehearsal evidence and independent review before mainnet approval.
 
 ### Grant model and wider checks
 
@@ -194,6 +194,8 @@ Any future contract that holds, sells, vests, stakes, bridges or wraps this toke
 security review; this audit scope does not extend automatically to those systems.
 
 ## Remediation follow-up
+
+**Historical RC19 instructions.** For RC25 use the [focused fix review](#focused-fix-review) above.
 
 Cure53's 4 November 2026 report identifies reviewed commit
 `85f1f5a56c5907a76e54cfb810743439e0f3bb82`. Submit the full SHA behind `audit-candidate-v19`

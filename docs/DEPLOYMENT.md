@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Setup](SETUP.md) · [Approvals](#before-mainnet) · [Deployment record](#deployment-record) · [Notes](#keep-a-deployment-note) · [Steps 1–6](#deployment-steps)
 
-Follow one column through [steps 1–6](#deployment-steps). In [step 2b](#step-2b), paste the receiving Safe address once. The commands select the matching owner count, signature threshold and creation-input hash. The deployer signs once with a Ledger or Trezor in [step 4b](#step-4b). Safe owners approve later token transactions.
+Follow one column through [steps 1–6](#deployment-steps). In [step 2b](#step-2b), paste the receiving Safe address once. The preflight checks the deployment data for that Safe automatically. In [step 4b](#step-4b), select your Trezor account in MetaMask and confirm once on the device. Safe owners approve later token transactions.
 
 | Run | Receiving Safe | Who checks the deployment |
 | --- | --- | --- |
@@ -12,13 +12,13 @@ Follow one column through [steps 1–6](#deployment-steps). In [step 2b](#step-2
 
 **Solo practice** uses the same tagged code, checks and two RPC providers. It cannot replace the formal rehearsal or authorise mainnet. For a formal rehearsal or mainnet, both operators must perform the checks below and agree before signing. Start a fresh Terminal session and record for each run.
 
-**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). For Sepolia, use the [guide and code from audit candidate 24](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v24/docs/DEPLOYMENT.md) together. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
+**Before step 1**, [install the tools](SETUP.md#set-up-a-new-mac) and [check the versions](SETUP.md#check-the-versions). For Sepolia, use the [guide and code from audit candidate 25](https://github.com/AlexJupiter/new-tibet-coin/blob/audit-candidate-v25/docs/DEPLOYMENT.md) together. Use the [review checklist](../AUDIT_SCOPE.md#manual-per-holder-candidate) for local checks.
 
 ## Before you begin
 
 **Have these ready for the deployment.**
 
-- **Signing wallet and Safe.** Use the approved Ledger or Trezor deployer directly with Cast. Confirm its checksummed address and account path on the intended device before the rehearsal. Fund that account with ETH for gas. Have the approved Safe address, complete owner list and threshold for this run ready. If the approved settings differ from step 2b, stop and reconcile them before continuing.
+- **Signing wallet and Safe.** Use the approved Trezor account connected to the MetaMask extension in your default browser. Verify its address on the device and fund it with ETH for gas. Have the approved Safe address, complete owner list and threshold for this run ready. If the approved settings differ from step 2b, stop and reconcile them before continuing.
 - **Network access.** The walkthrough supplies a public Sepolia RPC. For mainnet, copy an Ethereum Mainnet HTTPS endpoint from a Foundation-approved RPC provider’s dashboard. For either network, have two independent RPC providers for the receipt checks and an Etherscan API key for source verification.
 - **Release evidence.** For Sepolia, have the candidate tag and its full commit SHA from passing CI. For mainnet, have the approved release tag and the full SHA from the successful formal Sepolia rehearsal. Open a [deployment record](#deployment-record) for this attempt and complete the [mainnet approvals](#before-mainnet) before a production run. Keep RPC credentials, API keys and wallet secrets out of the record, repository and shell history.
 
@@ -26,7 +26,7 @@ See the [Foundation guide](FOUNDATION.md) for the Safe fields and the [local reh
 
 Use [steps 1–6](#deployment-steps) for the pinned build, network checks and signing instructions. Record the commit behind the approved tag and the passing CI run for that exact SHA. Keep separate Sepolia and mainnet records.
 
-After step 6 on **public Sepolia**, follow the [token and grant exercises](TESTING.md) with the intended provider and signing device. Rehearse the exact candidate, verify the signed fields and receipt against the live estimate and approved input hash, and check the actual Safe and token state. Rehearse distribution, standalone listing, release, move, cancellation and return before mainnet. Include the [stale transaction drill](TESTING.md#test-the-safe-queue) with a test Safe.
+After step 6 on **public Sepolia**, follow the [token and grant exercises](TESTING.md) with the intended provider and signing device. Rehearse the exact candidate, verify the MetaMask prompt, mined fields and receipt against the live estimate and approved input hash, and check the actual Safe and token state. Rehearse distribution, standalone listing, release, move, cancellation and return before mainnet. Include the [stale transaction drill](TESTING.md#test-the-safe-queue) with a test Safe.
 
 ## Before mainnet
 
@@ -52,7 +52,7 @@ values with the Foundation's records. Identify RPC providers by name and omit cr
 | --- | --- |
 | Before checkout | Network, chain ID, purpose, date, operator names, approved full commit SHA, CI run, and final tag and approvals for mainnet |
 | After the build | Clean checkout, submodule SHAs, compiler and Foundry versions, EVM target, optimizer settings, build sizes, tests, Anvil creation receipts, Geth replay gas and Slither output |
-| Before signing | Verified Safe address, owner list, threshold and settings. Approved chain, deployer, matching latest and pending nonce, precomputed token address, signed-off simulation, approved gas limit, creation-input hash, maximum fee and priority fee in wei per gas |
+| Before signing | Verified Safe address, owner list, threshold and settings. Approved chain, deployer, matching latest and pending nonce, precomputed token address, signed-off simulation, approved gas limit and verified creation-input hash |
 | At the signing prompt | Active network fork or RPC method unavailable, provider, fresh network gas estimate, minimum and proposed gas limits, creation-input hash, and operator confirmation of the displayed chain, sender, zero value, nonce, gas limit and fee |
 | For every submission | Transaction hash if available, outcome, and resolution of every failed, pending, uncertain or superseded attempt, including the newly approved nonce and address for any retry |
 | After mining | Each operator's name, independent RPC provider, chain, successful receipt, sender, contract address and comparison of the mined transaction fields and input hash against the preflight |
@@ -81,9 +81,10 @@ Step 4b · Preflight before wallet approval
 [paste the gas ceiling and multiplier from step 4b]
 [paste the five labelled lines from step 4b]
 
-Device type and account path =
-Maximum fee and priority fee in wei per gas =
-Verified signed transaction hash and submitted transaction hash =
+MetaMask account, network and RPC checked =
+Nonce and gas limit match Terminal =
+Maximum fee and priority fee as shown in MetaMask (include units) =
+Submitted transaction hash =
 Mined receipt status and contract address from step 5 =
 
 Mined creation-input hash from step 5 =
@@ -122,8 +123,8 @@ Follow your network’s column from top to bottom. Step 1 downloads and tests th
 
 Run the commands below one at a time. Paste these exact values when Terminal asks.
 
-- **Tag:** Enter `audit-candidate-v24` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
-- **Commit SHA:** Copy the full 40-character **RC24 commit** from [PR #49](https://github.com/AlexJupiter/new-tibet-coin/pull/49). Match it to the Foundation record and the passing CI run linked there.
+- **Tag:** Enter `audit-candidate-v25` for this Sepolia rehearsal. Confirm the annotated tag against the Foundation record.
+- **Commit SHA:** Copy the full 40-character **RC25 commit** from [PR #50](https://github.com/AlexJupiter/new-tibet-coin/pull/50). Match it to the Foundation record and the passing CI run linked there.
 
 Save both values to Notes. Use the commit behind the annotated tag. The tag object, a later branch tip and GitHub’s test merge can have different IDs.
 
@@ -260,7 +261,7 @@ Run each build and test check below and save its output.
 <p>This command checks Docker first. If you see <code>Cannot connect to the Docker daemon</code>, wait for Docker Desktop to finish starting, then repeat the whole command.</p>
 <p>Runs the preflight and mines a creation transaction on each disposable Anvil chain, Amsterdam and Osaka. Geth independently replays the signed Amsterdam transaction offline. Neither test uses a public network or the operator’s wallet.</p>
 <p>Check both <code>Anvil mined CREATE</code> lines and <code>Geth Amsterdam gas used</code>. Require a successful exit and the final line <code>Local creation and preflight checks passed.</code></p>
-<p>The local test uses a stub Safe and a public test key in place of the device. It also runs <code>bash test/deploy-signing.sh</code> to check rejection of changed fields before publication. Use the fresh estimate, limits and creation hash from the actual target in step 4.</p>
+<p>The local test uses a stub Safe and a public test key in place of MetaMask. It also checks the exact request to Cast and stops on changed preflight inputs. Use the fresh estimate, limits and creation hash from the actual target in step 4.</p>
 </li>
 <li><p><code>slither . --config-file slither.<wbr>config.json</code></p>
 <p>Wait for the analysis summary. Expect <code>0 result(s) found</code>. Stop on any finding or analysis error.</p>
@@ -321,7 +322,7 @@ Use your approved production hardware-wallet account funded with mainnet ETH. Ke
 <details open>
 <summary>Confirm the deployer and check the connection · both networks</summary>
 
-Run this command, then paste the checksummed address shown on your signing device and press Return.
+Select your Trezor account in MetaMask. Match its network and [RPC URL](https://support.metamask.io/configure/networks/how-to-add-a-custom-network-rpc/) to step 2a. Keep private URLs out of Notes. Run this command, paste the checksummed deployer address you verified on Trezor and press Return.
 
 ```bash
 printf 'Deployer address: ' && read -r DEPLOYER
@@ -401,16 +402,14 @@ printf 'Receiving Safe: ' && read -r receiving_safe
 case "${EXPECTED_CHAIN_ID}/$receiving_safe" in
   11155111/0x407A99ABbd7Ada3456944200d697aF7b0cf5443e)
     owner_count=3 threshold=2
-    reference_hash=0x6ddf4f82ded4e3ee4d2b2184f965e03071907c7fbc80db1f6e77a148335ebca5
     ;;
   11155111/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1|\
   1/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1)
     owner_count=5 threshold=3
-    reference_hash=0x2b2126fa0c1479379ee4f4f9effe42e0a3086a4b071ae2c60d6ebe6eb6000889
     ;;
   *) stop 'Unexpected network or Safe address' ;;
 esac && readonly FOUNDATION_SAFE_ADDRESS="$receiving_safe" \
-  owner_count threshold reference_hash
+  owner_count threshold
 ```
 
 **3. Enter all owners.** Run this line and check the address and owner count shown. Paste the public owner addresses from your approved record, separated by spaces. Include owners who will not sign.
@@ -559,14 +558,14 @@ Compare the address and every owner with the approved record, Safe interface and
 
 **4a. Review the trace, gas and creation hash**
 
-Confirm the provider is on **Sepolia**. Complete the checks below before connecting the device. Never enter a recovery phrase or private key.
+Confirm the provider is on **Sepolia**. This check cannot sign or send a transaction. Never enter a recovery phrase or private key.
 
 </td>
 <td width="50%" valign="top">
 
 **4a. Review the trace, gas and creation hash**
 
-Confirm the provider is on **Ethereum mainnet**. Complete the checks below before connecting the device. Never enter a recovery phrase or private key.
+Confirm the provider is on **Ethereum mainnet**. This check cannot sign or send a transaction. Never enter a recovery phrase or private key.
 
 </td>
 </tr>
@@ -590,12 +589,7 @@ Confirm the provider is on **Ethereum mainnet**. Complete the checks below befor
 </tbody>
 </table>
 <p>Record the ceiling and multiplier. Stop if the probe fails, the result disagrees with the network rules or the helper returns an error. Verify the provider and rerun without overriding the checks.</p>
-<p><strong>Recalculate the creation-input hash.</strong> The Safe address is a constructor argument. Changing it changes the hash even though the token code is identical. Run each line below. For the formal rehearsal and mainnet, each operator must reproduce the hash from an independent build.</p>
-<p><code>creation="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)"</code></p>
-<p><code>args="$(cast abi-encode 'constructor(address)' "$FOUNDATION_SAFE_ADDRESS")"</code></p>
-<p><code>computed_hash="$(cast keccak "${creation}${args#0x}")"</code></p>
-<p><code>[[ -n "$reference_hash" &amp;&amp; "$computed_hash" == "$reference_hash" ]] &amp;&amp; printf 'Verified creation input hash: %s\n' "$computed_hash" || stop 'Creation input hash mismatch'</code></p>
-<p>Compare the full verified hash with <strong>Creation input hash</strong> from <code>--check-only</code>. It must also match the final preflight in step 4b and the mined input in step 5. Stop if anything differs. A change to the approved Safe or build requires a new reference and review.</p>
+<p><strong>The hash check is automatic.</strong> The script rebuilds the creation input from your compiled token and selected Safe, compares it with the simulation and checks its hash against the approved value for that Safe. A mismatch stops the run. For formal runs, both operators must independently build and agree on the five lines before signing.</p>
 </li>
 </ul>
 
@@ -610,14 +604,14 @@ Confirm the provider is on **Ethereum mainnet**. Complete the checks below befor
 
 **4b. Sign and broadcast once**
 
-Recheck the Safe address, owners, threshold, settings and pending queue against the approved record. The broadcast command rechecks the Safe and repeats the preflight before opening the wallet. Run it **once**.
+Use the approved Trezor account in MetaMask. Run the command below **once**.
 
 </td>
 <td width="50%" valign="top">
 
 **4b. Sign and broadcast once**
 
-Recheck the Safe address, owners, threshold, settings and pending queue against the approved record. The broadcast command rechecks the Safe and repeats the preflight before opening the wallet. Run it **once**.
+Use the approved Trezor account in MetaMask. Run the command below **once**.
 
 </td>
 </tr>
@@ -625,38 +619,24 @@ Recheck the Safe address, owners, threshold, settings and pending queue against 
 <td colspan="2">
 
 <details open>
-<summary>Confirm the signing account and fee limits</summary>
+<summary>4b · Connect MetaMask and confirm on Trezor · both networks</summary>
 
-<p>Close other apps using the device. Connect and unlock the approved hardware wallet. For Ledger, open its Ethereum app. Cast communicates directly with the device. If it cannot connect or display the necessary details, stop and rehearse the intended setup on Sepolia before continuing. Do not switch to a software key or browser.</p>
+<p>Recheck the Safe, owners, threshold, settings and pending queue. Unlock Trezor and select the approved account in MetaMask. Use the same network and RPC endpoint as step 2a.</p>
 <ol>
-<li><p><code>export DEPLOYER_WALLET=ledger</code></p>
-<p>For Trezor use <code>export DEPLOYER_WALLET=trezor</code> instead. Select one device.</p></li>
-<li><p><code>export DEPLOYER_HD_PATH=""</code></p>
-<p>Leave this empty for the default account. For another account, enter the exact approved derivation path in double quotes. This is an account path, never a seed phrase. The helper reads the device address and stops if it differs from the approved deployer.</p></li>
-<li><p><code>export APPROVED_INPUT_HASH="${reference_hash:?}"</code></p>
-<p>Use the locked reference from step 2b only after the comparison in step 4a passes. For formal runs, both operators must agree before proceeding.</p></li>
-<li><p><code>export APPROVED_GAS_LIMIT="&lt;FORGE GAS LIMIT TO SIGN&gt;"</code></p>
-<p>Use the exact decimal <strong>Forge gas limit to sign</strong> from step 4a, without commas. The network estimate and minimum are different values.</p></li>
-<li><p><code>cast base-fee latest --rpc-url "$RPC_URL"</code></p>
-<p><code>cast balance "$DEPLOYER" --block latest --rpc-url "$RPC_URL"</code></p>
-<p><code>export MAX_FEE_WEI="&lt;APPROVED MAXIMUM WEI PER GAS&gt;"</code></p>
-<p><code>export PRIORITY_FEE_WEI="&lt;APPROVED TIP IN WEI PER GAS&gt;"</code></p>
-<p>Read the current base fee and deployer balance in wei. Agree on current fee caps for this network with headroom above the base fee. Use whole decimal wei per gas. For example, 2 gwei is 2000000000 wei. The tip cannot exceed the maximum. Multiply the gas limit by the maximum fee per gas for the maximum cost in wei. Before signing and again before submission, the helper uses <code>bc</code> to check that the maximum fee covers the latest base fee and the deployer balance covers the maximum cost. A failed read or shortfall stops the run. The helper never raises an approved fee. Record these inputs with the device type and path.</p></li>
-</ol>
-
-</details>
-
-<details open>
-<summary>Sign and broadcast once</summary>
-
+<li><p>Paste the decimal <strong>Forge gas limit to sign</strong> from step 4a, without commas.</p>
+<p><code>export APPROVED_GAS_LIMIT="&lt;FORGE GAS LIMIT TO SIGN&gt;"</code></p></li>
+<li><p>Run once. The command rechecks the Safe, repeats preflight and stops if the gas limit or creation data differs.</p>
+<p><code>check_safe &amp;&amp; scripts/deploy.sh</code></p>
+<p>Save the fresh ceiling, multiplier and five lines from Terminal. In the local Foundry tab select <strong>MetaMask</strong>, then <strong>Connect Wallet</strong>. Check the Trezor account and chain before choosing <strong>Confirm Connection</strong>. Choose <strong>Sign &amp; Send</strong> to open MetaMask’s review.</p></li>
+<li><p><strong>Check before confirming.</strong> MetaMask can change the nonce or gas limit and submits the transaction itself. In MetaMask enable <a href="https://support.metamask.io/configure/transactions/how-to-customize-a-transaction-nonce/">Show advanced details</a> for the nonce and open <a href="https://support.metamask.io/configure/transactions/how-to-customize-gas-settings/">Network fee → Advanced</a> for the gas limit. If Smart Transactions hides the nonce on mainnet, cancel and turn it off before starting again. Restore your setting afterwards.</p>
 <ul>
-<li><p><code>[[ "$computed_hash" == "${reference_hash:?}" &amp;&amp; "$APPROVED_INPUT_HASH" == "$reference_hash" ]] &amp;&amp; check_safe &amp;&amp; scripts/deploy.sh</code></p>
-<p><strong>Run once.</strong> The command checks the hash, network, Safe code, owners and threshold again. If those checks pass, the helper simulates once, repeats the network checks and compares the new creation hash and gas limit with the values approved in step 4a. Save the ceiling, multiplier and five lines from <code>Network gas estimate:</code> through <code>Creation input hash:</code>. If a check fails, stop. Review any change before repeating step 4a.</p>
-<p>Verify the chain, deployer, contract creation, zero ETH value, nonce, gas limit and fee caps. Both operators must check these details for formal rehearsals and mainnet. Compare the prompts with the record. Cancel on a mismatch or missing required field. Approval signs the transaction. The helper decodes those exact signed bytes and verifies the recovered signer, chain, nonce, creation data, gas, fees, empty access list, zero value and transaction hash. It rechecks network headroom, base fee, available balance and the confirmed and pending nonces before submitting the same bytes to the approved RPC.</p>
-<p>Record <code>Verified signed transaction hash:</code> and <code>Submitted transaction hash:</code>. These must match. Submission does not confirm success. Check the receipt in step 5. If submission is uncertain, use the verified signed hash to investigate before any retry. Treat any signed transaction as potentially usable until the nonce is consumed. Never share signed bytes.</p>
-<p>Rerun the preflight after changes to inputs, tools, source or network conditions, including a fork. For a failed or uncertain attempt, check transaction status and pending nonce before retrying. Log every failed or superseded attempt and restart at step 3a.</p>
-</li>
-</ul>
+<li>Match the network, full deployer address, contract creation and <strong>0 ETH</strong> value.</li>
+<li>Match <strong>nonce</strong> and <strong>gas limit</strong> exactly to Terminal. Review the maximum cost and available ETH. Record both fee caps with their units.</li>
+<li><strong>Cancel</strong> if a field is missing, differs, the fees are unacceptable, the balance is insufficient or the prompt has gone stale. Both operators must agree for formal runs.</li>
+</ul></li>
+<li><p>Confirm in MetaMask, check the details shown on Trezor and approve only if they agree. Save <code>Submitted transaction hash:</code> and match it to MetaMask activity. Verify the receipt in step 5.</p></li>
+</ol>
+<p><strong>Never retry blindly.</strong> If signing fails, the tab closes or the result is uncertain, check MetaMask activity, transaction status and the latest and pending nonces first. Record the outcome. Only restart at step 3a after resolving the previous attempt.</p>
 
 </details>
 
@@ -708,7 +688,7 @@ Each operator uses a separate Terminal session and a **different mainnet RPC pro
 
 <ul>
 <li><p><code>TX_HASH=<wbr>"&lt;DEPLOYMENT TRANSACTION HASH&gt;"</code></p>
-<p>Copy the full <code>0x</code> value after <code>Submitted transaction hash:</code> in step 4b. It must match the verified signed transaction hash and contain 66 characters including <code>0x</code>.</p>
+<p>Copy the full <code>0x</code> value after <code>Submitted transaction hash:</code> in step 4b. It must match MetaMask activity and contain 66 characters including <code>0x</code>.</p>
 <p>The creation input hash identifies the deployment data only. Use the transaction hash for this receipt lookup.</p></li>
 <li><p><code>[[ "$CHECK_RPC_<wbr>URL" =~ ^https://[^[:space:]]+$ ]] &amp;&amp; cast chain-id --rpc-url "$CHECK_RPC_<wbr>URL"</code></p>
 <p>Expect <code>11155111</code> for Sepolia or <code>1</code> for mainnet. Stop if either provider gives no result or a different chain ID.</p>
@@ -720,7 +700,7 @@ Each operator uses a separate Terminal session and a **different mainnet RPC pro
 <p>Loads the transaction and extracts its fields from Cast’s JSON response. A successful capture prints nothing. Stop if the command fails.</p></li>
 <li><p><code>jq '{chainId, from, to, nonce, value, gas, maxFeePerGas, maxPriorityFeePerGas}'   &lt;&lt;&lt; "$MINED_TX"</code></p>
 <p>Check the selected chain, approved sender and nonce, zero value, approved gas limit and both fee caps. For Sepolia, <code>chainId</code> is <code>0xaa36a7</code> (11155111). For mainnet, it is <code>0x1</code>. Contract creation has <code>"to": null</code>, and zero ETH value appears as <code>"value": "0x0"</code>.</p>
-<p>Compare the nonce, <code>gas</code> and both fees with the signing record from step 4b. Use <code>cast to-dec</code> to compare hexadecimal quantities. Stop if every field is <code>null</code>, a required field is missing, or a value differs from the signing record.</p>
+<p>Compare the nonce, <code>gas</code> and both fees with the signing record from step 4b. Use <code>cast to-dec</code> for hexadecimal quantities. If MetaMask showed fees in gwei, use <code>cast from-wei &lt;DECIMAL WEI&gt; gwei</code> to compare like units. Stop if every field is <code>null</code>, a required field is missing, or a value differs from the signing record.</p>
 </li>
 <li><p><code>MINED_INPUT=<wbr>"$(jq -er '.input' &lt;&lt;&lt; "$MINED_TX")"</code></p>
 <p>Extracts the creation input from the mined transaction. A successful capture prints nothing. You can recreate this temporary value by repeating the read-only commands in step 5 with the transaction hash from Notes.</p></li>
