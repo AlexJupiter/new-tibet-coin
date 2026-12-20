@@ -97,6 +97,8 @@ check_amsterdam() {
 trap 'kill "$node_pid" 2>/dev/null || true; rm -rf -- "$work"' EXIT
 start_node amsterdam
 scripts/deploy.sh --check-only | tee "$work/success.log"
+grep -q 'Traces:' "$work/success.log"
+grep -q 'new NewTibetCoin' "$work/success.log"
 grep -q 'Forge gas limit to sign:' "$work/success.log"
 [[ "$(cast nonce "$DEPLOYER" --rpc-url "$RPC_URL")" == 0 ]]
 [[ "$(cast code "$EXPECTED_TOKEN_ADDRESS" --rpc-url "$RPC_URL")" == 0x ]]

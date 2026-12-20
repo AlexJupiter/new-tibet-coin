@@ -39,6 +39,7 @@ forge_args=(script/DeployNewTibetCoin.s.sol:DeployNewTibetCoin "${rpc[@]}"
     --sender "$DEPLOYER" --sender-nonce "$EXPECTED_NONCE" --gas-estimate-multiplier "$multiplier")
 
 # Keep the full script assertions and ordinary Forge simulation. Never resume old transactions.
+if [[ ${1:-} == --check-only ]]; then forge_args+=(-vvvv); fi
 FOUNDRY_BROADCAST="$check_dir" forge script "${forge_args[@]}"
 record="$check_dir/DeployNewTibetCoin.s.sol/$EXPECTED_CHAIN_ID/dry-run/run-latest.json"
 tx="$(jq -ce --arg from "$DEPLOYER" '
@@ -55,15 +56,20 @@ initcode="$(field input)"
 gas_limit="$(cast to-dec "$(field gas)")"
 [[ "$gas_limit" =~ ^[1-9][0-9]{0,8}$ ]] || stop 'invalid Forge gas limit'
 (( gas_limit <= ceiling )) || stop "Forge gas limit exceeds $ceiling"
-estimate="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")"
-[[ "$estimate" =~ ^[1-9][0-9]{0,11}$ ]] || stop 'invalid target-network gas estimate'
-minimum=$(( (estimate * 115 + 99) / 100 ))
-printf 'Network gas estimate: %s\nMinimum gas limit (15%%): %s\nForge gas limit to sign: %s\nApproved nonce: %s\n' \
-    "$estimate" "$minimum" "$gas_limit" "$EXPECTED_NONCE"
+check_gas() {
+    local estimate minimum
+    estimate="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")" ||
+        stop 'could not read network gas estimate (transaction was not published)'
+    [[ "$estimate" =~ ^[1-9][0-9]{0,11}$ ]] || stop 'invalid target-network gas estimate'
+    minimum=$(( (estimate * 115 + 99) / 100 ))
+    printf 'Network gas estimate: %s\nMinimum gas limit (15%%): %s\n' "$estimate" "$minimum"
+    (( gas_limit >= minimum )) || stop 'Forge gas limit has less than 15% network headroom'
+}
+check_gas
+printf 'Forge gas limit to sign: %s\nApproved nonce: %s\n' "$gas_limit" "$EXPECTED_NONCE"
 input_hash="$(cast keccak "$initcode")" || stop 'could not hash creation input'
 [[ "$input_hash" =~ ^0x[[:xdigit:]]{64}$ ]] || stop 'invalid creation input hash'
 printf 'Creation input hash: %s\n' "$input_hash"
-(( gas_limit >= minimum )) || stop 'Forge gas limit has less than 15% network headroom'
 check_network() {
     local latest pending
     [[ "$(cast chain-id "${rpc[@]}")" == "$EXPECTED_CHAIN_ID" ]] || stop 'wrong RPC chain'
@@ -141,10 +147,7 @@ cast decode-transaction --json "$raw" | jq -e \
 
 # A hardware prompt may have remained open for some time. Repeat live checks on the
 # same bytes. Never re-simulate in Forge, rebuild, or automatically retry a submission.
-fresh="$(cast estimate "${rpc[@]}" --from "$DEPLOYER" --nonce "$EXPECTED_NONCE" --gas-limit "$gas_limit" --create "$initcode")" ||
-    stop 'could not recheck network gas estimate; transaction was not published'
-[[ "$fresh" =~ ^[1-9][0-9]{0,11}$ ]] && (( gas_limit * 100 >= fresh * 115 )) ||
-    stop 'signed transaction no longer has 15% network headroom'
+check_gas >/dev/null
 check_cost
 check_network
 printf 'Verified signed transaction hash: %s\n' "$signed_hash"

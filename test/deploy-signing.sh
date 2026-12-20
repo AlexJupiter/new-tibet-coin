@@ -55,9 +55,11 @@ case "$1" in
     nonce)
         if [[ -e "$work/signed" && "$CHANGE" == pending && "$*" == *pending* ]]; then echo 4; else echo 3; fi ;;
     estimate)
+        # With a limit of 150000, the rounded 15% minimum fits at 130434 and fails at 130435.
         if [[ -e "$work/signed" && "$CHANGE" == estimate_error ]]; then echo 'RPC timeout' >&2; exit 1
-        elif [[ -e "$work/signed" && "$CHANGE" == estimate ]]; then echo 140000
-        else echo 110000; fi ;;
+        elif [[ -e "$work/signed" && "$CHANGE" == estimate_invalid ]]; then echo 'invalid'
+        elif [[ -e "$work/signed" && "$CHANGE" == estimate ]]; then echo 130435
+        else echo 130434; fi ;;
     wallet)
         [[ "$2" == address && "$3" == "--$DEPLOYER_WALLET" ]]
         if [[ -n "${DEPLOYER_HD_PATH:-}" ]]; then
@@ -113,13 +115,13 @@ attempt() {
     CHANGE="$1" scripts/deploy.sh >"$work/log" 2>&1
 }
 for change in signer chain nonce gas fee tip value data recipient access_list trailing_bytes \
-    pending chain_after_sign estimate estimate_error account refused balance balance_invalid balance_after_sign \
+    pending chain_after_sign estimate estimate_error estimate_invalid account refused balance balance_invalid balance_after_sign \
     base_fee_error base_fee_invalid base_fee_high base_fee_after_sign base_fee_error_after_sign; do
     if attempt "$change" || [[ -e "$work/published" ]]; then
         echo "Unexpected broadcast for $change" >&2; exit 1
     fi
     case "$change" in
-        *_after_sign|pending|estimate|estimate_error)
+        *_after_sign|pending|estimate*)
             [[ -e "$work/signed" ]] || { echo "Did not reach signing for $change" >&2; exit 1; } ;;
         balance*|base_fee*|account)
             [[ ! -e "$work/prompted" && ! -e "$work/signed" ]] || { echo "Unexpected signing for $change" >&2; exit 1; } ;;
@@ -127,7 +129,8 @@ for change in signer chain nonce gas fee tip value data recipient access_list tr
     case "$change" in
         pending) grep -q 'latest and pending' "$work/log" ;;
         chain_after_sign) grep -q 'wrong RPC chain' "$work/log" ;;
-        estimate) grep -q 'no longer has 15%' "$work/log" ;;
+        estimate) grep -q 'less than 15% network headroom' "$work/log" ;;
+        estimate_invalid) grep -q 'invalid target-network gas estimate' "$work/log" ;;
         estimate_error) grep -q 'transaction was not published' "$work/log" ;;
         balance|balance_after_sign) grep -q 'below maximum transaction cost' "$work/log" ;;
         balance_invalid) grep -q 'invalid deployer balance' "$work/log" ;;
