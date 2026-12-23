@@ -135,4 +135,4 @@ The table shows the first tag containing each change. The notes identify guides 
 
 ---
 
-[↑ Back to top](#sepolia-deployment-history) · [Audit status](../README.md#audit-status-of-the-v19-baseline) · [All guides](../README.md)
+[↑ Back to top](#deployment-history) · [Audit status](../README.md#audit-status-of-the-v19-baseline) · [All guides](../README.md)
