@@ -2,6 +2,8 @@
 
 [← README](../README.md) · [Setup](SETUP.md) · [Approvals](#before-mainnet) · [Deployment record](#deployment-record) · [Notes](#keep-a-deployment-note) · [Steps 1–6](#deployment-steps)
 
+> **Ethereum mainnet is live.** See the [RC25 deployment receipts](HISTORY.md#rc25-deployments) and [final Cure53 report](../audits/NTF-01-report.v4.pdf). Use Sepolia for practice. Step 4b sends a real transaction.
+
 Follow one column through [steps 1–6](#deployment-steps). In [step 2b](#step-2b), paste the receiving Safe address once. The preflight checks the deployment data for that Safe automatically. In [step 4b](#step-4b), select your Trezor account in MetaMask and confirm once on the device. Safe owners approve later token transactions.
 
 | Run | Receiving Safe | Who checks the deployment |
