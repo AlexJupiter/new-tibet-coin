@@ -1,6 +1,6 @@
 # Audit scope
 
-[← README](README.md) · [Current grant review](#manual-per-holder-candidate) · [Frozen audit baseline](#frozen-version) · [2 December report for v19](audits/NTF-01-report.v2.pdf)
+[← README](README.md) · [Grant review](#manual-per-holder-candidate) · [Frozen audit baseline](#frozen-version) · [Cure53 final report (PDF)](audits/NTF-01-report.v4.pdf)
 
 ## Manual per-holder candidate
 
@@ -8,7 +8,9 @@
 
 ### Focused fix review
 
-Cure53’s **17 December 2026** report (`NTF-01-report.v3.pdf`) assessed RC20. The two fixes below await verification on [RC25](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v25). The [2 December report](audits/NTF-01-report.v2.pdf) confirms only the earlier RC19 fixes.
+Cure53 reviewed RC20 on **17 December 2026**. The [Cure53 final report (PDF)](audits/NTF-01-report.v4.pdf) confirms that RC25 addressed NTF-01-003 and NTF-01-004 on **21 December 2026**. The [2 December report](audits/NTF-01-report.v2.pdf) covers the RC19 fixes for NTF-01-001 and NTF-01-002.
+
+**Deployed revision** · [`audit-candidate-v25`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v25) · [`6f7087ca`](https://github.com/AlexJupiter/new-tibet-coin/commit/6f7087ca759bc3851c664293161caed4901a6b85) · [Deployment records](docs/HISTORY.md#rc25-deployments) · [RC25 test results (PDF)](audits/New-Tibet-Coin-RC25-Tests.pdf)
 
 **Production changes since RC20** are confined to [NewTibetCoin.sol](src/NewTibetCoin.sol) and [deploy.sh](scripts/deploy.sh). The Solidity deployment script, compiler settings and dependency pins are unchanged.
 
@@ -19,7 +21,7 @@ git diff audit-candidate-v20 audit-candidate-v25 -- src script scripts
 | Scope | What to verify |
 | --- | --- |
 | NTF-01-003 · Grant moves | Check the locked amount and request ID independently. Repeating a request after release, cancellation or replacement must never revive an old approval, even when rounding leaves the same amount. |
-| NTF-01-004 · Deployment | Review the browser alternative in the 17 December report, page 8. One simulation per invocation. The signing run passes its checked creation input, chain, approved gas limit and nonce to `cast send --browser --create`. |
+| NTF-01-004 · Deployment | Review the browser alternative in the final report under NTF-01-004. One simulation per invocation. The signing run passes its checked creation input, chain, approved gas limit and nonce to `cast send --browser --create`. |
 | Other Cure53 recommendations | Check the clearing event precedes a replacement request, both shell and simulation validate `EXPECTED_TOKEN_ADDRESS` and [Safe batches](docs/FOUNDATION.md#verify-safe-transactions) use only `MultiSendCallOnly`. |
 | Additional safeguards | A return targets one grant ID and amount. Both preflights validate the compiled token and encoded Safe against the simulation and the pinned hash. The solo Safe is restricted to Sepolia. |
 | RC25 · Wallet review | [PR #50](https://github.com/AlexJupiter/new-tibet-coin/pull/50) replaces direct device signing. MetaMask controls the final account, fees, nonce, gas and submission. The script cannot inspect signed bytes or recheck the network between signature and broadcast. Verify the RPC, wallet prompt and two independent receipt checks in [steps 4–5](docs/DEPLOYMENT.md#step-4). |
@@ -28,9 +30,10 @@ git diff audit-candidate-v20 audit-candidate-v25 -- src script scripts
 
 ### Reproduce the checks
 
-In a fresh clone, set `REVIEW_SHA` to the 40-character RC25 commit from [PR #50](https://github.com/AlexJupiter/new-tibet-coin/pull/50) and match it to the Foundation record. The annotated tag has a separate object ID.
+In a fresh clone, compare the RC25 tag with the deployed commit. The annotated tag has a separate object ID.
 
 ```sh
+REVIEW_SHA=6f7087ca759bc3851c664293161caed4901a6b85
 git checkout --detach 'refs/tags/audit-candidate-v25^{tag}' || exit 1
 test "$(git rev-parse HEAD)" = "$REVIEW_SHA" || exit 1
 git submodule update --init --recursive || exit 1

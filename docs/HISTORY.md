@@ -1,8 +1,43 @@
-# Sepolia deployment history
+# Deployment history
 
-[← README](../README.md) · [Audit candidates by PR](#audit-candidates-by-pull-request) · [October and December attempts](#recent-sepolia-deployment-attempts) · [September test](#previous-sepolia-test-deployment)
+[← README](../README.md) · [RC25 receipts](#rc25-deployments) · [Earlier Sepolia deployments](#recent-sepolia-deployment-attempts) · [Audit candidates by PR](#audit-candidates-by-pull-request)
 
-> These addresses and hashes belong to earlier versions. For a new deployment, start with the [current walkthrough](DEPLOYMENT.md) and create a [new record](DEPLOYMENT.md#deployment-record).
+## RC25 deployments
+
+**New Tibet Coin (`TIBET`)** · [`audit-candidate-v25`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v25) · [`6f7087ca`](https://github.com/AlexJupiter/new-tibet-coin/commit/6f7087ca759bc3851c664293161caed4901a6b85)
+
+| Record | Ethereum mainnet | Sepolia rehearsal |
+| --- | --- | --- |
+| Chain ID | 1 | 11155111 |
+| Deployed (UTC) | 22 Dec 2026, 15:16:23 | 21 Dec 2026, 10:09:36 |
+| Contract | [`0x632a…3e21`](https://etherscan.io/address/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21#code) | [`0xEAda…9d66`](https://sepolia.etherscan.io/address/0xEAda571CA31A5e73397da6a678A6eCdc51c69d66#code) |
+| Creation receipt | [Success · block 26,686,779](https://etherscan.io/tx/0x7e5a9c8dcc49d9f173ba1487222dd32e366bc3ce3bb91d60a9d3dd9d3c9ef153) | [Success · block 12,382,290](https://sepolia.etherscan.io/tx/0xaa7a3fea037631394e711aafb885d78777110b6f62e285243376e4b3c88f4564) |
+| Deployer nonce | 2 | 20 |
+| Gas limit | 4,041,334 | 22,900,895 |
+| Gas used | 2,694,223 | 18,413,787 |
+| Source | [Etherscan](https://etherscan.io/address/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21#code) · [Sourcify](https://sourcify.dev/server/v2/contract/1/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21) | [Sepolia Etherscan](https://sepolia.etherscan.io/address/0xEAda571CA31A5e73397da6a678A6eCdc51c69d66#code) |
+
+**Ethereum mainnet** · [`0x632aB1c29DBc91fec76AC87854f3B3F59da13e21`](https://etherscan.io/token/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21)
+
+**Sepolia only** · [`0xEAda571CA31A5e73397da6a678A6eCdc51c69d66`](https://sepolia.etherscan.io/token/0xEAda571CA31A5e73397da6a678A6eCdc51c69d66)
+
+Both receipts show the same deployer, `0xC5BE05D121e01cE6dF75aBE5ed859796f27a9fCa`, and an initial mint of **13,000,000,000 TIBET** to the Foundation Safe, `0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1`, on each network. The Sepolia tokens are for testing only.
+
+### Reproduce the creation input
+
+Both transactions used the same 14,638 bytes of creation code and ABI-encoded Safe address. The Keccak-256 hash is `0x2b2126fa0c1479379ee4f4f9effe42e0a3086a4b071ae2c60d6ebe6eb6000889`. This hash covers the creation input, which differs from the transaction hash and the runtime code hash.
+
+Use the [pinned toolchain](SETUP.md) in a fresh clone with all five submodules. The following commands are local and do not send a transaction.
+
+```sh
+git checkout --detach 6f7087ca759bc3851c664293161caed4901a6b85 || exit 1
+git submodule update --init --recursive || exit 1
+code="$(forge inspect src/NewTibetCoin.sol:NewTibetCoin bytecode)" || exit 1
+args="$(cast abi-encode 'constructor(address)' 0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1)" || exit 1
+cast keccak "$code${args#0x}"
+```
+
+[RC25 tests](../audits/New-Tibet-Coin-RC25-Tests.pdf) · [Cure53 final report](../audits/NTF-01-report.v4.pdf) · [Deployment checklist](DEPLOYMENT.md#deployment-record)
 
 ## Recent Sepolia deployment attempts
 

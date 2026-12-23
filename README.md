@@ -1,10 +1,16 @@
 # New Tibet Coin (`TIBET`)
 
-New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https://newtibet.com/) sends grants directly to recipients’ wallets and uses its existing **3-of-5 Foundation Safe** to release each grant in stages.
+**Ethereum mainnet · [`NewTibetCoin`](src/NewTibetCoin.sol) · Deployed 22 December 2026**
 
-> **[Audit candidate 25](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v25)** · [Sepolia and mainnet deployment guide](docs/DEPLOYMENT.md)
->
-> Use `audit-candidate-v25` for the Sepolia rehearsal and [focused fix review](AUDIT_SCOPE.md#manual-per-holder-candidate). [PR #50](https://github.com/AlexJupiter/new-tibet-coin/pull/50) checks the creation hash automatically and uses your Trezor account in MetaMask. The token contract is unchanged from v21. Cure53 verification of the two v20 fixes and Foundation approval for mainnet are pending.
+[**`0x632aB1c29DBc91fec76AC87854f3B3F59da13e21`**](https://etherscan.io/address/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21#code)
+
+[Verified source on Etherscan](https://etherscan.io/address/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21#code) · [Token tracker](https://etherscan.io/token/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21) · [Deployment records](docs/HISTORY.md#rc25-deployments)
+
+[Cure53 final report (PDF)](audits/NTF-01-report.v4.pdf) · [RC25 test results (PDF)](audits/New-Tibet-Coin-RC25-Tests.pdf) · [Audit history](#audit-status)
+
+The [New Tibet Foundation](https://newtibet.com/) received all **13,000,000,000 TIBET** at deployment in its [3-of-5 Safe](https://etherscan.io/address/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1). The Foundation can distribute grants directly to holders and release them in stages. The contract cannot mint additional tokens.
+
+**Deployed source** · [`audit-candidate-v25`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v25) · [`6f7087ca`](https://github.com/AlexJupiter/new-tibet-coin/commit/6f7087ca759bc3851c664293161caed4901a6b85)
 
 ## Choose a guide
 
@@ -12,14 +18,14 @@ New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https:
 | --- | --- |
 | Install the tools and run the automated tests | [Setup and build](docs/SETUP.md) · [Local grant rehearsal](docs/SETUP.md#local-anvil-example) |
 | Practise on Sepolia without Foundation signers | [Steps 1–6, Sepolia column](docs/DEPLOYMENT.md) · [2-of-3 test Safe](docs/DEPLOYMENT.md#step-2b) · [Check the creation-input hash](docs/DEPLOYMENT.md#step-4) |
-| Deploy and verify the token | [Steps 1–6](docs/DEPLOYMENT.md) · [Deployment note](docs/DEPLOYMENT.md#keep-a-deployment-note) · [Mainnet approvals](docs/DEPLOYMENT.md#before-mainnet) |
+| Review the deployment procedure | [Steps 1–6](docs/DEPLOYMENT.md) · [Deployment note](docs/DEPLOYMENT.md#keep-a-deployment-note) · [Mainnet approvals](docs/DEPLOYMENT.md#before-mainnet) |
 | Test a verified deployment on Sepolia | [Steps 7–12 with screenshots](docs/TESTING.md) · [Grant walkthrough](docs/TESTING.md#10a-rehearse-a-locked-grant-before-listing) |
 | Understand a locked balance or change wallets | [Grants and releases](docs/GRANTS.md) · [Move or return a grant](docs/GRANTS.md#move-or-return-a-grant) |
 | Sign a Foundation transaction | [Foundation Multisig guide](docs/FOUNDATION.md) · [Release timetable](docs/FOUNDATION.md#foundation-signing-timetable) · [Resolve a queued transaction](docs/FOUNDATION.md#resolve-a-stale-safe-transaction) |
-| Review the security work | [Audit scope](AUDIT_SCOPE.md) · [Cure53 report for v19](audits/NTF-01-report.v2.pdf) |
-| Check an earlier deployment | [Sepolia history and receipts](docs/HISTORY.md) |
+| Review the security work | [Audit scope](AUDIT_SCOPE.md) · [Cure53 final report (PDF)](audits/NTF-01-report.v4.pdf) |
+| Check a deployment | [Deployment records](docs/HISTORY.md#rc25-deployments) · [Earlier Sepolia receipts](docs/HISTORY.md#recent-sepolia-deployment-attempts) |
 
-**First deployment?** Start with [setup](docs/SETUP.md) and follow [steps 1–6](docs/DEPLOYMENT.md) in one Terminal tab. For solo practice, enter your test Safe in step 2b. Only Sepolia continues to [steps 7–12](docs/TESTING.md).
+**Practising on Sepolia?** Start with [setup](docs/SETUP.md) and follow [steps 1–6](docs/DEPLOYMENT.md) in one Terminal tab. For solo practice, enter your test Safe in step 2b. Only Sepolia continues to [steps 7–12](docs/TESTING.md).
 
 **Already testing a grant?** [Identify the four addresses](docs/TESTING.md#which-address-goes-where), [find a grant ID](docs/TESTING.md#find-the-grant-id-on-etherscan) or [read a move request on Etherscan](docs/TESTING.md#find-grantmoverequested-on-etherscan).
 
@@ -28,7 +34,7 @@ New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https:
 | Property | Value |
 | --- | --- |
 | Name | New Tibet Coin |
-| Symbol | `TIBET` (release candidate) |
+| Symbol | `TIBET` |
 | Decimals | 18 |
 | Initial supply | 13,000,000,000 TIBET |
 | Initial holder | Foundation Multisig (the Safe passed to the constructor) |
@@ -39,7 +45,9 @@ New Tibet Coin is a fixed-supply ERC-20 token. The [New Tibet Foundation](https:
 The project-specific implementation is [`src/NewTibetCoin.sol`](src/NewTibetCoin.sol).
 OpenZeppelin Contracts v5.6.0 supplies the standard token behavior.
 
-## Manual release candidate
+<a id="manual-release-candidate"></a>
+
+## How grant releases work
 
 A holder receives the entire allocation in their own wallet and can delegate votes on the full balance. They never need to claim. The Foundation Multisig signs each release on the agreed date. Opening transfers leaves every grant locked at its current level.
 
@@ -78,33 +86,20 @@ Steps 7–12 are for Sepolia only. For a live release, follow the [Foundation si
 
 ## Audit status
 
-[Cure53 report for v19 (PDF)](audits/NTF-01-report.v2.pdf), updated **2 December 2026**.
-Cure53 confirmed both Low-severity findings addressed in
-[`audit-candidate-v19`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v19),
-commit [`50c2b34a`](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34a046ec795c1fe87d454d816c23b3527d9).
+**Cure53 confirmed all four findings were addressed.** The [Cure53 final report (PDF)](audits/NTF-01-report.v4.pdf) includes the 17 December review of the RC20 grant changes and the 21 December fix notes for RC25. The [earlier report](audits/NTF-01-report.v2.pdf) covers the first two findings.
 
-| Finding | Fix-verification status |
-| --- | --- |
-| NTF-01-001 · Target-network deployment gas checks | Addressed, confirmed by Cure53 |
-| NTF-01-002 · Approved deployment-address binding | Addressed, confirmed by Cure53 |
+| Finding | What changed | Verified by Cure53 |
+| --- | --- | --- |
+| NTF-01-001 · Deployment gas | The deployment script checks a fresh network estimate and requires at least 15% headroom. | [RC19](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v19) · 2 Dec 2026 |
+| NTF-01-002 · Deployment address | The script checks the deployer nonce and expected contract address. | RC19 · 2 Dec 2026 |
+| NTF-01-003 · Queued grant moves | A [move](docs/FOUNDATION.md#move-a-locked-grant) requires the current request ID and exact locked amount. | [RC25](AUDIT_SCOPE.md#focused-fix-review) · 21 Dec 2026 |
+| NTF-01-004 · Deployment signing | The script sends the checked creation data, nonce and gas limit to the [browser wallet](docs/DEPLOYMENT.md#step-4b) after one simulation. | RC25 · 21 Dec 2026 |
 
-**17 December 2026 · Cure53 follow-up on v20** (`NTF-01-report.v3.pdf`). Both fixes below await independent verification on [v25](AUDIT_SCOPE.md#focused-fix-review).
-
-| Finding | Change under review |
-| --- | --- |
-| NTF-01-003 · Queued grant moves | [Verify the exact amount and the current request ID](docs/FOUNDATION.md#move-a-locked-grant). Replacing a request clears the old one, even for the same destination. |
-| NTF-01-004 · Deployment signing | [Check the nonce and gas limit in MetaMask](docs/DEPLOYMENT.md#step-4b) before confirming on Trezor. Verify the mined transaction independently. |
-
-[PR #46](https://github.com/AlexJupiter/new-tibet-coin/pull/46) introduced both fixes in v21. [v22 and v23](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v21...audit-candidate-v23) changed documentation only. [v24](https://github.com/AlexJupiter/new-tibet-coin/pull/49) simplified preflight. [v25](https://github.com/AlexJupiter/new-tibet-coin/compare/audit-candidate-v24...audit-candidate-v25) uses the browser alternative from the December report. See the [deployment record](docs/DEPLOYMENT.md#deployment-record) and [PR history by candidate](docs/HISTORY.md#audit-candidates-by-pull-request).
-
-[Automated test runs](https://github.com/AlexJupiter/new-tibet-coin/actions/workflows/ci.yml) · [What CI checks](docs/SETUP.md#what-ci-verifies) · [Review the frozen audit baseline](AUDIT_SCOPE.md#frozen-version)
+The RC25 review focused on fixes to the RC20 findings. See the [audit scope](AUDIT_SCOPE.md), [changes by release candidate](docs/HISTORY.md#audit-candidates-by-pull-request) and [RC25 CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/50596327370).
 
 ## Security warning
 
-Never commit private keys, keystores, RPC credentials or API keys. Cure53’s fix review is complete
-for the [reviewed v19 commit](https://github.com/AlexJupiter/new-tibet-coin/commit/50c2b34a046ec795c1fe87d454d816c23b3527d9),
-as recorded in the [v19 report](audits/NTF-01-report.v2.pdf).
-For the fixes under review, obtain written confirmation from Cure53, rehearse the exact commit on public Sepolia and obtain [Foundation approval](docs/DEPLOYMENT.md#before-mainnet) before deploying to mainnet.
+Check the network and full contract address before signing. Never commit private keys, keystores, RPC credentials or API keys. The [deployment guide](docs/DEPLOYMENT.md#before-mainnet) records the approval requirements for any new deployment.
 
 ## License
 
