@@ -1,0 +1,69 @@
+{
+  "network": "mainnet",
+  "chainId": 1,
+  "contract": "NewTibetCoin",
+  "address": "0x632aB1c29DBc91fec76AC87854f3B3F59da13e21",
+  "source": {
+    "path": "src/NewTibetCoin.sol",
+    "commit": "6f7087ca759bc3851c664293161caed4901a6b85",
+    "tag": "audit-candidate-v25",
+    "foundry": "1.8.4",
+    "solc": "0.8.37+commit.f401782d",
+    "evmVersion": "cancun",
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "viaIR": false,
+    "openZeppelin": "5.6.0",
+    "ci": "https://github.com/AlexJupiter/new-tibet-coin/actions/runs/50596327370"
+  },
+  "deployment": {
+    "transactionHash": "0x7e5a9c8dcc49d9f173ba1487222dd32e366bc3ce3bb91d60a9d3dd9d3c9ef153",
+    "blockNumber": 26686779,
+    "timestamp": "2026-12-22T15:16:23Z",
+    "status": 1,
+    "deployer": "0xC5BE05D121e01cE6dF75aBE5ed859796f27a9fCa",
+    "nonce": 2,
+    "valueWei": "0",
+    "gasLimit": 4041334,
+    "gasUsed": 2694223,
+    "constructorArguments": {
+      "foundationSafe": "0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1"
+    }
+  },
+  "initialState": {
+    "name": "New Tibet Coin",
+    "symbol": "TIBET",
+    "decimals": 18,
+    "totalSupplyBaseUnits": "13000000000000000000000000000",
+    "foundationSafeBalanceBaseUnits": "13000000000000000000000000000",
+    "transfersEnabled": false
+  },
+  "verification": {
+    "creationInputBytes": 14638,
+    "creationInputKeccak256": "0x2b2126fa0c1479379ee4f4f9effe42e0a3086a4b071ae2c60d6ebe6eb6000889",
+    "runtimeBytes": 11304,
+    "runtimeKeccak256": "0x7954afd77737e5f586238c8f55a51a02a56141353e1b067bd286594f4e153c55",
+    "runtimeSha256": "0x7d80f623fa075c1be807dc8d33a40d1e69e4116c529b0427cfa3544cd1c3ecae",
+    "receipt": "https://etherscan.io/tx/0x7e5a9c8dcc49d9f173ba1487222dd32e366bc3ce3bb91d60a9d3dd9d3c9ef153",
+    "sourceCode": "https://etherscan.io/address/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21#code",
+    "etherscanMatch": "exact",
+    "sourcify": "https://sourcify.dev/server/v2/contract/1/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21"
+  },
+  "safeSnapshot": {
+    "observedOn": "2026-12-23",
+    "version": "1.5.0",
+    "threshold": 3,
+    "ownerCount": 5,
+    "enabledModules": [],
+    "transactionGuard": null,
+    "fallbackHandler": "0x3EfCBb83A4A7AfcB4F68D501E2c2203a38be77f4"
+  },
+  "firstDistribution": {
+    "transactionHash": "0x2057dbf4bcb9501d66262e7676e4cade97f2658dc5f868dd0c480bf06bb3b7ea",
+    "recipientCount": 5,
+    "amountPerRecipientBaseUnits": "1000000000000000000",
+    "safeBalanceAfterBaseUnits": "12999999995000000000000000000"
+  }
+}

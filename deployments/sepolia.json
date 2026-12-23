@@ -1,0 +1,55 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "contract": "NewTibetCoin",
+  "address": "0xEAda571CA31A5e73397da6a678A6eCdc51c69d66",
+  "source": {
+    "path": "src/NewTibetCoin.sol",
+    "commit": "6f7087ca759bc3851c664293161caed4901a6b85",
+    "tag": "audit-candidate-v25",
+    "foundry": "1.8.4",
+    "solc": "0.8.37+commit.f401782d",
+    "evmVersion": "cancun",
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "viaIR": false,
+    "openZeppelin": "5.6.0",
+    "ci": "https://github.com/AlexJupiter/new-tibet-coin/actions/runs/50596327370"
+  },
+  "deployment": {
+    "transactionHash": "0xaa7a3fea037631394e711aafb885d78777110b6f62e285243376e4b3c88f4564",
+    "blockNumber": 12382290,
+    "timestamp": "2026-12-21T10:09:36Z",
+    "status": 1,
+    "deployer": "0xC5BE05D121e01cE6dF75aBE5ed859796f27a9fCa",
+    "nonce": 20,
+    "valueWei": "0",
+    "gasLimit": 22900895,
+    "gasUsed": 18413787,
+    "constructorArguments": {
+      "foundationSafe": "0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1"
+    }
+  },
+  "initialState": {
+    "name": "New Tibet Coin",
+    "symbol": "TIBET",
+    "decimals": 18,
+    "totalSupplyBaseUnits": "13000000000000000000000000000",
+    "foundationSafeBalanceBaseUnits": "13000000000000000000000000000",
+    "transfersEnabled": false
+  },
+  "verification": {
+    "creationInputBytes": 14638,
+    "creationInputKeccak256": "0x2b2126fa0c1479379ee4f4f9effe42e0a3086a4b071ae2c60d6ebe6eb6000889",
+    "runtimeBytes": 11304,
+    "runtimeKeccak256": "0x8ea230c32112139640a8a66cc9d92bf45343c7232c77a9760989cc0b21b25782",
+    "runtimeSha256": "0xd949485910a8c23aad15618608827586304f6af5134d6fa53673998d7a4b4629",
+    "receipt": "https://sepolia.etherscan.io/tx/0xaa7a3fea037631394e711aafb885d78777110b6f62e285243376e4b3c88f4564",
+    "sourceCode": "https://sepolia.etherscan.io/address/0xEAda571CA31A5e73397da6a678A6eCdc51c69d66#code",
+    "etherscanMatch": "similar",
+    "sourcify": "https://sourcify.dev/server/v2/contract/11155111/0xEAda571CA31A5e73397da6a678A6eCdc51c69d66"
+  },
+  "rehearsal": "../docs/SEPOLIA-RC25.md"
+}

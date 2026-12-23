@@ -6,11 +6,13 @@
 
 [Verified source on Etherscan](https://etherscan.io/address/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21#code) · [Token tracker](https://etherscan.io/token/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21) · [Deployment records](docs/HISTORY.md#rc25-deployments)
 
-[Cure53 final report (PDF)](audits/NTF-01-report.v4.pdf) · [RC25 test results (PDF)](audits/New-Tibet-Coin-RC25-Tests.pdf) · [Audit history](#audit-status)
+[Cure53 final report (PDF)](audits/NTF-01-report.v4.pdf) · [Automated tests (PDF)](audits/New-Tibet-Coin-RC25-Tests.pdf) · [Sepolia test report](docs/SEPOLIA-RC25.md) · [Audit history](#audit-status)
 
 The [New Tibet Foundation](https://newtibet.com/) received all **13,000,000,000 TIBET** at deployment in its [3-of-5 Safe](https://etherscan.io/address/0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1). The Foundation can distribute grants directly to holders and release them in stages. The contract cannot mint additional tokens.
 
 **Deployed source** · [`audit-candidate-v25`](https://github.com/AlexJupiter/new-tibet-coin/tree/audit-candidate-v25) · [`6f7087ca`](https://github.com/AlexJupiter/new-tibet-coin/commit/6f7087ca759bc3851c664293161caed4901a6b85)
+
+[Mainnet verification](docs/HISTORY.md#mainnet-verification) · [Release notes](docs/MAINNET-RELEASE.md) · [Foundation powers](#foundation-powers) · [Report a security issue](SECURITY.md)
 
 ## Choose a guide
 
@@ -44,6 +46,22 @@ The [New Tibet Foundation](https://newtibet.com/) received all **13,000,000,000 
 
 The project-specific implementation is [`src/NewTibetCoin.sol`](src/NewTibetCoin.sol).
 OpenZeppelin Contracts v5.6.0 supplies the standard token behavior.
+
+## Foundation powers
+
+The token permanently recognises one Foundation Safe. Its signing threshold and owners can change through Safe governance. The [verification record](docs/HISTORY.md#mainnet-verification) shows the configuration checked after deployment.
+
+| Action | What the Foundation Safe can do | Contract limit |
+| --- | --- | --- |
+| Mint or upgrade | Receive the initial supply at deployment | No further minting, upgrade function or replacement Safe address |
+| Open transfers | Enable general transfers once. Before then, the Safe can send or burn its own tokens. | Cannot pause transfers again, blacklist addresses or freeze an existing free balance |
+| Issue grants | Send a new locked allocation from its own balance without recipient opt-in | Only one active lock per wallet. Previously held tokens stay outside the new lock. |
+| Release grants | After opening transfers, increase a grant’s cumulative release up to 100% | Cannot lower the percentage. Dates are agreed off-chain, so a quorum can release early or delay indefinitely. |
+| Move or recover a lock | Approve the holder’s current move request for the exact remaining lock | Cannot choose another destination or forcibly reclaim a grant. Only the holder can return it. |
+| Spend or burn | Spend or burn its own tokens, or use a holder’s allowance under the normal rules | No special right to debit another wallet or bypass its lock |
+| Vote | Delegate votes attached to its own balance | Cannot direct votes attached to a recipient’s grant |
+
+For the full rules, see [grants and releases](docs/GRANTS.md) and the [contract source](src/NewTibetCoin.sol).
 
 <a id="manual-release-candidate"></a>
 
@@ -98,6 +116,8 @@ Steps 7–12 are for Sepolia only. For a live release, follow the [Foundation si
 The RC25 review focused on fixes to the RC20 findings. See the [audit scope](AUDIT_SCOPE.md), [changes by release candidate](docs/HISTORY.md#audit-candidates-by-pull-request) and [RC25 CI run](https://github.com/AlexJupiter/new-tibet-coin/actions/runs/50596327370).
 
 ## Security warning
+
+[Report a suspected vulnerability privately](SECURITY.md).
 
 Check the network and full contract address before signing. Never commit private keys, keystores, RPC credentials or API keys. The [deployment guide](docs/DEPLOYMENT.md#before-mainnet) records the approval requirements for any new deployment.
 

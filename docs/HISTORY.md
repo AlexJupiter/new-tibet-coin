@@ -9,6 +9,7 @@
 | Record | Ethereum mainnet | Sepolia rehearsal |
 | --- | --- | --- |
 | Chain ID | 1 | 11155111 |
+| Record | [Mainnet JSON](../deployments/mainnet.json) | [Sepolia JSON](../deployments/sepolia.json) · [Rehearsal report](SEPOLIA-RC25.md) |
 | Deployed (UTC) | 22 Dec 2026, 15:16:23 | 21 Dec 2026, 10:09:36 |
 | Contract | [`0x632a…3e21`](https://etherscan.io/address/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21#code) | [`0xEAda…9d66`](https://sepolia.etherscan.io/address/0xEAda571CA31A5e73397da6a678A6eCdc51c69d66#code) |
 | Creation receipt | [Success · block 26,686,779](https://etherscan.io/tx/0x7e5a9c8dcc49d9f173ba1487222dd32e366bc3ce3bb91d60a9d3dd9d3c9ef153) | [Success · block 12,382,290](https://sepolia.etherscan.io/tx/0xaa7a3fea037631394e711aafb885d78777110b6f62e285243376e4b3c88f4564) |
@@ -22,6 +23,29 @@
 **Sepolia only** · [`0xEAda571CA31A5e73397da6a678A6eCdc51c69d66`](https://sepolia.etherscan.io/token/0xEAda571CA31A5e73397da6a678A6eCdc51c69d66)
 
 Both receipts show the same deployer, `0xC5BE05D121e01cE6dF75aBE5ed859796f27a9fCa`, and an initial mint of **13,000,000,000 TIBET** to the Foundation Safe, `0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1`, on each network. The Sepolia tokens are for testing only.
+
+### Mainnet verification
+
+At deployment, the Safe received all **13,000,000,000 TIBET** and general transfers were disabled. In the [first distribution](https://etherscan.io/tx/0x2057dbf4bcb9501d66262e7676e4cade97f2658dc5f868dd0c480bf06bb3b7ea) at 15:38:47 UTC on 22 December, each of the five Safe owners received 1 TIBET. That left **12,999,999,995 TIBET** in the Safe. The supply remained unchanged. The Safe can distribute before general transfers open.
+
+On 23 December, the [Foundation Safe](https://app.safe.global/home?safe=eth:0xf8F7A81C9F2FE238432fA63a1B46031F185F11b1) showed version 1.5.0, three required confirmations from five owners, no enabled modules, no transaction guard and the 1.5.0 compatibility fallback handler. This is a dated observation. For current transfer status, read `transfersEnabled()` on [Etherscan](https://etherscan.io/address/0x632aB1c29DBc91fec76AC87854f3B3F59da13e21#readContract).
+
+### Runtime verification
+
+The RC25 build reproduced the 11,304 bytes of runtime code on each chain after accounting for constructor-set immutables. The only differences between networks were the contract address, chain ID and cached EIP-712 domain separator. Etherscan labelled mainnet **Exact Match** and Sepolia **Similar Match**. We compared the deployed bytes independently for each address.
+
+| Chain | Runtime Keccak-256 |
+| --- | --- |
+| Mainnet | `0x7954afd77737e5f586238c8f55a51a02a56141353e1b067bd286594f4e153c55` |
+| Sepolia | `0x8ea230c32112139640a8a66cc9d92bf45343c7232c77a9760989cc0b21b25782` |
+
+To check either hash, set `RPC_URL` for that network and `TOKEN_ADDRESS` to the corresponding contract above. Match the chain ID before comparing the result.
+
+```sh
+cast chain-id --rpc-url "$RPC_URL"
+code="$(cast code "$TOKEN_ADDRESS" --rpc-url "$RPC_URL")" || exit 1
+cast keccak "$code"
+```
 
 ### Reproduce the creation input
 
